@@ -82,6 +82,9 @@ extra:
     - icon: fontawesome/solid/heart
       link: https://github.com/sponsors/editor-code-assistant
 
+extra_javascript:
+  - javascripts/gh-stars.js
+
 extra_css:
   # Material loads Inter as separate 300/400/700 files. The site also
   # uses 500 (sidebar items) and 600 (headings). Inter's variable file
