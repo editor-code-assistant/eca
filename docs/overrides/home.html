@@ -248,82 +248,46 @@
     }
   }
 
-  /* ── 3. Hero Section ── */
-  .eca-hero {
-    position: relative;
-    padding: 4rem 2rem;
-    overflow: hidden;
-    background: linear-gradient(180deg, #007a94 0%, #006a82 40%, #005268 100%);
-    color: #fff;
+  :root {
+    --button-padding-default: .78em 1.35em .8em;
+    --button-padding-md-sm: .6em 1.25em .62em;
+    --button-padding-sm: .4em .75em .42em;
+    --button-padding-xs: .15em .5em;
   }
 
-  .eca-hero::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(ellipse 70% 50% at 0% 100%, rgba(0,165,184,0.15) 0%, transparent 70%),
-      radial-gradient(ellipse 50% 40% at 100% 0%, rgba(0,165,184,0.1) 0%, transparent 70%);
-    pointer-events: none;
+  /* ── 3. Hero Section ── */
+  .eca-hero {
+    padding: 4rem 2rem 3.5rem;
+    background: #fff;
+    color: #22221f;
   }
 
   .eca-hero__inner {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr 1.3fr;
-    gap: 3rem;
-    align-items: center;
-    max-width: 72rem;
+    max-width: var(--eca-container);
     margin: 0 auto;
-    z-index: 1;
   }
 
-  .eca-hero__text {
-    display: flex;
-    flex-direction: column;
+  .eca-hero__eyebrow {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin: 0 0 0.8em;
+    color: #9c9c96;
   }
 
-  .eca-hero__logo {
-    width: 72px;
-    height: 72px;
-    margin-bottom: 1.25rem;
-    filter: brightness(0) invert(1);
-    opacity: 0.75;
-    animation: eca-float 6s ease-in-out infinite;
+  /* Hook for styling the E, C and A of the acronym on their own */
+  .eca-hero__initial {
+    color: inherit;
   }
 
   .eca-hero__title {
-    font-size: 2.75rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-    margin: 0 0 0.75rem;
-    color: #fff;
-  }
-
-  .eca-hero__title span {
-    display: block;
-    font-size: 0.85rem;
+    font-size: 40px;
     font-weight: 500;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: #a6f0f7;
-    margin-bottom: 0.5rem;
-  }
-
-  .eca-hero__subtitle {
-    font-size: 1.15rem;
-    font-weight: 300;
-    opacity: 0.9;
-    max-width: 30rem;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
     margin: 0 0 2rem;
-    line-height: 1.55;
-  }
-
-  .eca-hero__actions {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
+    color: #22221f;
   }
 
   /* ── 4. Buttons ── */
@@ -372,62 +336,46 @@
     fill: currentColor;
   }
 
-  /* ── 5. Editor Showcase (CSS-only tabs) ── */
+  /* ── 5. Editor Showcase (auto-rotating) ── */
   .eca-hero__showcase {
+    --eca-cycle: 20s;
+    --eca-step: 4s;
+  }
+
+  .eca-editors__pills {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    margin-bottom: 2.5rem;
   }
 
-  .eca-hero__showcase input[type="radio"] {
-    display: none;
-  }
-
-  .eca-editors__tabs {
-    display: flex;
-    gap: 0.35rem;
-    margin-bottom: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .eca-editors__tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .eca-editors__tab {
+  .eca-editors__pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.55rem 1.1rem;
-    border-radius: 8px 8px 0 0;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--eca-tab-color);
-    background: var(--eca-tab-bg);
-    border: 1.5px solid var(--eca-tab-border);
-    border-bottom: 1.5px solid var(--eca-tab-border-bottom);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    user-select: none;
-    white-space: nowrap;
-    flex-shrink: 0;
+    gap: 0.45rem;
+    padding: var(--button-padding-default);
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 500;
+    color: #22221f;
+    background: #e8e7e2;
+    border: 1px solid #dddbd4;
+    text-decoration: none;
     position: relative;
-    bottom: -2px;
-    margin-bottom: 0;
   }
 
-  .eca-editors__tab:hover {
-    color: var(--eca-tab-hover-color);
-    background: var(--eca-tab-hover-bg);
+  .eca-editors__pill:hover {
+    color: #22221f;
+    background: #dfded7;
   }
 
-  .eca-editors__tab svg {
-    width: 18px;
-    height: 18px;
-    fill: currentColor;
+  /* Active pill: a dark arc travels around the outline. The border is
+     a conic gradient whose start angle is animated, cut down to a 1px ring
+     with a mask. */
+  @property --eca-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
   }
 
   #eca-tab-emacs:checked ~ .eca-editors__tabs label[for="eca-tab-emacs"],
@@ -445,6 +393,8 @@
 
   .eca-editors__panels {
     display: grid;
+    max-width: 45rem;
+    margin: 0 auto;
   }
 
   .eca-editors__panel {
@@ -470,17 +420,16 @@
   .eca-editors__panel-frame {
     border-radius: 0 0 12px 12px;
     overflow: hidden;
-    border: 2px solid var(--eca-panel-frame-border);
-    border-top: none;
-    box-shadow: var(--eca-panel-frame-shadow);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
     background: #1e1e1e;
   }
 
   .eca-editors__panel-bar {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.55rem 0.85rem;
+    gap: 6px;
+    padding: calc(0.15rem + 2.5px) 0.6rem;
     background: var(--eca-terminal-bg);
   }
 
@@ -498,36 +447,24 @@
     flex: 1;
     text-align: center;
     font-size: 0.7rem;
-    color: var(--eca-terminal-text);
+    color: #e8e8e8;
     font-weight: 500;
+  }
+
+  /* Annotation above the frame, right-aligned and pulled in by the frame's
+     12px corner radius */
+  .eca-editors__panel-caption {
+    margin: 0 10px 15px 0;
+    text-align: right;
+    font-size: 0.7rem;
+    font-style: italic;
+    color: #77776f;
   }
 
   .eca-editors__panel img {
     display: block;
     width: 100%;
     height: auto;
-  }
-
-  .eca-editors__panel-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-top: 0.85rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: rgba(255,255,255,0.7);
-    text-decoration: none;
-    transition: color 0.2s;
-  }
-
-  .eca-editors__panel-link:hover {
-    color: #fff;
-  }
-
-  .eca-editors__panel-link svg {
-    width: 14px;
-    height: 14px;
-    fill: currentColor;
   }
 
   /* ── 6. Shared Section Styles ── */
@@ -628,7 +565,7 @@
   }
 
   .eca-why__inner {
-    max-width: 60rem;
+    max-width: var(--eca-container);
     margin: 0 auto;
   }
 
@@ -705,7 +642,7 @@
   }
 
   .eca-features__inner {
-    max-width: 62rem;
+    max-width: var(--eca-container);
     margin: 0 auto;
   }
 
@@ -894,7 +831,7 @@
   }
 
   .eca-showcase__inner {
-    max-width: 62rem;
+    max-width: var(--eca-container);
     margin: 0 auto;
   }
 
@@ -1070,21 +1007,21 @@
   .eca-showcase__code-wrap {
     border-radius: 12px;
     overflow: hidden;
-    border: 1px solid var(--eca-border);
-    box-shadow: 0 4px 20px var(--eca-shadow-sm);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
   }
 
   .eca-showcase__code-bar {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.85rem;
+    gap: 5px;
+    padding: calc(0.16rem + 2.5px) 0.6rem;
     background: var(--eca-terminal-bg);
   }
 
   .eca-showcase__code-bar-dot {
-    width: 8px;
-    height: 8px;
+    width: 12px;
+    height: 12px;
     border-radius: 50%;
   }
 
@@ -1439,34 +1376,12 @@
       padding: 2rem 1rem 2.5rem;
     }
 
-    .eca-hero__inner {
-      gap: 1.75rem;
-    }
-
-    .eca-hero__logo {
-      width: 56px;
-      height: 56px;
-      margin-bottom: 0.75rem;
-    }
-
     .eca-hero__title {
-      font-size: 1.75rem;
+      font-size: 1.9rem;
     }
 
-    .eca-hero__title span {
-      font-size: 0.8rem;
-    }
-
-    .eca-hero__subtitle {
-      font-size: 0.9rem;
-      margin-bottom: 1.5rem;
-    }
-
-    .eca-hero__actions {
-      flex-direction: column;
-      align-items: center;
+    .eca-editors__pills {
       gap: 0.5rem;
-      width: 100%;
     }
 
     .eca-hero__actions .eca-btn {
@@ -1588,12 +1503,11 @@
   {%- endmacro %}
 
   {# ── Terminal chrome bars ── #}
-  {% macro editor_chrome(title) -%}
+  {% macro editor_chrome() -%}
     <div class="eca-editors__panel-bar">
       <span class="eca-editors__panel-dot eca-editors__panel-dot--red"></span>
       <span class="eca-editors__panel-dot eca-editors__panel-dot--yellow"></span>
       <span class="eca-editors__panel-dot eca-editors__panel-dot--green"></span>
-      <span class="eca-editors__panel-title">{{ title }}</span>
     </div>
   {%- endmacro %}
 
@@ -1607,16 +1521,13 @@
   {%- endmacro %}
 
   {# ── Editor panel macro ── #}
-  {% macro editor_panel(id, title, img_src, img_alt, cta_text) -%}
-    <div class="eca-editors__panel eca-editors__panel--{{ id }}">
+  {% macro editor_panel(id, i, title, img_src, img_alt) -%}
+    <div class="eca-editors__panel" style="--i: {{ i }}">
+      <div class="eca-editors__panel-caption">{{ title }}</div>
       <div class="eca-editors__panel-frame">
-        {{ editor_chrome(title) }}
-        <img src="{{ img_src }}" alt="{{ img_alt }}">
+        {{ editor_chrome() }}
+        <img class="eca-editors__img eca-editors__img--{{ id }}" src="{{ img_src }}" alt="{{ img_alt }}">
       </div>
-      <a href="install/#{{ id }}" class="eca-editors__panel-link">
-        {{ cta_text }}
-        {{ icon_chevron_right() }}
-      </a>
     </div>
   {%- endmacro %}
 
@@ -1651,6 +1562,8 @@
   <!-- ── Hero ── -->
   <section class="eca-hero">
     <div class="eca-hero__inner">
+      <p class="eca-hero__eyebrow"><span class="eca-hero__initial">E</span>ditor <span class="eca-hero__initial">C</span>ode <span class="eca-hero__initial">A</span>ssistant</p>
+      <h1 class="eca-hero__title">Pair programming with AI,<br>in your existing editor.</h1>
 
       <!-- Left: text -->
       <div class="eca-hero__text">
@@ -1712,13 +1625,13 @@
         </div>
 
         <div class="eca-editors__panels">
-          {{ editor_panel("emacs", "ECA &mdash; Emacs",
+          {{ editor_panel("emacs", 0, "Emacs with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-emacs/master/demo.gif",
-             "ECA running in Emacs", "Install in Emacs") }}
-          {{ editor_panel("vscode", "ECA &mdash; VS Code",
+             "ECA running in Emacs") }}
+          {{ editor_panel("vscode", 1, "VS Code with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-vscode/master/demo.gif",
-             "ECA running in VS Code", "Install in VS Code") }}
-          {{ editor_panel("intellij", "ECA &mdash; IntelliJ",
+             "ECA running in VS Code") }}
+          {{ editor_panel("intellij", 2, "IntelliJ with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-intellij/master/demo.gif",
              "ECA running in IntelliJ", "Install in IntelliJ") }}
           {{ editor_panel("neovim", "ECA &mdash; Neovim",
@@ -1732,8 +1645,18 @@
              "ECA running in the terminal", "Install CLI version") }}
         </div>
       </div>
-
     </div>
+  </section>
+
+  <!-- ── Trusted by ── -->
+  <section class="eca-trusted" aria-label="Trusted by">
+    <h2 class="eca-trusted__title">Trusted by the best</h2>
+    <ul class="eca-trusted__logos">
+      <li><img src="images/org-logos/nu/02_nulogo_black.png" alt="Nubank" loading="lazy"></li>
+      <li><img src="images/org-logos/flexiana/flexiana-logo.avif" alt="Flexiana" loading="lazy"></li>
+      <li><img src="images/org-logos/biolit/Biolit_pos.png" alt="Biolit" loading="lazy"></li>
+      <li><img src="images/org-logos/team-ohana/team-ohana.svg" alt="Team Ohana" loading="lazy"></li>
+    </ul>
   </section>
 
   <!-- ── Why ECA ── -->
@@ -2221,17 +2144,6 @@ git changes.</pre></div>
         </div>
       </div>
     </div>
-  </section>
-
-  <!-- ── Trusted by ── -->
-  <section class="eca-trusted" aria-label="Trusted by">
-    <h2 class="eca-trusted__title">Trusted by the best</h2>
-    <ul class="eca-trusted__logos">
-      <li><img src="images/org-logos/nu/02_nulogo_black.png" alt="Nubank" loading="lazy"></li>
-      <li><img src="images/org-logos/flexiana/flexiana-logo.avif" alt="Flexiana" loading="lazy"></li>
-      <li><img src="images/org-logos/biolit/Biolit_pos.png" alt="Biolit" loading="lazy"></li>
-      <li><img src="images/org-logos/team-ohana/team-ohana.svg" alt="Team Ohana" loading="lazy"></li>
-    </ul>
   </section>
 
   <!-- ── Community ── -->
