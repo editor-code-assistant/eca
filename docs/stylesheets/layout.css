@@ -580,7 +580,7 @@
    box with a 1px white outline and 3px corners, 70% opacity and 100% on
    hover. Sizes follow the counter badges on paintparty.github.io/bling. */
 .eca-header__right {
-  gap: 0.4rem;
+  gap: 0.7rem;
   padding-right: 0.4rem;
 }
 
@@ -626,7 +626,7 @@
 }
 
 .eca-header__slack {
-  padding: 0 8px;
+  padding: 0 0 0 8px;
 }
 
 .eca-header__slack svg,
@@ -639,6 +639,7 @@
 .eca-header__slack svg {
   height: 16px;
   width: 16px;
+  scale: 0.9;
 }
 
 /* Star counter: GitHub icon and "Star" on the left, a vertical divider,
