@@ -118,7 +118,8 @@
     (is (match? (conj history
                       {:role "compact_marker" :content {:module :acme/compact :label "Compacted chat (acme)"}}
                       {:role "user" :content [{:type :text :text "Summary. focus on tests"}
-                                              {:type :text :text (context-text "Keep the plan.") :module :acme/compact}]})
+                                              {:type :text :text (context-text "Keep the plan.") :module :acme/compact}
+                                              {:type :text :text (h/date-context) :module :eca/date}]})
                 (get-in (h/db) [:chats chat-id :messages])))
     (is (some #{"Compacted by acme."} (system-texts)))
     (is (match? [[:chat/before-compact {:trigger :manual :instructions "focus on tests" :chat-id chat-id}]
@@ -193,7 +194,7 @@
       (let [command (f.commands/handle-command! "compact" [] (assoc (ctx) :all-tools tools))]
         (is (= "Summarize. " (:prompt command)))
         (finish! command)
-        (is (match? [{:text #"Summary\.$"} {:module :eca/task :text #"eca__task.*op: read"}]
+        (is (match? [{:text #"Summary\.$"} {:module :eca/date} {:module :eca/task :text #"eca__task.*op: read"}]
                     (content)))))
     (testing "automatic compaction needs open tasks and the current agent's task tool"
       (doseq [[tasks previous current expected]
@@ -206,7 +207,7 @@
         (let [turn (assoc (ctx) :all-tools previous
                           :continue-turn-fn (fn [_ _ compact-ctx] (finish! compact-ctx)))]
           (#'f.chat.compaction/trigger-requested-compact! turn current [] {:trigger :auto} (constantly nil))
-          (is (= expected (keep :module (content))) (pr-str tasks current)))))))
+          (is (= expected (filter #{:eca/task} (keep :module (content)))) (pr-str tasks current)))))))
 
 (deftest mid-turn-module-compaction-test
   (testing "a module's compaction resumes the interrupted turn when it says so"
