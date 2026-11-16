@@ -9,6 +9,7 @@
 ## 0.179.0
 - A model stuck repeating itself in its thinking is cut off: ECA discards that thinking and asks the model to continue; a second loop in the same turn stops it.
 - Tell the user when a response is cut off by the model's output or context limit (openai-chat).
+- Add `eca/date` to tell the model today's date by default.
 
 ## 0.178.0
 
