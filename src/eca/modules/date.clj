@@ -32,5 +32,5 @@
 (def module
   {:id :eca/date
    :description "Tells the model today's date, once per context window and day."
-   :event-handlers {:chat/before-request before-request
-                    :chat/after-compact after-compact}})
+   :event-handlers {:chat/before-request #'before-request
+                    :chat/after-compact #'after-compact}})
