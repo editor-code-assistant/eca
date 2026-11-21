@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add the `eca/memory` module to keep notes across chats. It's off by default: `/modules enable eca/memory` or `modules.eca/memory.enabled` turns it on.
+- Add `eca/date` to tell the model today's date by default.
+
 ## 0.177.0
 
 - Add voice dictation to the remote web API: `POST /api/v1/transcribe`, as `audio/transcribe`, and the session state's `transcription.providers` for clients connecting later.
@@ -56,7 +59,6 @@
   - Write your own in Clojure, run with SCI, loaded from `~/.config/eca/modules/`, `.eca/modules/`, plugins or the config.
   - A module adds tools, tool servers, commands, protocol methods, prompt sections, skills, contexts, providers, LLM APIs and event handlers, and calls ECA through `eca.api`.
   - Optional modules, off by default: `eca/repl` (`--repl`), `eca/remote` and `eca/otel`; `remote.enabled` and `otlp` still enable these two.
-  - `eca/date` tells the model today's date by default.
   - New `eca-manage` skill, to change ECA itself, from its config to modules, following the docs at eca.dev.
 - Add `toolCall.approval.insideWorkspace`: folders outside the workspace that file and shell tools treat as inside it, so your approval rules decide for them.
 - Remove the `repoMap` context and `/repo-map-show`, deprecated since 0.59.0: `eca__directory_tree` replaces them.
