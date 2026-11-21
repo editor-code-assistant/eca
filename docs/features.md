@@ -196,7 +196,9 @@ For more details, check [hooks configuration](./config/hooks.md).
 
 ![](./images/features/chat-flag.png)
 
-You can add flags in between messages so you can fork from there or roll the chat back to them in the future, flags are saved by chat. Rolling back to a flag keeps it, removing only the messages after it and, if asked, reverting the changes their tool calls made.
+You can add flags between messages to fork the chat or roll back to that point later. ECA saves flags per chat. Rolling back to a flag keeps it and removes the messages after it. You can also undo the file changes their tool calls made.
+
+Restoring files can overwrite later edits you or another chat made to the same files, including memory notes. To keep those edits, roll back only the messages.
 
 ## Inline chat
 

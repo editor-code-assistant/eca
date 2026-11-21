@@ -10,6 +10,7 @@
 - Ask for shell commands with a redirection on its own, like `ls; > file`, which empties the file: once `ls` was remembered, they ran without asking.
 - Keep using a config file's last valid version while it's invalid, e.g. half-written: its `deny` rules stopped working. Show the error with several workspace folders too.
 - Run each shell command alone, in the order the model wrote the calls: an image or file it creates was often opened before it was ready.
+- Add the `eca/memory` module to keep notes across chats. It's off by default: `/modules enable eca/memory` or `modules.eca/memory.enabled` turns it on.
 - Add `eca/date` to tell the model today's date by default.
 
 ## 0.184.2
