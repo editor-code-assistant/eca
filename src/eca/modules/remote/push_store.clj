@@ -7,7 +7,7 @@
    [clojure.java.io :as io]
    [clojure.string :as string]
    [eca.cache :as cache]
-   [eca.db.io :as db.io]
+   [eca.file-io :as file-io]
    [eca.logger :as logger]
    [eca.modules.remote.push :as m.remote.push]
    [eca.shared :as shared])
@@ -61,7 +61,7 @@
    their read-modify-writes of the store's files. Not reentrant: `f` must not
    take it again."
   [f]
-  (db.io/with-os-file-lock-fn (lock-file) f))
+  (file-io/with-os-file-lock-fn (lock-file) f))
 
 (def ^:private owner-only-permissions
   #{PosixFilePermission/OWNER_READ PosixFilePermission/OWNER_WRITE})
@@ -99,7 +99,7 @@
                                            (make-array FileAttribute 0)))]
     (try
       (spit tmp (json/generate-string data {:pretty true}))
-      (db.io/atomic-move! tmp f)
+      (file-io/atomic-move! tmp f)
       (finally
         (when (.exists tmp) (.delete tmp))))))
 
