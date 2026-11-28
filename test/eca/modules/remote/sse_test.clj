@@ -58,6 +58,25 @@
       (m.remote.sse/close-all! conns)
       (is (= 0 (count @conns))))))
 
+(defn- failing-stream
+  "An output stream whose writes fail with `e`, as Jetty's do once a client
+   went away."
+  ^java.io.OutputStream [^Exception e]
+  (proxy [java.io.OutputStream] []
+    (write
+      ([_] (throw e))
+      ([_ _ _] (throw e)))))
+
+(deftest dead-client-test
+  (testing "a client whose write fails, with any exception, is dropped and its waiter woken"
+    (doseq [e [(java.io.IOException. "broken pipe") (IllegalStateException. "closed")]]
+      (let [conns (m.remote.sse/create-connections)
+            done-ch (async/chan)]
+        (m.remote.sse/add-client! conns (failing-stream e) done-ch)
+        (m.remote.sse/broadcast! conns "test:event" {})
+        (is (= [nil done-ch] (async/alts!! [done-ch (async/timeout 2000)])))
+        (is (= #{} @conns))))))
+
 (deftest heartbeat-test
   (testing "heartbeat sends comment lines to clients"
     (let [conns (m.remote.sse/create-connections)
