@@ -4,6 +4,7 @@
 
 - Clarify how the Git tool should avoid index lock conflicts and when to chain commands with `&&`.
 - `tool/serverUpdated` no longer sends a stopped MCP server with the tools, prompts and resources of its last run, which clients listed as still available.
+- Fix remote SSE clients whose connection died staying connected and holding a server thread: a failed write, of any kind, now drops the client.
 
 ## 0.177.0
 
