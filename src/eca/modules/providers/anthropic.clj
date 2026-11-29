@@ -1091,21 +1091,29 @@
       closed (str "Anthropic's speech-to-text closed the connection (" (:status closed) " " (:reason closed) ").")
       :else (str "The connection to Anthropic's speech-to-text failed: " (or (some-> e ex-message) e)))))
 
+(def ^:private voice-done-grace-ms
+  "How long the final endpoint waits for the socket to close: the server
+   may send more of the transcript after it, e.g. another utterance, then
+   closes."
+  500)
+
 (defn ^:private await-transcript!
-  "Waits for the transcript once `CloseStream` went out: until the final
-   endpoint, the socket closing or failing, `voice-idle-timeout-ms` without
-   a message, or `cap-ms`."
+  "Waits for the transcript once `CloseStream` went out: until the socket
+   closes or fails, `voice-done-grace-ms` after the final endpoint,
+   `voice-idle-timeout-ms` without a message, or `cap-ms`."
   [state* events cap-ms]
   (let [deadline (+ (System/currentTimeMillis) (long cap-ms))]
-    (loop [idle-since (System/currentTimeMillis) seen @events]
+    (loop [idle-since (System/currentTimeMillis) seen @events done-at nil]
       (let [{:keys [done? closed failure]} @state*
-            now (System/currentTimeMillis)]
-        (when-not (or done? closed failure
+            now (System/currentTimeMillis)
+            done-at (or done-at (when done? now))]
+        (when-not (or closed failure
+                      (and done-at (>= (- now (long done-at)) (long voice-done-grace-ms)))
                       (>= now deadline)
                       (>= (- now idle-since) (long voice-idle-timeout-ms)))
           (Thread/sleep 50)
           (let [current @events]
-            (recur (if (= current seen) idle-since (System/currentTimeMillis)) current)))))))
+            (recur (if (= current seen) idle-since (System/currentTimeMillis)) current done-at)))))))
 
 (defn ^:private transcribe-audio
   "`:transcription :transcribe` of a Claude subscription login: streams the

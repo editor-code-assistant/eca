@@ -1561,6 +1561,22 @@
           (is (Arrays/equals ^bytes pcm ^bytes (byte-array (mapcat seq (butlast (rest messages)))))
               "the samples, in 100 ms frames")
           (is (every? #(<= (alength ^bytes %) 3200) (butlast (rest messages))))))))
+  (testing "the final endpoint still waits for more of the transcript until the socket closes"
+    ;; voice_stream may send another utterance after the endpoint that
+    ;; follows CloseStream; a slow machine read the transcript before it.
+    (with-voice-server
+      {:reply (fn [ch message]
+                (when (and (string? message) (string/includes? message "CloseStream"))
+                  (hk/send! ch (json/generate-string {:type "TranscriptText" :data "Please refactor"}))
+                  (hk/send! ch (json/generate-string {:type "TranscriptEndpoint"}))
+                  (future
+                    (Thread/sleep 200)
+                    (hk/send! ch (json/generate-string {:type "TranscriptText" :data "the login handler."}))
+                    (hk/send! ch (json/generate-string {:type "TranscriptEndpoint"}))
+                    (hk/close ch))))}
+      (fn [url _]
+        (is (= {:text "Please refactor the login handler."}
+               (voice-transcribe url "audio/wav" (wav-bytes {:pcm pcm})))))))
   (testing "the text so far when the server closes without a last endpoint"
     (with-voice-server
       {:reply (fn [ch message]
