@@ -1,4 +1,4 @@
-site_name: ECA - Editor Code Assistant
+site_name: ECA
 site_description: ECA is a free, open-source AI pair programming tool that connects any LLM to any editor via a standardized protocol. Works with VS Code, Emacs, Neovim, IntelliJ, Desktop, CLI and supports OpenAI, Anthropic, Copilot, Ollama and more.
 site_url: https://eca.dev
 
@@ -11,7 +11,7 @@ exclude_docs: |
 
 nav:
   - Home: index.md
-  - Documentation:
+  - Docs:
     - Install: install.md
     - Features: features.md
     - Workflows: workflows.md
@@ -39,10 +39,7 @@ nav:
     - ECA Protocol: protocol.md
     - read-chat CLI: read-chat.md
     - Troubleshooting: troubleshooting.md
-  - Install: /install/
-  - Configuration: /config/introduction/
-  - Protocol: /protocol/
-  - Troubleshooting: /troubleshooting/
+  - ECA Protocol: /protocol/
   - Plugins: https://plugins.eca.dev
   - Support Us: https://github.com/sponsors/editor-code-assistant
 
@@ -82,9 +79,6 @@ extra:
     - icon: fontawesome/solid/heart
       link: https://github.com/sponsors/editor-code-assistant
 
-extra_javascript:
-  - javascripts/gh-stars.js
-
 extra_css:
   # Material loads Inter as separate 300/400/700 files. The site also
   # uses 500 (sidebar items) and 600 (headings). Inter's variable file
@@ -96,6 +90,7 @@ extra_css:
 
 extra_javascript:
   - js/toc-hash.js
+  - javascripts/gh-stars.js
 
 markdown_extensions:
   - pymdownx.superfences:
