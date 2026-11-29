@@ -1,6 +1,7 @@
 (ns eca.client-test-helpers
   (:require
    [cheshire.core :as json]
+   [clojure.string :as string]
    [eca.client-http :as client])
   (:import
    [io.netty.buffer Unpooled]
@@ -12,6 +13,7 @@
     HttpResponseStatus
     HttpVersion]
    [java.nio.charset StandardCharsets]
+   [java.util.regex Pattern]
    [org.littleshoot.proxy HttpFiltersAdapter HttpFiltersSource ProxyAuthenticator]
    [org.littleshoot.proxy.impl DefaultHttpProxyServer]))
 
@@ -173,6 +175,25 @@
            ~@body)
          (finally
            (.abort ^DefaultHttpProxyServer (:px prx#)))))))
+
+(defn multipart-parts
+  "The parts of the multipart body of REQUEST, a Hato request map as
+  `eca.client-http/multipart-request` returns it, as
+  `[{:name :file-name :content-type :content}]`. Each `:content` is a string
+  of the part's bytes in ISO-8859-1, which maps every byte to a char."
+  [{:keys [headers body]}]
+  (let [boundary (second (re-find #"boundary=(\S+)" (get headers "content-type")))
+        payload (String. ^bytes body StandardCharsets/ISO_8859_1)]
+    (->> (string/split payload (re-pattern (str "--" (Pattern/quote boundary) "(?:--)?\r\n")))
+         rest
+         (mapv (fn [part]
+                 (let [[head content] (string/split part #"\r\n\r\n" 2)
+                       header (fn [re] (some #(second (re-find re %)) (string/split-lines head)))
+                       file-name (header #"; filename=\"([^\"]*)\"")]
+                   (cond-> {:name (header #"^Content-Disposition: .*; name=\"([^\"]*)\"")
+                            :content-type (header #"^Content-Type: (.*)$")
+                            :content (subs content 0 (- (count content) 2))}
+                     file-name (assoc :file-name file-name))))))))
 
 (defn blocking-input-stream
   "An InputStream whose reads block until `close` is called (10s max),

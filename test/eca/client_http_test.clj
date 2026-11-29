@@ -1,12 +1,14 @@
 (ns eca.client-http-test
   (:require [clojure.test :refer [deftest is testing]]
             [eca.client-http :as client]
-            [eca.client-test-helpers :refer [with-proxy *proxy-host* *proxy-port*]]
+            [eca.client-test-helpers :refer [multipart-parts with-proxy *proxy-host* *proxy-port*]]
             [eca.config :as config]
-            [hato.client :as hato])
+            [hato.client :as hato]
+            [matcher-combinators.test :refer [match?]])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.io IOException]
-           [java.net InetSocketAddress Proxy ProxySelector URI]))
+           [java.net InetSocketAddress Proxy ProxySelector URI]
+           [java.nio.charset StandardCharsets]))
 
 (set! *warn-on-reflection* true)
 
@@ -205,6 +207,43 @@
 
             (finally
               (alter-var-root #'client/*hato-http-client* (constantly nil)))))))))
+
+(deftest multipart-request-test
+  (testing "encodes the parts into bytes, with their content type"
+    (let [request (client/multipart-request
+                   {:headers {"Authorization" "Bearer k"}
+                    :multipart [{:name "file" :content (.getBytes "fake-audio") :file-name "audio.wav" :content-type "audio/wav"}
+                                {:name "model" :content "gpt-transcribe"}]
+                    :as :string})]
+      (is (match? {:headers {"Authorization" "Bearer k"
+                             "content-type" #"^multipart/form-data; boundary=\w+$"}
+                   :body bytes?
+                   :as :string}
+                  request))
+      (is (not (contains? request :multipart)))
+      (is (= [{:name "file" :file-name "audio.wav" :content-type "audio/wav" :content "fake-audio"}
+              {:name "model" :content-type "text/plain; charset=UTF-8" :content "gpt-transcribe"}]
+             (multipart-parts request)))))
+
+  (testing "a request without parts stays as it is"
+    (is (= {:headers {"a" "b"} :body "x"} (client/multipart-request {:headers {"a" "b"} :body "x"}))))
+
+  (testing "the parts arrive whole when the client sends them again, with an authenticating proxy's credentials"
+    (let [req* (atom nil)]
+      (with-proxy {:user "u" :pass "p"}
+        (fn [req]
+          (reset! req* req)
+          {:status 200 :body "ok"})
+        (let [client (client/hato-client-make {:eca.client-http/proxy-http {:host *proxy-host* :port *proxy-port*
+                                                                            :username "u" :password "p"}})
+              request (client/multipart-request
+                       {:http-client client
+                        :multipart [{:name "file" :content (.getBytes "fake-audio") :file-name "audio.wav" :content-type "audio/wav"}
+                                    {:name "model" :content "gpt-transcribe"}]})
+              response (hato/post "http://localhost:99/upload" request)]
+          (is (= 200 (:status response)))
+          (is (= "/upload" (:uri @req*)))
+          (is (= (String. ^bytes (:body request) StandardCharsets/UTF_8) (:body @req*))))))))
 
 (deftest stale-connection-retry-property-test
   (let [prop "jdk.httpclient.enableAllMethodRetry"

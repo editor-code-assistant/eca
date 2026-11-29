@@ -2,9 +2,10 @@
   "Support for the  HTTP client to make outbound requests."
   (:require
    [eca.logger :as logger]
-   [eca.network :as network])
+   [eca.network :as network]
+   [hato.multipart :as multipart])
   (:import
-   [java.io IOException]
+   [java.io InputStream IOException]
    [java.net
     InetSocketAddress
     Proxy
@@ -108,6 +109,27 @@
   Request-specific headers take precedence over defaults."
   [headers]
   (merge {"x-llm-application-name" "eca"} headers))
+
+(defn multipart-request
+  "REQUEST, a Hato request map, with its `:multipart` parts encoded into a
+  byte-array `:body` and the multipart `content-type` header.
+
+  Use it instead of passing `:multipart` to Hato. Hato encodes the parts into
+  a stream that can be read only once. When the JDK client has to send a
+  request again, e.g. with the credentials an authenticating proxy asks for
+  (407) or on a stale pooled connection, the body is empty and the request
+  fails with \"Too few bytes returned by the publisher\". A byte array can be
+  sent again."
+  [{:keys [multipart] :as request}]
+  (if multipart
+    (let [boundary (multipart/boundary)
+          body (with-open [^InputStream in (multipart/body multipart boundary)]
+                 (.readAllBytes in))]
+      (-> request
+          (dissoc :multipart)
+          (assoc :body body)
+          (assoc-in [:headers "content-type"] (str "multipart/form-data; boundary=" boundary))))
+    request))
 
 (defn hato-client-global-setup!
   "Builds the Hato HTTP client used throughout the application for making

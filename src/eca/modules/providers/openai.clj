@@ -464,12 +464,13 @@
   [{:keys [auth-type] :as ctx} {:keys [model] :as request}]
   (let [subscription? (= :auth/oauth auth-type)
         [url headers parts] (transcription-request ctx request)
-        {:keys [status body]} (http/post url {:headers headers
-                                              :multipart parts
-                                              :throw-exceptions? false
-                                              :as :string
-                                              :timeout transcription-timeout-ms
-                                              :http-client (client/merge-with-global-http-client {})})
+        {:keys [status body]} (http/post url (client/multipart-request
+                                              {:headers headers
+                                               :multipart parts
+                                               :throw-exceptions? false
+                                               :as :string
+                                               :timeout transcription-timeout-ms
+                                               :http-client (client/merge-with-global-http-client {})}))
         parsed (when (= 200 status)
                  (try (json/parse-string (str body) true) (catch Exception _ nil)))]
     (cond

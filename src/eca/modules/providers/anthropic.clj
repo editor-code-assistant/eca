@@ -959,7 +959,7 @@
           (let [id (fourcc audio i)
                 size (le32 audio (+ i 4))
                 body (+ i 8)
-                next-chunk (+ body size (mod size 2))]
+                next-chunk (+ body size (rem size 2))]
             (cond
               (and (= "fmt " id) (<= (+ body 16) n))
               (recur next-chunk {:format (le16 audio body)

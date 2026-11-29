@@ -1,6 +1,7 @@
 (ns eca.modules.transcription-test
   (:require
    [clojure.test :refer [deftest is testing]]
+   [eca.client-test-helpers :refer [multipart-parts]]
    [eca.config :as config]
    [eca.db.global-cache :as db.global-cache]
    [eca.llm-api :as llm-api]
@@ -15,6 +16,7 @@
    [matcher-combinators.test :refer [match?]])
   (:import
    [java.net ConnectException]
+   [java.nio.charset StandardCharsets]
    [java.util Arrays Base64]))
 
 (h/reset-components-before-test)
@@ -211,13 +213,14 @@
                                                :mime-type "audio/wav" :language "en"}))))
           (let [[url opts] @post*]
             (is (= "https://gw.test/v1/audio/transcriptions" url))
-            (is (= {"Authorization" "Bearer gw-key" "x-team" "dx" "x-llm-application-name" "eca"} (:headers opts)))
-            (is (match? [{:name "file" :file-name "audio.wav" :content-type "audio/wav"}
+            (is (= {"Authorization" "Bearer gw-key" "x-team" "dx" "x-llm-application-name" "eca"}
+                   (dissoc (:headers opts) "content-type")))
+            (is (match? [{:name "file" :file-name "audio.wav" :content-type "audio/wav"
+                          :content (String. ^bytes wav-bytes StandardCharsets/ISO_8859_1)}
                          {:name "model" :content "openai/gpt-transcribe"}
                          {:name "response_format" :content "json"}
                          {:name "language" :content "en"}]
-                        (:multipart opts)))
-            (is (Arrays/equals ^bytes wav-bytes ^bytes (:content (first (:multipart opts)))))))
+                        (multipart-parts opts)))))
         (testing "a declared provider whose declaration refuses the key uses the endpoint its config opts into"
           (reset! calls* [])
           (with-redefs [http/post (respond 200 "{\"text\":\"hi\"}")]

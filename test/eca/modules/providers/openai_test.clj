@@ -2,7 +2,7 @@
   (:require
    [clojure.string :as string]
    [clojure.test :refer [deftest is testing]]
-   [eca.client-test-helpers :refer [blocking-input-stream with-client-proxied]]
+   [eca.client-test-helpers :refer [blocking-input-stream multipart-parts with-client-proxied]]
    [eca.llm-api.errors :as llm-api.errors]
    [eca.modules.providers.openai :as m.openai]
    [eca.oauth :as oauth]
@@ -1762,9 +1762,8 @@
         (is (match? {"Authorization" "Bearer oauth-tok" "ChatGPT-Account-ID" "acc-1" "Originator" "codex_cli_rs"}
                     (:headers opts)))
         (testing "only the file: the backend picks the model and ignores the language"
-          (is (match? [{:name "file" :file-name "audio.webm" :content-type "audio/webm" :content audio}]
-                      (:multipart opts)))
-          (is (= 1 (count (:multipart opts)))))))
+          (is (= [{:name "file" :file-name "audio.webm" :content-type "audio/webm" :content "fake-audio"}]
+                 (multipart-parts opts))))))
     (testing "an API key posts the file, the model and the language to the API"
       (with-redefs [http/post (respond 200 "{\"text\":\"hello there\"}")]
         (is (= {:text "hello there" :model "gpt-transcribe"}
@@ -1772,17 +1771,17 @@
                            {:audio audio :mime-type "audio/wav" :language "pt"})))
         (let [[url opts] @post*]
           (is (= "https://api.openai.com/v1/audio/transcriptions" url))
-          (is (= {"Authorization" "Bearer sk-1"} (:headers opts)))
-          (is (match? [{:name "file" :file-name "audio.wav" :content-type "audio/wav"}
+          (is (= {"Authorization" "Bearer sk-1"} (dissoc (:headers opts) "content-type")))
+          (is (match? [{:name "file" :file-name "audio.wav" :content-type "audio/wav" :content "fake-audio"}
                        {:name "model" :content "gpt-transcribe"}
                        {:name "response_format" :content "json"}
                        {:name "language" :content "pt"}]
-                      (:multipart opts))))
+                      (multipart-parts opts))))
         (testing "transcription.model picks another model; without a language the API detects it"
           (is (= {:text "hello there" :model "whisper-1"}
                  (transcribe {:auth-type :auth/token :api-key "sk-1" :api-url "https://api.openai.com"}
                              {:audio audio :mime-type "audio/wav" :model "whisper-1"})))
-          (is (= ["file" "model" "response_format"] (mapv :name (:multipart (second @post*))))))))
+          (is (= ["file" "model" "response_format"] (mapv :name (multipart-parts (second @post*))))))))
     (testing "errors the user sees"
       (doseq [[auth-type status body message]
               [[:auth/oauth 401 "{\"detail\":\"Unauthorized\"}"

@@ -148,20 +148,21 @@
                                provider provider)))
         {:keys [status body]}
         (try
-          (http/post url {:headers (client/merge-llm-headers
-                                    (merge (get-in config [:providers provider :extraHeaders])
-                                           {"Authorization" (str "Bearer " api-key)}))
-                          :multipart (cond-> [{:name "file"
-                                               :content audio
-                                               :file-name (str "audio." (get audio-extensions mime-type "wav"))
-                                               :content-type mime-type}
-                                              {:name "model" :content model}
-                                              {:name "response_format" :content "json"}]
-                                       language (conj {:name "language" :content language}))
-                          :throw-exceptions? false
-                          :as :string
-                          :timeout openai-compatible-timeout-ms
-                          :http-client (client/merge-with-global-http-client {})})
+          (http/post url (client/multipart-request
+                          {:headers (client/merge-llm-headers
+                                     (merge (get-in config [:providers provider :extraHeaders])
+                                            {"Authorization" (str "Bearer " api-key)}))
+                           :multipart (cond-> [{:name "file"
+                                                :content audio
+                                                :file-name (str "audio." (get audio-extensions mime-type "wav"))
+                                                :content-type mime-type}
+                                               {:name "model" :content model}
+                                               {:name "response_format" :content "json"}]
+                                        language (conj {:name "language" :content language}))
+                           :throw-exceptions? false
+                           :as :string
+                           :timeout openai-compatible-timeout-ms
+                           :http-client (client/merge-with-global-http-client {})}))
           (catch Exception e
             (fail! (str "Could not reach " provider " to transcribe: " (llm-util/connection-error-message e)))))
         parsed (when (= 200 status)
