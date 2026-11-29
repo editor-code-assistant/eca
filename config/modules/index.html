@@ -1791,6 +1791,10 @@
 <td>Rewrite the selected code with the model.</td>
 </tr>
 <tr>
+<td><a href="https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/transcription.clj"><code>eca/transcription</code></a></td>
+<td>Speech to text with the chat model's provider, for the editors' voice dictation (<code>audio/transcribe</code>).</td>
+</tr>
+<tr>
 <td><strong>LLM APIs</strong></td>
 <td></td>
 </tr>
@@ -2331,6 +2335,12 @@
 <td>—</td>
 </tr>
 <tr>
+<td><code>:config/before-notify</code></td>
+<td>transform</td>
+<td><code>:params</code>, the <code>config/updated</code> notification's (kebab-case, only the fields that may have changed); <code>:chat-id</code> when it's scoped to a chat. <code>eca/transcription</code> adds the providers that transcribe audio.</td>
+<td><code>:params</code></td>
+</tr>
+<tr>
 <td><code>:models/resolve</code></td>
 <td>transform</td>
 <td><code>:models</code>: full model name → capabilities</td>
@@ -2480,6 +2490,10 @@
 <td><code>:errors</code></td>
 <td><code>{:enrich :recoverable? :recover! :retry-after-ms}</code>, each <code>(fn [ctx])</code>: its error messages, recoveries and retry times.</td>
 </tr>
+<tr>
+<td><code>:transcription</code></td>
+<td><code>{:transcribe (fn [ctx request]) :supported? (fn [ctx])}</code>: speech to text, for <code>eca/transcription</code>'s <code>audio/transcribe</code>. <code>ctx</code> has <code>:provider</code>, <code>:auth-type</code>, <code>:api-key</code>, <code>:api-url</code>, <code>:provider-auth</code> and <code>:config</code>; <code>request</code> has <code>:audio</code> (bytes), <code>:mime-type</code>, <code>:language</code> and <code>:model</code> (<code>transcription.model</code>), each maybe nil. It returns <code>{:text}</code>, maybe with the <code>:model</code> that transcribed; an <code>ex-info</code> with an <code>:error-response</code> <code>{:message}</code> is the error users see. The optional <code>:supported?</code> gets <code>:provider</code>, <code>:auth-type</code>, <code>:config</code> and <code>:db</code>: whether that login or key can transcribe. Only the provider ids that declare it transcribe, not the ones inheriting them.</td>
+</tr>
 </tbody>
 </table>
 <p><code>:apis</code> maps an API name, like <code>"openai-chat"</code>, to its entry. A provider's config names it with <code>:api</code>, any module's API: <code>"openai-chat"</code>, <code>"openai-responses"</code> (also <code>"openai"</code>), <code>"anthropic"</code>, <code>"ollama"</code> and <code>"bedrock"</code> are ECA's. The request and callbacks follow ECA's own code: see <a href="https://github.com/editor-code-assistant/eca/tree/master/src/eca/modules/providers">ECA's APIs</a>, e.g. <code>openai_chat.clj</code>.</p>
@@ -2625,7 +2639,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 27, 2026 14:21:21 UTC">November 27, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 17:22:34 UTC">November 29, 2026</span>
   </span>
 
     

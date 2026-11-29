@@ -732,6 +732,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#voice-dictation" class="md-nav__link">
+    <span class="md-ellipsis">
+      Voice dictation
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#completion-alpha" class="md-nav__link">
     <span class="md-ellipsis">
       Completion (alpha)
@@ -1692,6 +1701,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#voice-dictation" class="md-nav__link">
+    <span class="md-ellipsis">
+      Voice dictation
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#completion-alpha" class="md-nav__link">
     <span class="md-ellipsis">
       Completion (alpha)
@@ -1879,6 +1897,32 @@ you can check/debug what goes to final prompt with <code>/prompt-show</code> as 
 <p><em>Tip: weak models work great like <code>github-copilot/gpt-4.1</code>, if you prefer faster responses than accurate.</em></p>
 <p><img alt="" src="../images/features/rewrite.gif" /></p>
 <p>For rewrite configuration, check <a href="../config/rewrite/">configuration</a>.</p>
+<h2 id="voice-dictation">Voice dictation<a class="headerlink" href="#voice-dictation" title="Permanent link">#</a></h2>
+<p>Speak your prompt instead of typing it: the editor records you and puts the text in the prompt for you to review and send. The provider of the chat's model transcribes, with the login or key you already have, so editors offer it only when that provider can:</p>
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Transcribes with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>openai</code></td>
+<td>A ChatGPT subscription login (the backend Codex uses for dictation), or an API key (<code>gpt-transcribe</code>, at OpenAI's price).</td>
+</tr>
+<tr>
+<td><code>anthropic</code></td>
+<td>A Claude subscription login (Max), through the speech-to-text Claude Code's <code>/voice</code> uses. Anthropic's API has no audio, so API keys can't.</td>
+</tr>
+<tr>
+<td>Any other, e.g. a gateway like LiteLLM</td>
+<td>Its OpenAI-compatible transcription endpoint, with the provider's key, once its config names a model: <code>providers.&lt;name&gt;.transcription.model</code> (see <a href="../config/models/#custom-providers">custom providers</a>). A gateway in front of Anthropic transcribes with a model it serves, like <code>openai/gpt-transcribe</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>None is offline: the audio goes to the provider, which may keep it (ChatGPT logins keep it for 30 days). The subscription endpoints aren't public APIs, so they may change.</p>
+<p><code>transcription.language</code> sets the language of the speech (an ISO-639-1 code like <code>en</code>), else providers detect it; <code>transcription.model</code> the model of an OpenAI API key. Turn it off with <code>"modules": {"eca/transcription": {"enabled": false}}</code>.</p>
 <h2 id="completion-alpha">Completion (alpha)<a class="headerlink" href="#completion-alpha" title="Permanent link">#</a></h2>
 <p>Inline code completion</p>
 <p><img alt="" src="../images/features/inline_completion.png" /></p>
@@ -1906,7 +1950,7 @@ you can check/debug what goes to final prompt with <code>/prompt-show</code> as 
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 27, 2026 14:21:21 UTC">November 27, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 17:22:34 UTC">November 29, 2026</span>
   </span>
 
     
