@@ -152,7 +152,11 @@
      :selectAgent default-agent-name
      :variants variants
      :trust (boolean (:trust db))
-     :selectedVariant selected-variant}))
+     :selectedVariant selected-variant
+     ;; The providers that transcribe audio, as last told in config/updated
+     ;; (eca/transcription adds them there), so web clients connecting later
+     ;; know them too. Its presence tells them POST /api/v1/transcribe exists.
+     :transcription {:providers (or (get-in last-config [:chat :transcription :providers]) [])}}))
 
 (defn handle-root [{:keys [db*]} _request {:keys [host password]}]
   (let [url (if (:remote-private-host? @db*)
@@ -480,6 +484,32 @@
     (if (= method-not-found result)
       (method-not-found-response method)
       (json-response (camel-keys result)))))
+
+(defn handle-transcribe
+  "Body: {:audio <base64> :mimeType String :chatId? :model? :language?}: the
+   recording's text, as `audio/transcribe` answers editors, `{:text :provider
+   :model?}`. 422 with the message users should see when it can't transcribe,
+   404 when no active module serves `audio/transcribe` (eca/transcription off)."
+  [components request]
+  (let [body (parse-body request)]
+    (if-not (map? body)
+      (error-response 400 "invalid_request" "The body must be a JSON object")
+      (let [{:keys [audio mimeType chatId model language]} body
+            params (shared/assoc-some {:audio audio :mime-type mimeType}
+                                      :chat-id chatId
+                                      :model model
+                                      :language language)
+            result (call! components :request "audio/transcribe" params)]
+        (cond
+          (= method-not-found result)
+          (method-not-found-response "audio/transcribe")
+
+          (:error result)
+          (error-response 422 "transcription_failed"
+                          (or (get-in result [:error :message]) "Transcription failed"))
+
+          :else
+          (json-response (camel-keys result)))))))
 
 (defn handle-jobs-list [components _request]
   (json-method components "jobs/list" {}))

@@ -10,8 +10,10 @@
    [eca.modules.remote.handlers :as m.remote.handlers]
    [eca.modules.remote.messenger :as m.remote.messenger]
    [eca.modules.remote.sse :as m.remote.sse]
+   [eca.modules.transcription :as m.transcription]
    [eca.server :as server]
-   [eca.test-helper :as h]))
+   [eca.test-helper :as h]
+   [matcher-combinators.test :refer [match?]]))
 
 (h/reset-components-before-test)
 
@@ -475,7 +477,16 @@
           body (json/parse-string (:body response) true)
           chat (first (:chats body))]
       (is (= "c1" (:id chat)))
-      (is (= 1 (:pendingApprovalCount chat))))))
+      (is (= 1 (:pendingApprovalCount chat)))))
+
+  (testing "transcription providers: none before config/updated told any"
+    (is (= {:providers []}
+           (:transcription (json/parse-string (:body (m.remote.handlers/handle-session (components) nil)) true)))))
+
+  (testing "transcription providers: the ones config/updated last told, for web clients connecting later"
+    (swap! (h/db*) assoc-in [:last-config-notified :chat :transcription] {:providers ["anthropic" "openai"]})
+    (is (= {:providers ["anthropic" "openai"]}
+           (:transcription (json/parse-string (:body (m.remote.handlers/handle-session (components) nil)) true))))))
 
 (deftest handle-answer-question-test
   (let [inner (h/messenger)
@@ -595,6 +606,34 @@
         (is (= 200 (:status response)))
         (is (not= "c1" new-id))
         (is (= ["hi"] (mapv #(get-in % [:content 0 :text]) (get-in (h/db) [:chats new-id :messages]))))))))
+
+(deftest handle-transcribe-test
+  (let [body #(json/parse-string (:body %) true)]
+    (testing "the recording's text, as audio/transcribe answers editors, with the params it takes"
+      (let [params* (atom nil)]
+        (with-redefs [m.transcription/transcribe (fn [_ctx params]
+                                                   (reset! params* params)
+                                                   {:text "hello" :provider "openai" :model "openai/whisper-1"})]
+          (let [response (m.remote.handlers/handle-transcribe
+                          (components)
+                          (json-request {:chatId "c1" :model "openai/gpt-5" :audio "UklGRg==" :mimeType "audio/wav" :language "en"}))]
+            (is (= 200 (:status response)))
+            (is (match? {:text "hello" :provider "openai" :model "openai/whisper-1"} (body response)))
+            (is (= {:chat-id "c1" :model "openai/gpt-5" :audio "UklGRg==" :mime-type "audio/wav" :language "en"}
+                   @params*))))))
+    (testing "422 with the message users see when it can't transcribe"
+      (let [response (m.remote.handlers/handle-transcribe (components) (json-request {:audio "" :mimeType "audio/wav"}))]
+        (is (= 422 (:status response)))
+        (is (match? {:error {:code "transcription_failed" :message "There's no audio to transcribe."}}
+                    (body response)))))
+    (testing "400 when the body isn't a JSON object"
+      (is (= 400 (:status (m.remote.handlers/handle-transcribe (components) {:body (java.io.ByteArrayInputStream. (.getBytes "nope" "UTF-8"))}))))))
+  (testing "with eca/transcription off, audio/transcribe is gone for web clients too"
+    (reset! config/initialization-config* {:pureConfig true :modules {:eca/transcription {:enabled false}}})
+    (config/clear-cache!)
+    (let [response (m.remote.handlers/handle-transcribe (components) (json-request {:audio "UklGRg==" :mimeType "audio/wav"}))]
+      (is (= 404 (:status response)))
+      (is (= "method_not_found" (get-in (json/parse-string (:body response) true) [:error :code]))))))
 
 (deftest handle-jobs-test
   (let [body #(json/parse-string (:body %) true)]

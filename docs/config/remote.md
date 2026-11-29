@@ -163,3 +163,5 @@ The web frontend provides a connect form where you enter the host and password (
 **Auto-discovery** — When you enter a host and click "Discover & Connect", the web UI scans ports `7777`–`7796` in parallel and finds all running ECA instances automatically.
 
 **Multi-session** — You can connect to multiple ECA instances simultaneously. Each connection appears as a tab in the top bar.
+
+**Voice dictation** — With the `eca/transcription` module on, the web UI records your microphone and transcribes it (`POST /api/v1/transcribe`, as editors' `audio/transcribe`) in the chats whose model's provider can transcribe.

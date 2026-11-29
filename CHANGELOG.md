@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add voice dictation to the remote web API: `POST /api/v1/transcribe`, as `audio/transcribe`, and the session state's `transcription.providers` for clients connecting later.
+
 ## 0.176.0
 
 - Add voice dictation for editors, the `eca/transcription` module: `audio/transcribe` turns a recording into text with the provider of the chat's model, using the login or key you already have, and `config/updated`'s `chat.transcription.providers` tells clients the providers that can, so they offer it only in the chats whose model is one of theirs. OpenAI transcribes with a ChatGPT login (the backend Codex uses) or an API key (`gpt-transcribe`), Anthropic with a Claude Max login (Claude Code's speech-to-text), and any other provider, e.g. a gateway like LiteLLM in front of Anthropic, through its OpenAI-compatible endpoint once `providers.<name>.transcription.model` names a model. `transcription.language` and `transcription.model` tune it. Providers declare how they transcribe with `:transcription`.

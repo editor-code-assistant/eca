@@ -4,8 +4,10 @@
    [clojure.test :refer [deftest is testing]]
    [eca.config :as config]
    [eca.modules.remote.routes :as m.remote.routes]
+   [eca.modules.transcription :as m.transcription]
    [eca.server :as server]
-   [eca.test-helper :as h]))
+   [eca.test-helper :as h]
+   [matcher-combinators.test :refer [match?]]))
 
 (h/reset-components-before-test)
 
@@ -41,3 +43,26 @@
       (is (= 404 (status :get "/api/v1/jobs/job-1/kill"))))
     (testing "they need the token"
       (is (= 401 (:status (handler (dissoc (request :get "/api/v1/jobs") :headers))))))))
+
+(deftest transcribe-route-test
+  (let [handler (app)
+        transcribe (fn [body & [headers]]
+                     (let [response (handler (cond-> (request :post "/api/v1/transcribe" body)
+                                               headers (assoc :headers headers)))]
+                       [(:status response) (some-> (:body response) (json/parse-string true))]))]
+    (testing "POST /api/v1/transcribe answers the recording's text"
+      (with-redefs [m.transcription/transcribe (constantly {:text "hi" :provider "openai"})]
+        (is (match? [200 {:text "hi" :provider "openai"}]
+                    (transcribe {:audio "UklGRg==" :mimeType "audio/wav" :chatId "c1"})))))
+    (testing "a module error is a 422 with its message"
+      (is (match? [422 {:error {:code "transcription_failed" :message string?}}]
+                  (transcribe {:audio "UklGRg==" :mimeType "video/x-nope"}))))
+    (testing "other methods are unknown routes"
+      (is (= 404 (:status (handler (request :get "/api/v1/transcribe"))))))
+    (testing "it needs the token"
+      (is (= 401 (first (transcribe {:audio "UklGRg==" :mimeType "audio/wav"} {})))))
+    (testing "with eca/transcription off, 404 method_not_found"
+      (reset! config/initialization-config* {:pureConfig true :modules {:eca/transcription {:enabled false}}})
+      (config/clear-cache!)
+      (is (match? [404 {:error {:code "method_not_found"}}]
+                  (transcribe {:audio "UklGRg==" :mimeType "audio/wav"}))))))

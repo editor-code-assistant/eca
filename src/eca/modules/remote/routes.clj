@@ -57,6 +57,10 @@
       (when (= :get method)
         [m.remote.handlers/handle-jobs-list components request])
 
+      ["api" "v1" "transcribe"]
+      (when (= :post method)
+        [m.remote.handlers/handle-transcribe components request])
+
       ;; Dynamic routes with path params
       (when (and (>= (count segments) 4)
                  (= "api" (nth segments 0))
