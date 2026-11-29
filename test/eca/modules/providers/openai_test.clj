@@ -1745,3 +1745,61 @@
       (is (= {:error/type :quota-exhausted}
              (llm-api.errors/classify-error error-data)))
       (is (not (contains? llm-api.errors/retryable-error-types :quota-exhausted))))))
+
+(deftest transcribe-audio-test
+  (let [post* (atom nil)
+        respond (fn [status body] (fn [url opts] (reset! post* [url opts]) {:status status :body body}))
+        audio (.getBytes "fake-audio")
+        transcribe #'m.openai/transcribe-audio]
+    (testing "a ChatGPT login posts the file to the ChatGPT backend, with Codex's identity"
+      (with-redefs [http/post (respond 200 "{\"text\":\"hello there\",\"asset_ttl\":\"30d\"}")]
+        (is (= {:text "hello there"}
+               (transcribe {:auth-type :auth/oauth :api-key "oauth-tok" :api-url "https://api.openai.com"
+                            :provider-auth {:account-id "acc-1"}}
+                           {:audio audio :mime-type "audio/webm" :language "en" :model "gpt-transcribe"}))))
+      (let [[url opts] @post*]
+        (is (= "https://chatgpt.com/backend-api/transcribe" url))
+        (is (match? {"Authorization" "Bearer oauth-tok" "ChatGPT-Account-ID" "acc-1" "Originator" "codex_cli_rs"}
+                    (:headers opts)))
+        (testing "only the file: the backend picks the model and ignores the language"
+          (is (match? [{:name "file" :file-name "audio.webm" :content-type "audio/webm" :content audio}]
+                      (:multipart opts)))
+          (is (= 1 (count (:multipart opts)))))))
+    (testing "an API key posts the file, the model and the language to the API"
+      (with-redefs [http/post (respond 200 "{\"text\":\"hello there\"}")]
+        (is (= {:text "hello there" :model "gpt-transcribe"}
+               (transcribe {:auth-type :auth/token :api-key "sk-1" :api-url "https://api.openai.com/"}
+                           {:audio audio :mime-type "audio/wav" :language "pt"})))
+        (let [[url opts] @post*]
+          (is (= "https://api.openai.com/v1/audio/transcriptions" url))
+          (is (= {"Authorization" "Bearer sk-1"} (:headers opts)))
+          (is (match? [{:name "file" :file-name "audio.wav" :content-type "audio/wav"}
+                       {:name "model" :content "gpt-transcribe"}
+                       {:name "response_format" :content "json"}
+                       {:name "language" :content "pt"}]
+                      (:multipart opts))))
+        (testing "transcription.model picks another model; without a language the API detects it"
+          (is (= {:text "hello there" :model "whisper-1"}
+                 (transcribe {:auth-type :auth/token :api-key "sk-1" :api-url "https://api.openai.com"}
+                             {:audio audio :mime-type "audio/wav" :model "whisper-1"})))
+          (is (= ["file" "model" "response_format"] (mapv :name (:multipart (second @post*))))))))
+    (testing "errors the user sees"
+      (doseq [[auth-type status body message]
+              [[:auth/oauth 401 "{\"detail\":\"Unauthorized\"}"
+                "OpenAI rejected the ChatGPT login (401): Unauthorized. Log in again with /login openai."]
+               [:auth/token 401 "{\"error\":{\"message\":\"Incorrect API key provided\"}}"
+                "OpenAI rejected the API key (401): Incorrect API key provided"]
+               [:auth/oauth 500 "{\"detail\":\"Error in ASR API\"}"
+                "OpenAI couldn't transcribe the recording (500): Error in ASR API"]
+               [:auth/token 400 "{\"error\":{\"message\":\"Invalid file format.\"}}"
+                "OpenAI transcription failed (400): Invalid file format."]
+               [:auth/token 429 "" "OpenAI is limiting transcriptions right now (429)"]
+               [:auth/token 413 "<html>too big</html>" "The recording is too large for OpenAI (413): <html>too big</html>"]
+               [:auth/token 200 "<html>oops</html>" "OpenAI answered the transcription with something ECA doesn't understand."]]]
+        (with-redefs [http/post (respond status body)]
+          (let [e (try (transcribe {:auth-type auth-type :api-key "k" :api-url "https://api.openai.com"}
+                                   {:audio audio :mime-type "audio/wav"})
+                       nil
+                       (catch clojure.lang.ExceptionInfo e e))]
+            (is (= {:type "error" :message message} (:error-response (ex-data e)))
+                (str status " " body))))))))

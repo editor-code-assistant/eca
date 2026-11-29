@@ -817,9 +817,26 @@
       (when (seq result)
         result))))
 
+(defn ^:private run-before-notify-event
+  "Runs the `:config/before-notify` event on the `config/updated` params ECA
+   is about to send, scoped to `chat-id` when given: modules may add fields,
+   e.g. eca/transcription the providers that transcribe audio."
+  [config-updated messenger db* chat-id]
+  (let [event (events/emit! (cond-> {:config (all @db*) :db* db* :messenger messenger}
+                              chat-id (assoc :chat-id chat-id))
+                            :config/before-notify
+                            (cond-> {:params config-updated}
+                              chat-id (assoc :chat-id chat-id)))
+        changed (:params event)]
+    (if (map? changed)
+      changed
+      (do (logger/warn logger-tag "Ignoring the :params a :config/before-notify handler set" {:value changed})
+          config-updated))))
+
 (defn notify-fields-changed-only!
   "Emit `config/updated` with the fields that have changed against the
    session-level mirror (`:last-config-notified`) and update that mirror.
+   Modules may add fields first (`:config/before-notify`).
 
    When called with `chat-id` (4-arity), the broadcast is scoped to that
    chat: it includes `:chat-id` in the payload so the client can apply
@@ -828,14 +845,17 @@
    session mirror or each other). Used by `chat/selectedModelChanged`
    and `chat/selectedAgentChanged` when the client supplies a `chatId`."
   ([config-updated messenger db*]
-   (let [config-to-notify (diff-keeping-vectors (:last-config-notified @db*)
+   (let [config-updated (run-before-notify-event config-updated messenger db* nil)
+         config-to-notify (diff-keeping-vectors (:last-config-notified @db*)
                                                 config-updated)]
      (when (seq config-to-notify)
        (swap! db* update :last-config-notified shared/deep-merge config-to-notify)
        (messenger/config-updated messenger config-to-notify))))
-  ([config-updated messenger _db* chat-id]
+  ([config-updated messenger db* chat-id]
    (when chat-id
-     (messenger/config-updated messenger (assoc config-updated :chat-id chat-id)))))
+     (messenger/config-updated messenger
+                               (assoc (run-before-notify-event config-updated messenger db* chat-id)
+                                      :chat-id chat-id)))))
 
 (defn notify-selected-model-changed!
   "Server-initiated equivalent of a client `chat/selectedModelChanged`: aligns

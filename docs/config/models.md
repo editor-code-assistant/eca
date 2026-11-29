@@ -523,6 +523,7 @@ Schema:
 | `models <model> cost`             | map     | Override pricing `{ input, output, cacheRead, cacheWrite }`, per 1M tokens (overrides models.dev)            | No       |
 | `cacheRetention`                  | string  | Prompt cache retention for Anthropic: `"short"` (5-min, default) or `"long"` (1-hour, higher write cost). Only applies to direct Anthropic API. | No       |
 | `fetchModels`                     | boolean | Enable/disable automatic model loading from `models.dev` (enabled by default when `api` is set)              | No       |
+| `transcription`                   | map     | [Voice dictation](../features.md#voice-dictation) through the provider's OpenAI-compatible transcription endpoint, with its key: `model` turns it on, `url` overrides the endpoint (see [Voice dictation through a gateway](#custom-providers)) | No       |
 
 _* url and key will be searched as envs `<provider>_API_URL` and `<provider>_API_KEY`, they require the env to be found or config to work._
 
@@ -620,6 +621,26 @@ Examples:
     ```
 
     The same `limit`/`cost` config works for Ollama models (under the `ollama` provider, keyed by the model name without the `ollama/` prefix).
+
+=== "Voice dictation through a gateway"
+
+    A gateway like LiteLLM serves OpenAI's transcription API next to the chat APIs it proxies, even in front of providers without audio like Anthropic. `transcription.model` makes the provider's models offer [voice dictation](../features.md#voice-dictation), transcribing through `<url>/v1/audio/transcriptions` with the provider's key and `extraHeaders`:
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "providers": {
+        "my-gateway": {
+          "api": "anthropic",
+          "url": "https://litellm.my-company.com",
+          "key": "${env:MY_GATEWAY_KEY}",
+          "models": {"claude-sonnet-5": {}},
+          "transcription": {"model": "openai/gpt-transcribe"}
+        }
+      }
+    }
+    ```
+
+    `openai-chat` providers, whose `url` ends with `/v1`, transcribe through `<url>/audio/transcriptions`; `transcription.url` sets another endpoint. Providers ECA transcribes with itself, like `openai`, use it only for the logins or keys their own way can't take.
 
 === "Reasoning in conversation history"
 	`reasoningHistory` - Controls whether and how the model's reasoning (thinking blocks, reasoning_content) is included in conversation history sent to the model.

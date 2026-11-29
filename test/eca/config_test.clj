@@ -1454,6 +1454,36 @@
     (is (= "nope" (config/default-agent-name {:defaultAgent "nope"})))
     (is (nil? (config/default-agent-name {})))))
 
+(deftest notify-fields-changed-only-test
+  (let [tagger {:id :eca/test-tagger
+                :event-handlers {:config/before-notify
+                                 (fn [_ctx {:keys [params chat-id]}]
+                                   (when-let [model (get-in params [:chat :select-model])]
+                                     {:params (assoc-in params [:chat :tag] (str model "@" (or chat-id "session")))}))}}]
+    (with-redefs [modules/built-in-modules (constantly (conj (h/built-in-modules-with) tagger))]
+      (testing "session-wide: modules add fields, then what clients already have is left out"
+        (config/notify-fields-changed-only! {:chat {:select-model "a/m1" :models ["a/m1"]}} (h/messenger) (h/db*))
+        (config/notify-fields-changed-only! {:chat {:select-model "a/m1" :models ["a/m1"]}} (h/messenger) (h/db*))
+        (config/notify-fields-changed-only! {:chat {:models ["a/m1" "a/m2"]}} (h/messenger) (h/db*))
+        (is (= [{:chat {:select-model "a/m1" :models ["a/m1"] :tag "a/m1@session"}}
+                {:chat {:models ["a/m1" "a/m2"]}}]
+               (:config-updated (h/messages)))))
+      (h/reset-messenger!)
+      (testing "chat-scoped: modules add fields, sent as they are with the chat id"
+        (config/notify-fields-changed-only! {:chat {:select-model "a/m2"}} (h/messenger) (h/db*) "c1")
+        (config/notify-fields-changed-only! {:chat {:select-model "a/m2"}} (h/messenger) (h/db*) "c1")
+        (is (= [{:chat {:select-model "a/m2" :tag "a/m2@c1"} :chat-id "c1"}
+                {:chat {:select-model "a/m2" :tag "a/m2@c1"} :chat-id "c1"}]
+               (:config-updated (h/messages)))))))
+  (testing "params a handler replaced with something else than a map are ignored"
+    (let [broken {:id :eca/test-broken
+                  :event-handlers {:config/before-notify (constantly {:params "oops"})}}]
+      (with-redefs [modules/built-in-modules (constantly (conj (h/built-in-modules-with) broken))]
+        (h/reset-messenger!)
+        (config/notify-fields-changed-only! {:chat {:select-model "a/m3"}} (h/messenger) (h/db*) "c2")
+        (is (= [{:chat {:select-model "a/m3"} :chat-id "c2"}]
+               (:config-updated (h/messages))))))))
+
 (deftest welcome-message-test
   (testing "the legacy chat.welcomeMessage wins, else welcomeMessage"
     (is (= "old" (config/welcome-message {:welcomeMessage "new" :chat {:welcomeMessage "old"}})))

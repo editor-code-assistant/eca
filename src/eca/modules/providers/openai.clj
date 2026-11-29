@@ -386,6 +386,105 @@
       (usage->windows body)
       (throw (ex-info (format "ChatGPT usage endpoint returned status %s" status) {:status status})))))
 
+;; --- Transcription (eca/transcription's `:transcription`)
+
+(def ^:private chatgpt-transcribe-url
+  "The ChatGPT backend's dictation endpoint, as Codex's own clients call it:
+   a subscription login transcribes there, the backend picking the model."
+  "https://chatgpt.com/backend-api/transcribe")
+
+(def ^:private default-transcription-model
+  "What an API key transcribes with, unless `transcription.model` says
+   otherwise; `whisper-1` and `gpt-4o(-mini)-transcribe` shut down in
+   February 2027."
+  "gpt-transcribe")
+
+(def ^:private transcription-timeout-ms
+  "Uploading and transcribing a long recording takes a while."
+  120000)
+
+(def ^:private audio-extensions
+  {"audio/wav" "wav" "audio/webm" "webm" "audio/ogg" "ogg"
+   "audio/mpeg" "mp3" "audio/mp4" "m4a" "audio/flac" "flac"})
+
+(defn ^:private audio-part [audio mime-type]
+  {:name "file"
+   :content audio
+   :file-name (str "audio." (get audio-extensions mime-type "wav"))
+   :content-type mime-type})
+
+(defn ^:private some-text [v]
+  (when (string? v)
+    (not-empty (string/trim v))))
+
+(defn ^:private api-error-detail
+  "What an error response's `body` says: the API's `error.message`, the
+   ChatGPT backend's `detail`, else the body itself, shortened."
+  [body]
+  (let [parsed (try (json/parse-string (str body) true) (catch Exception _ nil))
+        error (when (map? parsed) (:error parsed))]
+    (or (when (map? error) (some-text (:message error)))
+        (some-text error)
+        (when (map? parsed) (or (some-text (:detail parsed)) (some-text (:message parsed))))
+        (some-> (some-text (str body)) (#(subs % 0 (min 200 (count %))))))))
+
+(defn ^:private transcription-error-message [status body subscription?]
+  (let [detail (some->> (api-error-detail body) (str ": "))]
+    (case (long status)
+      (401 403) (str (if subscription? "OpenAI rejected the ChatGPT login" "OpenAI rejected the API key")
+                     " (" status ")" detail
+                     (when subscription? ". Log in again with /login openai."))
+      413 (str "The recording is too large for OpenAI (413)" detail)
+      429 (str "OpenAI is limiting transcriptions right now (429)" detail)
+      (if (>= (long status) 500)
+        (str "OpenAI couldn't transcribe the recording (" status ")" detail)
+        (str "OpenAI transcription failed (" status ")" detail)))))
+
+(defn ^:private transcription-request
+  "`[url headers multipart-parts]` of a transcription: a ChatGPT login posts
+   the file to the ChatGPT backend with Codex's identity, as Codex does; an
+   API key posts it to the API, with the model and language."
+  [{:keys [auth-type api-key api-url provider-auth]} {:keys [audio mime-type language model]}]
+  (if (= :auth/oauth auth-type)
+    [chatgpt-transcribe-url
+     (merge {"Authorization" (str "Bearer " api-key)}
+            (codex-request-headers {:account-id (or (:account-id provider-auth)
+                                                    (jwt-token->account-id api-key))}))
+     [(audio-part audio mime-type)]]
+    [(join-api-url api-url "/v1/audio/transcriptions")
+     {"Authorization" (str "Bearer " api-key)}
+     (cond-> [(audio-part audio mime-type)
+              {:name "model" :content (or model default-transcription-model)}
+              {:name "response_format" :content "json"}]
+       language (conj {:name "language" :content language}))]))
+
+(defn ^:private transcribe-audio
+  "`:transcription :transcribe`: the text of the recording, `{:text :model}`
+   (`:model` only with an API key: the ChatGPT backend doesn't tell it)."
+  [{:keys [auth-type] :as ctx} {:keys [model] :as request}]
+  (let [subscription? (= :auth/oauth auth-type)
+        [url headers parts] (transcription-request ctx request)
+        {:keys [status body]} (http/post url {:headers headers
+                                              :multipart parts
+                                              :throw-exceptions? false
+                                              :as :string
+                                              :timeout transcription-timeout-ms
+                                              :http-client (client/merge-with-global-http-client {})})
+        parsed (when (= 200 status)
+                 (try (json/parse-string (str body) true) (catch Exception _ nil)))]
+    (cond
+      (and (map? parsed) (contains? parsed :text))
+      (assoc-some {:text (str (:text parsed))}
+                  :model (when-not subscription? (or model default-transcription-model)))
+
+      (= 200 status)
+      (let [message "OpenAI answered the transcription with something ECA doesn't understand."]
+        (throw (ex-info message {:error-response {:type "error" :message message}})))
+
+      :else
+      (let [message (transcription-error-message status body subscription?)]
+        (throw (ex-info message {:error-response {:type "error" :message message} :status status}))))))
+
 (defn ^:private response-body->result [body]
   {:output-text (reduce
                  #(str %1 (:text %2))
@@ -1329,6 +1428,8 @@
                                          :login/waiting-api-key #'waiting-api-key-step
                                          :login/renew-token #'renew-token-step}}
                          :quota {:fetch #'fetch-quota :headers #'quota-windows}
+                         ;; eca/transcription: a ChatGPT login or an API key
+                         :transcription {:transcribe #'transcribe-audio}
                          :request-opts #'request-opts
                          :api-fn (constantly :openai-responses)
                          :default-model {:rank 2 :fn #'default-model}

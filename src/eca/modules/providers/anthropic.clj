@@ -17,7 +17,13 @@
    [eca.oauth :as oauth]
    [eca.shared :as shared :refer [assoc-some join-api-url multi-str]]
    [hato.client :as http]
-   [ring.util.codec :as ring.util]))
+   [hato.websocket :as ws]
+   [ring.util.codec :as ring.util])
+  (:import
+   [java.net URLEncoder]
+   [java.net.http WebSocket WebSocketHandshakeException]
+   [java.util Arrays]
+   [java.util.concurrent CompletableFuture ExecutionException TimeUnit TimeoutException]))
 
 (set! *warn-on-reflection* true)
 
@@ -885,6 +891,267 @@
       (usage->windows body)
       (throw (ex-info (format "Anthropic usage endpoint returned status %s" status) {:status status})))))
 
+;; --- Transcription (eca/transcription's `:transcription`)
+;;
+;; A Claude subscription login transcribes through the speech-to-text
+;; websocket Claude Code's /voice uses: `voice_stream` on api.anthropic.com.
+;; It isn't a public API, and Anthropic's API has no audio: an API key can't
+;; transcribe.
+;;
+;; The protocol, as Claude Code speaks it: the client sends `KeepAlive`, the
+;; recording as binary frames of 16 kHz mono 16-bit PCM, then `CloseStream`;
+;; the server answers `TranscriptText`/`TranscriptInterim` (the utterance so
+;; far, each replacing the last), `TranscriptEndpoint` (the utterance is
+;; done) and `TranscriptError`.
+
+(def ^:private voice-stream-path "/api/ws/speech_to_text/voice_stream")
+
+(def ^:private claude-code-version
+  "The Claude Code version ECA presents as to voice_stream."
+  "2.1.304")
+
+(def ^:private voice-sample-rate 16000)
+
+(def ^:private voice-chunk-bytes
+  "100 ms of 16 kHz mono 16-bit audio, as Claude Code sends it."
+  3200)
+
+(def ^:private voice-pace
+  "How much faster than real time the recording goes out: the server
+   transcribes at about that speed, so sending faster ends no sooner."
+  4.0)
+
+(def ^:private voice-connect-timeout-ms 15000)
+(def ^:private voice-send-timeout-ms 30000)
+
+(def ^:private voice-idle-timeout-ms
+  "After `CloseStream`, how long without a message ends the wait."
+  10000)
+
+(defn ^:private fail-transcription!
+  "Stops the transcription with `message`, the error the user sees."
+  [message]
+  (throw (ex-info message {:error-response {:type "error" :message message}})))
+
+(defn ^:private u8 ^long [^bytes bs ^long i]
+  (bit-and (long (aget bs i)) 0xff))
+
+(defn ^:private le16 ^long [^bytes bs ^long i]
+  (bit-or (u8 bs i) (bit-shift-left (u8 bs (inc i)) 8)))
+
+(defn ^:private le32 ^long [^bytes bs ^long i]
+  (bit-or (le16 bs i) (bit-shift-left (le16 bs (+ i 2)) 16)))
+
+(defn ^:private fourcc
+  "The 4-letter id at `i`, as RIFF chunks start with."
+  [^bytes bs ^long i]
+  (String. bs (int i) (int 4) "US-ASCII"))
+
+(defn ^:private parse-wav
+  "The format and samples of the WAV file `audio`: `{:format :channels
+   :sample-rate :bits :pcm}`, or nil when it isn't one. A data chunk whose
+   size wasn't written (a recorder stopped abruptly) runs to the end."
+  [^bytes audio]
+  (let [n (alength audio)]
+    (when (and (>= n 12) (= "RIFF" (fourcc audio 0)) (= "WAVE" (fourcc audio 8)))
+      (loop [i 12 fmt nil]
+        (when (<= (+ i 8) n)
+          (let [id (fourcc audio i)
+                size (le32 audio (+ i 4))
+                body (+ i 8)
+                next-chunk (+ body size (mod size 2))]
+            (cond
+              (and (= "fmt " id) (<= (+ body 16) n))
+              (recur next-chunk {:format (le16 audio body)
+                                 :channels (le16 audio (+ body 2))
+                                 :sample-rate (le32 audio (+ body 4))
+                                 :bits (le16 audio (+ body 14))})
+
+              (= "data" id)
+              (when fmt
+                (let [end (if (or (zero? size) (> (+ body size) n)) n (+ body size))]
+                  (assoc fmt :pcm (Arrays/copyOfRange audio (int body) (int end)))))
+
+              :else (recur next-chunk fmt))))))))
+
+(defn ^:private pcm-16k-mono
+  "The samples of the WAV `audio` when it's 16 kHz mono 16-bit PCM, as
+   voice_stream takes them, else `fail-transcription!`s saying what it is."
+  ^bytes [^bytes audio]
+  (let [{audio-format :format :keys [channels sample-rate bits pcm] :as wav} (parse-wav audio)]
+    (cond
+      (nil? wav)
+      (fail-transcription! "Anthropic transcribes WAV recordings only, and this one isn't a WAV file.")
+
+      (not (#{1 0xFFFE} audio-format))
+      (fail-transcription! "Anthropic transcribes uncompressed (PCM) WAV recordings only.")
+
+      (not (and (= 1 channels) (= 16000 sample-rate) (= 16 bits)))
+      (fail-transcription! (format "Anthropic transcribes 16 kHz mono 16-bit recordings only, and this one is %s Hz, %s channel(s), %s-bit."
+                                   sample-rate channels bits))
+
+      :else pcm)))
+
+(defn ^:private voice-error-text [{:keys [description error_code message error]}]
+  (or (some #(when (and (string? %) (not (string/blank? %))) %)
+            [description error_code message error (when (map? error) (:message error))])
+      "unknown error"))
+
+(defn ^:private transcript-step
+  "`state` after voice_stream's `message`, as Claude Code reads them:
+   `:final`, the utterances done; `:pending`, the one in progress; `:error`;
+   `:done?` once an endpoint came after `CloseStream` (`:closing?`)."
+  [state {:keys [type data] :as message}]
+  (let [flush (fn [{:keys [pending] :as s}]
+                (cond-> (assoc s :pending "")
+                  (not (string/blank? pending)) (update :final (fnil conj []) (string/trim pending))))]
+    (case type
+      ("TranscriptText" "TranscriptInterim") (if (string/blank? data) state (assoc state :pending data))
+      "TranscriptEndpoint" (cond-> (flush state)
+                             (:closing? state) (assoc :done? true))
+      ("TranscriptError" "error") (assoc (flush state) :error (voice-error-text message))
+      state)))
+
+(defn ^:private transcript-text [{:keys [final pending]}]
+  (string/join " " (cond-> (vec final)
+                     (not (string/blank? pending)) (conj (string/trim pending)))))
+
+(defn ^:private voice-stream-url
+  "voice_stream's URL on the host of the provider's `api-url`."
+  [api-url language]
+  (str (-> (or (not-empty api-url) "https://api.anthropic.com")
+           (string/replace #"/+$" "")
+           (string/replace #"^http" "ws"))
+       voice-stream-path
+       "?encoding=linear16&sample_rate=" voice-sample-rate "&channels=1"
+       "&endpointing_ms=300&utterance_end_ms=1000"
+       "&language=" (URLEncoder/encode (str (or (not-empty language) "en")) "UTF-8")
+       "&use_conversation_engine=true"))
+
+(defn ^:private voice-stream-headers [api-key]
+  {"Authorization" (str "Bearer " api-key)
+   "User-Agent" (str "claude-cli/" claude-code-version " (external, cli)")
+   "x-app" "cli"
+   "anthropic-client-platform" "claude_code_cli"})
+
+(defn ^:private voice-stream-refused-message [status]
+  (case (long status)
+    (401 403) (str "Anthropic rejected the Claude login (" status "). Log in again with /login anthropic.")
+    404 "Anthropic's speech-to-text isn't where ECA expects it (404): it isn't a public API, so it may have moved."
+    (str "Anthropic's speech-to-text refused the connection (" status ").")))
+
+(defn ^:private connect-voice-stream!
+  "Opens voice_stream, its events folded into `state*`, `on-event` called
+   after each one."
+  ^WebSocket [url api-key state* on-event]
+  (let [text (StringBuilder.)
+        listener {:on-message (fn [_ data last?]
+                                (when (instance? CharSequence data)
+                                  (when-let [message (locking text
+                                                       (.append text ^CharSequence data)
+                                                       (when last?
+                                                         (let [s (str text)]
+                                                           (.setLength text 0)
+                                                           s)))]
+                                    (when-let [parsed (try (json/parse-string message true) (catch Exception _ nil))]
+                                      (when (map? parsed)
+                                        (swap! state* transcript-step parsed)))
+                                    (on-event))))
+                  :on-close (fn [_ status reason]
+                              (swap! state* assoc :closed {:status status :reason reason})
+                              (on-event))
+                  :on-error (fn [_ e]
+                              (swap! state* assoc :failure e)
+                              (on-event))}]
+    (try
+      (.get ^CompletableFuture
+       (ws/websocket url (assoc listener
+                                :headers (voice-stream-headers api-key)
+                                :http-client (http/build-http-client (client/merge-with-global-http-client {}))
+                                :connect-timeout voice-connect-timeout-ms))
+            (long (+ voice-connect-timeout-ms 5000)) TimeUnit/MILLISECONDS)
+      (catch ExecutionException e
+        (let [cause (or (.getCause e) e)]
+          (if (instance? WebSocketHandshakeException cause)
+            (fail-transcription! (voice-stream-refused-message (.statusCode (.getResponse ^WebSocketHandshakeException cause))))
+            (fail-transcription! (str "Could not reach Anthropic's speech-to-text: " (or (ex-message cause) (str cause)))))))
+      (catch TimeoutException _
+        (fail-transcription! "Anthropic's speech-to-text didn't answer in time.")))))
+
+(defn ^:private voice-stream-send! [socket data]
+  (.get ^CompletableFuture (ws/send! socket data) (long voice-send-timeout-ms) TimeUnit/MILLISECONDS))
+
+(defn ^:private voice-stream-failure
+  "Why the stream ended early, from what the server said, else `e`."
+  [state ^Throwable e]
+  (let [{:keys [error closed]} state]
+    (cond
+      error (str "Anthropic couldn't transcribe the recording: " error)
+      (and closed (= 1008 (:status closed))) (str "Anthropic rejected the Claude login (" (:reason closed) "). Log in again with /login anthropic.")
+      closed (str "Anthropic's speech-to-text closed the connection (" (:status closed) " " (:reason closed) ").")
+      :else (str "The connection to Anthropic's speech-to-text failed: " (or (some-> e ex-message) e)))))
+
+(defn ^:private await-transcript!
+  "Waits for the transcript once `CloseStream` went out: until the final
+   endpoint, the socket closing or failing, `voice-idle-timeout-ms` without
+   a message, or `cap-ms`."
+  [state* events cap-ms]
+  (let [deadline (+ (System/currentTimeMillis) (long cap-ms))]
+    (loop [idle-since (System/currentTimeMillis) seen @events]
+      (let [{:keys [done? closed failure]} @state*
+            now (System/currentTimeMillis)]
+        (when-not (or done? closed failure
+                      (>= now deadline)
+                      (>= (- now idle-since) (long voice-idle-timeout-ms)))
+          (Thread/sleep 50)
+          (let [current @events]
+            (recur (if (= current seen) idle-since (System/currentTimeMillis)) current)))))))
+
+(defn ^:private transcribe-audio
+  "`:transcription :transcribe` of a Claude subscription login: streams the
+   recording to voice_stream at `voice-pace`, and gives its transcript."
+  [{:keys [api-key api-url]} {:keys [audio mime-type language]}]
+  (when-not (= "audio/wav" mime-type)
+    (fail-transcription! "Anthropic transcribes WAV recordings only (16 kHz, mono, 16-bit)."))
+  (let [pcm (pcm-16k-mono audio)
+        state* (atom {:final [] :pending ""})
+        events (atom 0)
+        ^WebSocket socket (connect-voice-stream! (voice-stream-url api-url language) api-key state* #(swap! events inc))
+        chunk-ms (/ (* 1000.0 voice-chunk-bytes) (* 2 voice-sample-rate) voice-pace)
+        audio-ms (/ (* 1000.0 (alength pcm)) (* 2 voice-sample-rate))]
+    (try
+      (try
+        (voice-stream-send! socket (json/generate-string {:type "KeepAlive"}))
+        (let [start (System/currentTimeMillis)]
+          (doseq [[i offset] (map-indexed vector (range 0 (alength pcm) voice-chunk-bytes))]
+            (voice-stream-send! socket (Arrays/copyOfRange pcm (int offset) (int (min (alength pcm) (+ offset voice-chunk-bytes)))))
+            (let [wait (- (+ start (* (inc i) chunk-ms)) (System/currentTimeMillis))]
+              (when (pos? wait) (Thread/sleep (long wait))))))
+        (voice-stream-send! socket (json/generate-string {:type "CloseStream"}))
+        ;; an endpoint from now on is the last one
+        (swap! state* assoc :closing? true)
+        (catch ExecutionException e
+          (fail-transcription! (voice-stream-failure @state* (.getCause e))))
+        (catch TimeoutException e
+          (fail-transcription! (voice-stream-failure @state* e))))
+      (await-transcript! state* events (+ 30000 audio-ms))
+      (let [{:keys [error done? closed failure] :as state} @state*]
+        (cond
+          error (fail-transcription! (voice-stream-failure state nil))
+          (and (not done?) failure) (fail-transcription! (voice-stream-failure state failure))
+          (and (not done?) closed (not= 1000 (:status closed))) (fail-transcription! (voice-stream-failure state nil))
+          :else (do (when-not done?
+                      (logger/info logger-tag "No final endpoint from voice_stream: using the text so far"))
+                    {:text (transcript-text state)})))
+      (finally
+        (ws/abort! socket)))))
+
+(defn ^:private transcription-supported?
+  "`:transcription :supported?`: only a subscription login (OAuth)
+   transcribes, as voice_stream takes Claude logins only."
+  [{:keys [auth-type]}]
+  (= :auth/oauth auth-type))
+
 (def ^:private client-id "9d1c250a-e61b-44d9-88ed-5944d1962f5e")
 
 (defn ^:private oauth-url [mode]
@@ -1254,6 +1521,9 @@
                                             :login/waiting-api-key #'waiting-api-key-step
                                             :login/renew-token #'renew-token-step}}
                             :quota {:fetch #'fetch-quota :headers #'quota-windows}
+                            ;; eca/transcription: a Max login only, through Claude Code's voice_stream
+                            :transcription {:supported? #'transcription-supported?
+                                            :transcribe #'transcribe-audio}
                             :request-opts #'request-opts
                             :api-fn (constantly :anthropic)
                             ;; Claude Sonnet with a key first; also the last resort

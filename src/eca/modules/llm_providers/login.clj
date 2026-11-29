@@ -249,10 +249,13 @@
   (models/sync-models! db*
                        (config/all @db*) ;; force get updated config
                        (fn [new-models]
-                         (messenger/config-updated
-                          messenger
+                         ;; through the session diff, so modules' fields follow the login
+                         ;; (e.g. eca/transcription's providers)
+                         (config/notify-fields-changed-only!
                           {:chat
-                           {:models (sort (keys new-models))}})))
+                           {:models (sort (keys new-models))}}
+                          messenger
+                          db*)))
   (swap! db* assoc-in [:chats chat-id :login-provider] nil)
   (swap! db* assoc-in [:chats chat-id :status] :idle)
   (send-msg! (format "\nLogin successful! You can now use the '%s' models." provider))

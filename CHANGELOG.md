@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add voice dictation for editors, the `eca/transcription` module: `audio/transcribe` turns a recording into text with the provider of the chat's model, using the login or key you already have, and `config/updated`'s `chat.transcription.providers` tells clients the providers that can, so they offer it only in the chats whose model is one of theirs. OpenAI transcribes with a ChatGPT login (the backend Codex uses) or an API key (`gpt-transcribe`), Anthropic with a Claude Max login (Claude Code's speech-to-text), and any other provider, e.g. a gateway like LiteLLM in front of Anthropic, through its OpenAI-compatible endpoint once `providers.<name>.transcription.model` names a model. `transcription.language` and `transcription.model` tune it. Providers declare how they transcribe with `:transcription`.
+- Add the `:config/before-notify` module event: modules may add fields to `config/updated` before clients get it. The one after a login or logout goes through the session's diff too, so it only has what changed.
+
 ## 0.175.1
 
 - Add `outputTps` to `turnUsage`, how fast the turn's model generated: the output tokens of its responses over the time they took, so clients can show the speed of the whole turn instead of the last response's (`messageOutputTps`). Each response weighs as long as it took, so short ones like tool calls barely sway it. Subagents' responses don't count, as their model may differ.

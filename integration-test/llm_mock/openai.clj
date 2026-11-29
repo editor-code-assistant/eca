@@ -6,6 +6,28 @@
    [llm-mock.mocks :as llm.mocks]
    [org.httpkit.server :as hk]))
 
+(defonce ^:private transcription-requests* (atom []))
+
+(defn transcription-requests
+  "The `/v1/audio/transcriptions` requests the mock got: `:authorization`,
+   `:content-type` and the multipart `:body`, its bytes as ISO-8859-1 chars."
+  []
+  @transcription-requests*)
+
+(defn clean-transcription-requests! []
+  (reset! transcription-requests* []))
+
+(defn handle-openai-transcriptions
+  "OpenAI's `/v1/audio/transcriptions`: records the request and answers a
+   fixed transcript."
+  [req]
+  (swap! transcription-requests* conj {:authorization (get-in req [:headers "authorization"])
+                                       :content-type (get-in req [:headers "content-type"])
+                                       :body (slurp (:body req) :encoding "ISO-8859-1")})
+  {:status 200
+   :headers {"Content-Type" "application/json"}
+   :body (json/generate-string {:text "Hello from the mock transcription."})})
+
 (defn ^:private sse-send!
   "Send one SSE event line pair: event + data, followed by a blank line.
   Keep the connection open until the scenario finishes."

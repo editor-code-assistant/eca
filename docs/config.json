@@ -388,6 +388,31 @@
         }
       }
     },
+    "transcription": {
+      "type": "object",
+      "description": "Speech to text for the editors' voice dictation (eca/transcription module): the provider of the chat's model transcribes, with your login or key.",
+      "markdownDescription": "Speech to text for the editors' [voice dictation](https://eca.dev/features#voice-dictation) (`eca/transcription` module): the provider of the chat's model transcribes, with your login or key.",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "description": "The model providers that offer several transcribe with, e.g. gpt-transcribe for an OpenAI API key. Else their default.",
+          "markdownDescription": "The model providers that offer several transcribe with, e.g. `gpt-transcribe` for an OpenAI API key. Else their default.",
+          "examples": [
+            "gpt-transcribe"
+          ]
+        },
+        "language": {
+          "type": "string",
+          "description": "The language of the speech, an ISO-639-1 code like en. Else providers detect it.",
+          "markdownDescription": "The language of the speech, an ISO-639-1 code like `en`. Else providers detect it.",
+          "examples": [
+            "en",
+            "pt"
+          ]
+        }
+      }
+    },
     "variantsByModel": {
       "type": "object",
       "description": "Built-in variant definitions keyed by model-name regex pattern.",
@@ -963,6 +988,30 @@
           "markdownDescription": "Prompt cache retention for Anthropic. `short` uses 5-min TTL (default), `long` uses 1-hour TTL at higher write cost. Only applies when hitting the direct Anthropic API.",
           "enum": ["short", "long"],
           "default": "short"
+        },
+        "transcription": {
+          "type": "object",
+          "description": "Voice dictation for this provider's models through its OpenAI-compatible transcription endpoint (/audio/transcriptions), with its key, e.g. a gateway like LiteLLM in front of Anthropic. For providers ECA doesn't transcribe with already, or whose login or key it can't.",
+          "markdownDescription": "[Voice dictation](https://eca.dev/features#voice-dictation) for this provider's models through its OpenAI-compatible transcription endpoint (`/audio/transcriptions`), with its key, e.g. a gateway like LiteLLM in front of Anthropic. For providers ECA doesn't transcribe with already, or whose login or key it can't.",
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string",
+              "description": "The transcription model, as the endpoint names it. Setting it turns transcription on for this provider.",
+              "markdownDescription": "The transcription model, as the endpoint names it. Setting it turns transcription on for this provider.",
+              "examples": [
+                "gpt-transcribe",
+                "openai/gpt-transcribe",
+                "whisper-large-v3-turbo"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "description": "The endpoint recordings go to. Defaults to the provider url plus /v1/audio/transcriptions, or plus /audio/transcriptions for openai-chat providers, whose url ends with /v1. Supports dynamic strings like ${env:VAR}.",
+              "markdownDescription": "The endpoint recordings go to. Defaults to the provider `url` plus `/v1/audio/transcriptions`, or plus `/audio/transcriptions` for `openai-chat` providers, whose `url` ends with `/v1`. Supports dynamic strings like `${env:VAR}`.",
+              "format": "uri"
+            }
+          }
         }
       },
       "additionalProperties": false

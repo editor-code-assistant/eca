@@ -20,7 +20,7 @@
 (def ^:private declaration-keys
   "Keys of a provider declaration that aren't provider config."
   #{:label :login :models-fn :models-override-fn :quota :errors :request-opts :api-fn :default-model
-    :capabilities})
+    :capabilities :transcription})
 
 (defn declarations
   "Provider id → declaration (`declaration-keys` and the config keys a login
@@ -229,7 +229,9 @@
     (reset-quota! provider-name db* config messenger)
     (models/sync-models! db* config
                          (fn [new-models]
-                           (messenger/config-updated messenger {:chat {:models (sort (keys new-models))}})
+                           ;; through the session diff, so modules' fields follow the login
+                           ;; (e.g. eca/transcription's providers)
+                           (config/notify-fields-changed-only! {:chat {:models (sort (keys new-models))}} messenger db*)
                            (notify-provider-updated! provider-name db* config messenger)))))
 
 ;; --- Login dispatch ---

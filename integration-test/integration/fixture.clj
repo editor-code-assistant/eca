@@ -55,3 +55,6 @@
 
 (defn rewrite-prompt-request [params]
   [:rewrite/prompt params])
+
+(defn audio-transcribe-request [params]
+  [:audio/transcribe params])

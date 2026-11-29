@@ -29,6 +29,7 @@
     integration.chat.rollback-test
     integration.chat.inline-prompt-test
     integration.rewrite.openai-test
+    integration.transcription.openai-test
     integration.modules-test
     integration.base-configs-test])
 

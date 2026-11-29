@@ -54,6 +54,7 @@ You can turn any module off, and write your own in Clojure. ECA runs them with [
     | **Editor features** | |
     | [`eca/completion`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/completion.clj) | Inline code completion, as you type. |
     | [`eca/rewrite`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/rewrite.clj) | Rewrite the selected code with the model. |
+    | [`eca/transcription`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/transcription.clj) | Speech to text with the chat model's provider, for the editors' voice dictation (`audio/transcribe`). |
     | **LLM APIs** | |
     | [`eca/api-anthropic`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/anthropic.clj) | The Anthropic Messages API. |
     | [`eca/api-openai-responses`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/openai.clj) | The OpenAI Responses API. |
@@ -312,6 +313,7 @@ Every chat event also has `:chat-id`, `:agent`, `:model`, `:variant`, and `:pare
 | `:file/before-access` | transform | `:tool` (full name), `:path` (as the tool got it), `:access` (`:read` or `:modify`). Before a file tool reads or modifies a file, after it checked its arguments: `read_file` and `view_image` read, `write_file` and `edit_file` modify. `eca/rules` blocks until the chat fetched the file's path-scoped rules. | `:block`: the tool fails with this text for the model |
 | `:config/resolve` | transform | `:config`. Runs after all config layers merge; read the config from the event, not through `eca.api`. `eca/agents` merges the agents first, at priority `1000`. The ctx's `:db` has only `:workspace-folders`. | `:config`, except its `modules` key |
 | `:config/changed` | notify | `:prev-config`, `:config`. When ECA sees the config change; `:prev-config` is nil the first time, a few seconds after startup. | — |
+| `:config/before-notify` | transform | `:params`, the `config/updated` notification's (kebab-case, only the fields that may have changed); `:chat-id` when it's scoped to a chat. `eca/transcription` adds the providers that transcribe audio. | `:params` |
 | `:models/resolve` | transform | `:models`: full model name → capabilities | `:models` |
 | `:models/synced` | notify | The models were synced: at startup and when the providers' config changes, after renewing login tokens; not after a login or logout. `eca/llm-providers` fetches the subscription quotas then. | — |
 
@@ -360,6 +362,7 @@ An unknown key is ignored, with a warning in `/modules`.
 | `:capabilities` | What models.dev doesn't tell: capability → model ids, e.g. `{:web-search #{"gpt-5"}}`. |
 | `:quota` | `{:fetch (fn [ctx]) :headers (fn [headers])}`: a subscription login's quota windows, `[{:id :label :used-percent :resets-at :window-minutes}]`, from its usage endpoint and from a response's headers. |
 | `:errors` | `{:enrich :recoverable? :recover! :retry-after-ms}`, each `(fn [ctx])`: its error messages, recoveries and retry times. |
+| `:transcription` | `{:transcribe (fn [ctx request]) :supported? (fn [ctx])}`: speech to text, for `eca/transcription`'s `audio/transcribe`. `ctx` has `:provider`, `:auth-type`, `:api-key`, `:api-url`, `:provider-auth` and `:config`; `request` has `:audio` (bytes), `:mime-type`, `:language` and `:model` (`transcription.model`), each maybe nil. It returns `{:text}`, maybe with the `:model` that transcribed; an `ex-info` with an `:error-response` `{:message}` is the error users see. The optional `:supported?` gets `:provider`, `:auth-type`, `:config` and `:db`: whether that login or key can transcribe. Only the provider ids that declare it transcribe, not the ones inheriting them. |
 
 `:apis` maps an API name, like `"openai-chat"`, to its entry. A provider's config names it with `:api`, any module's API: `"openai-chat"`, `"openai-responses"` (also `"openai"`), `"anthropic"`, `"ollama"` and `"bedrock"` are ECA's. The request and callbacks follow ECA's own code: see [ECA's APIs](https://github.com/editor-code-assistant/eca/tree/master/src/eca/modules/providers), e.g. `openai_chat.clj`.
 

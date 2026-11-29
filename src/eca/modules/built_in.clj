@@ -53,7 +53,8 @@
    [eca.modules.tools.git :as m.git]
    [eca.modules.tools.shell :as m.shell]
    [eca.modules.tools.task :as m.task]
-   [eca.modules.tools.tool-search :as m.tool-search]))
+   [eca.modules.tools.tool-search :as m.tool-search]
+   [eca.modules.transcription :as m.transcription]))
 
 (set! *warn-on-reflection* true)
 
@@ -94,6 +95,7 @@
    ;; editor features
    m.completion/module
    m.rewrite/module
+   m.transcription/module
    ;; APIs, each in its provider's namespace
    m.anthropic/api-module
    m.bedrock/api-module

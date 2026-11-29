@@ -204,6 +204,20 @@ _Tip: weak models work great like `github-copilot/gpt-4.1`, if you prefer faster
 
 For rewrite configuration, check [configuration](./config/rewrite.md).
 
+## Voice dictation
+
+Speak your prompt instead of typing it: the editor records you and puts the text in the prompt for you to review and send. The provider of the chat's model transcribes, with the login or key you already have, so editors offer it only when that provider can:
+
+| Provider | Transcribes with |
+|----------|------------------|
+| `openai` | A ChatGPT subscription login (the backend Codex uses for dictation), or an API key (`gpt-transcribe`, at OpenAI's price). |
+| `anthropic` | A Claude subscription login (Max), through the speech-to-text Claude Code's `/voice` uses. Anthropic's API has no audio, so API keys can't. |
+| Any other, e.g. a gateway like LiteLLM | Its OpenAI-compatible transcription endpoint, with the provider's key, once its config names a model: `providers.<name>.transcription.model` (see [custom providers](./config/models.md#custom-providers)). A gateway in front of Anthropic transcribes with a model it serves, like `openai/gpt-transcribe`. |
+
+None is offline: the audio goes to the provider, which may keep it (ChatGPT logins keep it for 30 days). The subscription endpoints aren't public APIs, so they may change.
+
+`transcription.language` sets the language of the speech (an ISO-639-1 code like `en`), else providers detect it; `transcription.model` the model of an OpenAI API key. Turn it off with `"modules": {"eca/transcription": {"enabled": false}}`.
+
 ##  Completion (alpha)
 
 Inline code completion

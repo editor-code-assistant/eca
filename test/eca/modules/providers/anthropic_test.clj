@@ -7,7 +7,12 @@
    [eca.llm-api :as llm-api]
    [eca.modules.providers.anthropic :as m.anthropic]
    [hato.client :as http]
-   [matcher-combinators.test :refer [match?]]))
+   [matcher-combinators.test :refer [match?]]
+   [org.httpkit.server :as hk])
+  (:import
+   [java.io ByteArrayOutputStream]
+   [java.nio ByteBuffer ByteOrder]
+   [java.util Arrays]))
 
 (defn ^:private sse [events]
   (apply str (map (fn [[event data]]
@@ -1425,3 +1430,160 @@
              :api-url "https://api.anthropic.com"
              :auth-type nil
              :api-key "k"}))))))
+
+;; --- Transcription (voice_stream)
+
+(defn ^:private wav-bytes
+  "A WAV file: `pcm` after a header saying `sample-rate`, `channels`, `bits`
+   and `audio-format`, a LIST chunk first when `list?`, and `data-size` as
+   the data chunk's size (0 as a recorder that stopped abruptly)."
+  [{:keys [pcm sample-rate channels bits audio-format list? data-size]
+    :or {sample-rate 16000 channels 1 bits 16 audio-format 1}}]
+  (let [^bytes pcm pcm
+        out (ByteArrayOutputStream.)
+        le (fn [n size] (let [b (ByteBuffer/allocate size)]
+                          (.order b ByteOrder/LITTLE_ENDIAN)
+                          (if (= 2 size) (.putShort b (short n)) (.putInt b (int n)))
+                          (.array b)))
+        write (fn [& parts] (doseq [p parts] (.write out ^bytes (if (string? p) (.getBytes ^String p "US-ASCII") p))))]
+    (write "RIFF" (le (+ 36 (alength pcm)) 4) "WAVE")
+    (write "fmt " (le 16 4) (le audio-format 2) (le channels 2) (le sample-rate 4)
+           (le (* sample-rate channels (quot bits 8)) 4) (le (* channels (quot bits 8)) 2) (le bits 2))
+    (when list? (write "LIST" (le 3 4) "abc" (byte-array 1)))
+    (write "data" (le (or data-size (alength pcm)) 4) pcm)
+    (.toByteArray out)))
+
+(def ^:private pcm (byte-array (map #(unchecked-byte (mod % 256)) (range 16000))))
+
+(defn ^:private transcription-error
+  "The error the user sees when `f` fails the transcription, or nil."
+  [f]
+  (try (f) nil (catch clojure.lang.ExceptionInfo e (:error-response (ex-data e)))))
+
+(deftest parse-wav-test
+  (testing "the format and samples of a WAV file, skipping other chunks"
+    (let [wav (#'m.anthropic/parse-wav (wav-bytes {:pcm pcm :list? true}))]
+      (is (match? {:format 1 :channels 1 :sample-rate 16000 :bits 16} wav))
+      (is (Arrays/equals ^bytes pcm ^bytes (:pcm wav)))))
+  (testing "a data chunk whose size wasn't written runs to the end"
+    (is (Arrays/equals ^bytes pcm ^bytes (:pcm (#'m.anthropic/parse-wav (wav-bytes {:pcm pcm :data-size 0}))))))
+  (testing "not a WAV file"
+    (is (nil? (#'m.anthropic/parse-wav (.getBytes "not a wav file at all"))))
+    (is (nil? (#'m.anthropic/parse-wav (byte-array 4))))))
+
+(deftest pcm-16k-mono-test
+  (is (Arrays/equals ^bytes pcm ^bytes (#'m.anthropic/pcm-16k-mono (wav-bytes {:pcm pcm}))))
+  (is (= {:type "error" :message "Anthropic transcribes 16 kHz mono 16-bit recordings only, and this one is 44100 Hz, 2 channel(s), 16-bit."}
+         (transcription-error #(#'m.anthropic/pcm-16k-mono (wav-bytes {:pcm pcm :sample-rate 44100 :channels 2})))))
+  (is (= "Anthropic transcribes uncompressed (PCM) WAV recordings only."
+         (:message (transcription-error #(#'m.anthropic/pcm-16k-mono (wav-bytes {:pcm pcm :audio-format 3 :bits 32}))))))
+  (is (= "Anthropic transcribes WAV recordings only, and this one isn't a WAV file."
+         (:message (transcription-error #(#'m.anthropic/pcm-16k-mono (.getBytes "OggS...")))))))
+
+(deftest transcript-test
+  (let [fold #(reduce #'m.anthropic/transcript-step {:final [] :pending ""} %)]
+    (testing "texts replace the utterance in progress, endpoints finish it, empty texts are ignored"
+      (let [state (fold [{:type "TranscriptText" :data "hel"}
+                         {:type "TranscriptText" :data "hello"}
+                         {:type "TranscriptEndpoint"}
+                         {:type "TranscriptInterim" :data "world"}
+                         {:type "TranscriptText" :data ""}
+                         {:type "Unknown" :data "x"}])]
+        (is (= "hello world" (#'m.anthropic/transcript-text state)))
+        (is (not (:done? state)))))
+    (testing "an endpoint after CloseStream is the last one"
+      (is (not (:done? (fold [{:type "TranscriptText" :data "hi"} {:type "TranscriptEndpoint"}]))) "not before closing")
+      (is (match? {:done? true :final ["hi"]}
+                  (reduce #'m.anthropic/transcript-step {:final [] :pending "" :closing? true}
+                          [{:type "TranscriptText" :data "hi"} {:type "TranscriptEndpoint"}]))))
+    (testing "errors"
+      (is (= "Unsupported language" (:error (fold [{:type "TranscriptError" :description "Unsupported language" :error_code "bad_lang"}]))))
+      (is (= "bad_lang" (:error (fold [{:type "TranscriptError" :error_code "bad_lang"}]))))
+      (is (= "Invalid authorization" (:error (fold [{:type "error" :error {:message "Invalid authorization"}}])))))))
+
+(deftest voice-stream-url-test
+  (is (= (str "wss://api.anthropic.com/api/ws/speech_to_text/voice_stream?encoding=linear16&sample_rate=16000&channels=1"
+              "&endpointing_ms=300&utterance_end_ms=1000&language=en&use_conversation_engine=true")
+         (#'m.anthropic/voice-stream-url "https://api.anthropic.com/" nil)))
+  (is (string/starts-with? (#'m.anthropic/voice-stream-url "http://localhost:4000" "pt BR")
+                           "ws://localhost:4000/api/ws/speech_to_text/voice_stream?"))
+  (is (string/includes? (#'m.anthropic/voice-stream-url nil "pt BR") "&language=pt+BR&")))
+
+(deftest transcription-supported?-test
+  (is (true? (#'m.anthropic/transcription-supported? {:auth-type :auth/oauth})))
+  (is (false? (#'m.anthropic/transcription-supported? {:auth-type :auth/token}))))
+
+(defn ^:private with-voice-server
+  "Runs `(f url received*)` against a local voice_stream: `reply` gets the
+   channel and each message (a string or bytes) and answers it; `refuse`, a
+   status, refuses the handshake instead."
+  [{:keys [reply refuse]} f]
+  (let [received* (atom [])
+        server (hk/run-server
+                (fn [req]
+                  (if refuse
+                    {:status refuse :body "no"}
+                    (do (swap! received* conj {:headers (:headers req) :query (:query-string req) :uri (:uri req)})
+                        (hk/as-channel req {:on-receive (fn [ch message]
+                                                          (swap! received* conj message)
+                                                          (reply ch message))}))))
+                {:port 0 :legacy-return-value? false})]
+    (try
+      (f (str "http://localhost:" (hk/server-port server)) received*)
+      (finally (hk/server-stop! server)))))
+
+(defn ^:private voice-transcribe [url mime-type audio]
+  (#'m.anthropic/transcribe-audio {:api-key "oauth-tok" :api-url url}
+                                  {:audio audio :mime-type mime-type :language "en"}))
+
+(deftest transcribe-audio-test
+  (testing "streams the samples between KeepAlive and CloseStream, and gives the utterances"
+    (with-voice-server
+      {:reply (fn [ch message]
+                (when (and (string? message) (string/includes? message "CloseStream"))
+                  (hk/send! ch (json/generate-string {:type "TranscriptText" :data "Please refactor"}))
+                  (hk/send! ch (json/generate-string {:type "TranscriptEndpoint"}))
+                  (hk/send! ch (json/generate-string {:type "TranscriptText" :data "the login handler."}))
+                  (hk/send! ch (json/generate-string {:type "TranscriptEndpoint"}))
+                  (hk/close ch)))}
+      (fn [url received*]
+        (is (= {:text "Please refactor the login handler."}
+               (voice-transcribe url "audio/wav" (wav-bytes {:pcm pcm}))))
+        (let [[handshake & messages] @received*]
+          (is (match? {:uri "/api/ws/speech_to_text/voice_stream"
+                       :query #"encoding=linear16&sample_rate=16000&channels=1.*&language=en"
+                       :headers {"authorization" "Bearer oauth-tok"
+                                 "user-agent" #"^claude-cli/.* \(external, cli\)$"
+                                 "x-app" "cli"}}
+                      handshake))
+          (is (= "{\"type\":\"KeepAlive\"}" (first messages)))
+          (is (= "{\"type\":\"CloseStream\"}" (last messages)))
+          (is (Arrays/equals ^bytes pcm ^bytes (byte-array (mapcat seq (butlast (rest messages)))))
+              "the samples, in 100 ms frames")
+          (is (every? #(<= (alength ^bytes %) 3200) (butlast (rest messages))))))))
+  (testing "the text so far when the server closes without a last endpoint"
+    (with-voice-server
+      {:reply (fn [ch message]
+                (when (and (string? message) (string/includes? message "CloseStream"))
+                  (hk/send! ch (json/generate-string {:type "TranscriptText" :data "half a sentence"}))
+                  (hk/close ch)))}
+      (fn [url _]
+        (is (= {:text "half a sentence"} (voice-transcribe url "audio/wav" (wav-bytes {:pcm pcm})))))))
+  (testing "errors the user sees"
+    (with-voice-server
+      {:reply (fn [ch message]
+                (when (and (string? message) (string/includes? message "CloseStream"))
+                  (hk/send! ch (json/generate-string {:type "TranscriptError" :description "Unsupported language"}))
+                  (hk/close ch)))}
+      (fn [url _]
+        (is (= "Anthropic couldn't transcribe the recording: Unsupported language"
+               (:message (transcription-error #(voice-transcribe url "audio/wav" (wav-bytes {:pcm pcm}))))))))
+    (with-voice-server
+      {:refuse 401}
+      (fn [url _]
+        (is (= "Anthropic rejected the Claude login (401). Log in again with /login anthropic."
+               (:message (transcription-error #(voice-transcribe url "audio/wav" (wav-bytes {:pcm pcm}))))))))
+    (is (= "Anthropic transcribes WAV recordings only (16 kHz, mono, 16-bit)."
+           (:message (transcription-error #(voice-transcribe "http://localhost:1" "audio/webm" (byte-array 10))))))
+    (is (= "Anthropic transcribes 16 kHz mono 16-bit recordings only, and this one is 48000 Hz, 1 channel(s), 16-bit."
+           (:message (transcription-error #(voice-transcribe "http://localhost:1" "audio/wav" (wav-bytes {:pcm pcm :sample-rate 48000}))))))))

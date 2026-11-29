@@ -3161,6 +3161,75 @@ type RewriteContent =
              
 ```
 
+### Audio transcribe (↩)
+
+A request sent from client to server to turn a recording into text, for voice dictation: the client records the user, sends the audio, and puts the text in its prompt for the user to review. The provider of the chat's model transcribes, with the user's login or key, when it can: clients should offer dictation only in the chats whose model's provider is in `config/updated`'s `chat.transcription.providers`.
+
+ECA doesn't keep the audio; the provider may (e.g. ChatGPT logins keep it for 30 days).
+
+_Request:_ 
+
+* method: `audio/transcribe`
+* params: `AudioTranscribeParams` defined as follows:
+
+```typescript
+interface AudioTranscribeParams {
+    /**
+     * The chat the dictation is for.
+     */
+    chatId?: string;
+
+    /**
+     * The chat's selected model, as `chat/prompt` sends it: its provider
+     * transcribes. Without it, the chat's model, else the default model.
+     */
+    model?: string;
+
+    /**
+     * The recording, base64-encoded. At most 25 MB once decoded.
+     */
+    audio: string;
+
+    /**
+     * The recording's format: `audio/wav`, `audio/webm`, `audio/ogg`,
+     * `audio/mpeg`, `audio/mp4` or `audio/flac` (parameters like
+     * `;codecs=opus` are fine). 16 kHz mono 16-bit PCM WAV is the one every
+     * provider takes; some only take it.
+     */
+    mimeType: string;
+
+    /**
+     * The language of the speech, an ISO-639-1 code like `en`. Else the
+     * `transcription.language` config, else the provider detects it.
+     */
+    language?: string;
+}
+```
+
+_Response:_ `AudioTranscribeResponse | Error`
+
+```typescript
+interface AudioTranscribeResponse {
+    /**
+     * The transcript, empty when the recording had no speech.
+     */
+    text: string;
+
+    /**
+     * The provider that transcribed, e.g. `openai`.
+     */
+    provider: string;
+
+    /**
+     * The model that transcribed, when the provider tells it, e.g.
+     * `openai/gpt-transcribe`.
+     */
+    model?: string;
+}
+```
+
+The error's message is for the user, e.g. when the provider can't transcribe, the user isn't logged in or the recording is too long.
+
 ## Configuration
 
 ### Config updated (←)
@@ -3249,6 +3318,19 @@ interface ConfigUpdatedParams {
          * the auto-approval behavior for that chat without changing others.
          */
         selectTrust?: boolean;
+
+        /**
+         * Voice dictation (`audio/transcribe`): the providers that can
+         * transcribe audio with the user's logins and keys. A chat's model,
+         * `provider/model`, transcribes when its provider (the part before
+         * the first `/`) is one of them: clients offer dictation in that
+         * chat only then. Session-wide, sent again when it changes, e.g.
+         * after a login or logout, empty once the `eca/transcription` module
+         * is turned off.
+         */
+        transcription?: {
+            providers: string[];
+        };
 
         /**
         * Message to show when starting a new chat.

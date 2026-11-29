@@ -194,6 +194,14 @@
    :config/changed {:kind :notify
                     :doc "ECA saw the config change."
                     :payload {:prev-config "The config before." :config "The config now."}}
+   :config/before-notify {:kind :transform
+                          :doc (str "Before ECA sends clients `config/updated`, session-wide or scoped to a chat. "
+                                    "E.g. eca/transcription adds the providers that transcribe audio.")
+                          :payload {:params (str "The notification's params, with kebab-case keys, e.g. `:chat` "
+                                                 "(`:select-model`, `:variants`...). Only the fields that may "
+                                                 "have changed are there.")
+                                    :chat-id "The chat it's scoped to, when it is."}
+                          :accepts {:params "Replaces the params."}}
    :models/resolve {:kind :transform
                     :doc "After the model list is built."
                     :payload {:models "Full model name → capabilities."}

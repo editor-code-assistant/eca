@@ -58,6 +58,10 @@
         (llm-mock.openai/handle-openai-responses req)
 
         (and (= :post request-method)
+             (= uri "/openai/v1/audio/transcriptions"))
+        (llm-mock.openai/handle-openai-transcriptions req)
+
+        (and (= :post request-method)
              (= uri "/openai-chat/chat/completions"))
         (llm-mock.openai-chat/handle-openai-chat req)
 
