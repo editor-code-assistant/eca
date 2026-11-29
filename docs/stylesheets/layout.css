@@ -872,6 +872,165 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   white-space: nowrap;
 }
 
+/* ── Header right, bare icons (version B in partials/header.html) ──
+   Search and Slack are plain icons, GitHub is an icon followed by a
+   star-count tag whose left edge points at the logo. Everything is 70%
+   opacity and 100% on hover. The boxed version A rules above are left in
+   place. The ones that would still reach the search box are reset here by
+   scoping to .eca-header__right--bare. */
+.eca-header {
+  --eca-bare-box: 28px;
+  --eca-bare-icon: 1.1rem;
+  /* GitHub and Slack glyphs share one size. The label and the count tag
+     share one height, border color and corner radius. */
+  --eca-gh-icon: 0.85rem;
+  --eca-gh-height: 22px;
+  --eca-gh-radius: 3px;
+  --eca-gh-border-color: color-mix(in srgb, currentcolor, transparent 50%);
+  --eca-header-bg: var(--md-primary-fg-color);
+}
+
+.eca-header__icon,
+.eca-gh {
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  height: var(--eca-bare-box);
+  opacity: 1;
+  transition: opacity 0.25s;
+  font-size: 0.6rem;
+  font-weight: 600;
+  &[title="Slack"]{
+    padding-right: 5px;
+  }
+}
+
+.eca-header__icon {
+  justify-content: center;
+  width: var(--eca-bare-box);
+}
+
+.eca-header__icon:hover,
+.eca-gh:hover {
+  opacity: 0.6;
+}
+
+.eca-header__icon svg,
+.eca-gh svg {
+  display: block;
+  fill: currentcolor;
+  flex-shrink: 0;
+}
+
+.eca-header__icon svg,
+.eca-gh svg {
+  height: var(--eca-gh-icon);
+  width: var(--eca-gh-icon);
+}
+
+.eca-gh svg {
+  scale: 0.85;
+}
+
+/* Label: GitHub icon and "Star" in a box matching the count tag */
+.eca-gh__label {
+  align-items: center;
+  border: 1px solid var(--eca-gh-border-color);
+  border-radius: var(--eca-gh-radius);
+  box-sizing: border-box;
+  display: inline-flex;
+  gap: 2.5px;
+  height: var(--eca-gh-height);
+  line-height: 1;
+  padding: 0 6px 0 4px;
+}
+
+/* Tag: outlined box, with the pointer drawn by a rotated square that has
+   only its left and bottom borders. Its fill is the header color so it
+   hides the tag's own left border behind the point. */
+.eca-gh__tag {
+  border: 1px solid var(--eca-gh-border-color);
+  border-radius: var(--eca-gh-radius);
+  box-sizing: border-box;
+  align-items: center;
+  display: inline-flex;
+  height: var(--eca-gh-height);
+  line-height: 1;
+  margin-left: 6.5px;
+  padding: 0 6px 0 6px;
+  position: relative;
+}
+
+.eca-gh__tag[hidden] {
+  display: none;
+}
+
+.eca-gh__tag::before {
+  background: var(--eca-header-bg);
+  border-bottom: 1px solid var(--eca-gh-border-color);
+  border-left: 1px solid var(--eca-gh-border-color);
+  box-sizing: border-box;
+  content: "";
+  height: 6px;
+  left: -3.5px;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%) rotate(45deg);
+  width: 6px;
+}
+
+/* Search: no border, no words, icon only */
+.eca-header__right--bare .md-header__button[for=__search] {
+  border: 0;
+  height: var(--eca-bare-box);
+  width: var(--eca-bare-box);
+}
+
+.eca-header__right--bare .eca-search__label {
+  display: none;
+}
+
+@media screen and (max-width: 59.984375em) {
+  .eca-header__right--bare .md-header__button[for=__search] {
+    justify-content: center;
+  }
+
+  .eca-header__right--bare .md-header__button[for=__search] svg {
+    height: var(--eca-bare-icon);
+    margin: 0;
+    width: var(--eca-bare-icon);
+  }
+}
+
+@media screen and (min-width: 60em) {
+  .eca-header__right--bare .md-search {
+    width: var(--eca-bare-box);
+  }
+
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__inner {
+    width: var(--eca-bare-box);
+  }
+
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__form {
+    border: 0;
+  }
+
+  .eca-header__right--bare .md-search__icon[for=__search],
+  .eca-header__right--bare .md-search__icon[for=__search] svg {
+    height: var(--eca-bare-icon);
+    width: var(--eca-bare-icon);
+  }
+
+  .eca-header__right--bare .md-search__icon[for=__search],
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__icon[for=__search] {
+    top: 3px;
+  }
+
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__icon[for=__search] {
+    left: 5px;
+  }
+}
+
 /* Right-hand table of contents: only the top-level entry holding the
    active link shows its subsections. js/toc-collapse.js adds
    the eca-toc-collapse class, so these rules apply only when

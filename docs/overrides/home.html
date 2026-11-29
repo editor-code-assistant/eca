@@ -338,7 +338,7 @@
 
   /* ── 5. Editor Showcase (auto-rotating) ── */
   .eca-hero__showcase {
-    --eca-cycle: 20s;
+    --eca-cycle: 24s;
     --eca-step: 4s;
   }
 
@@ -378,17 +378,68 @@
     initial-value: 0deg;
   }
 
-  #eca-tab-emacs:checked ~ .eca-editors__tabs label[for="eca-tab-emacs"],
-  #eca-tab-vscode:checked ~ .eca-editors__tabs label[for="eca-tab-vscode"],
-  #eca-tab-neovim:checked ~ .eca-editors__tabs label[for="eca-tab-neovim"],
-  #eca-tab-intellij:checked ~ .eca-editors__tabs label[for="eca-tab-intellij"],
-  #eca-tab-desktop:checked ~ .eca-editors__tabs label[for="eca-tab-desktop"],
-  #eca-tab-cli:checked ~ .eca-editors__tabs label[for="eca-tab-cli"] {
-    background: var(--eca-tab-active-bg);
-    color: var(--eca-tab-active-color);
-    border-color: var(--eca-tab-active-border);
-    border-bottom-color: var(--eca-tab-active-border-bottom);
-    z-index: 1;
+  .eca-editors__pill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: conic-gradient(from var(--eca-angle),
+      transparent 0deg, #22221f 170deg, transparent 190deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    pointer-events: none;
+    animation: eca-pill-trace var(--eca-cycle) linear infinite;
+    animation-delay: calc(var(--i) * var(--eca-step));
+  }
+
+  .eca-editors__pill svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The arc circles at a constant speed (576deg over the 4s its pill is
+     active, one lap per 2.5s). It fades in at the start and out over the
+     last quarter, so it is gone when the next pill begins. */
+  @keyframes eca-pill-trace {
+    0%      { --eca-angle: 0deg; opacity: 0; }
+    1.67%   { opacity: 1; }
+    12.5%   { opacity: 1; }
+    16.67%, 100% { --eca-angle: 576deg; opacity: 0; }
+  }
+
+  @keyframes eca-panel {
+    0%, 15.83% { opacity: 1; visibility: visible; }
+    16.67%, 100% { opacity: 0; visibility: hidden; }
+  }
+
+  .eca-hero__showcase:hover .eca-editors__pill::after,
+  .eca-hero__showcase:hover .eca-editors__panel {
+    animation-play-state: paused;
+  }
+
+  /* Pinned to Emacs for color correction: no slideshow. Remove the
+     eca-hero__showcase--pinned class in the markup to bring it back. */
+  .eca-hero__showcase--pinned .eca-editors__pill::after {
+    animation: none;
+    opacity: 0;
+  }
+
+  .eca-hero__showcase--pinned .eca-editors__panel {
+    animation: none;
+  }
+
+  .eca-hero__showcase--pinned .eca-editors__panel:nth-child(1) {
+    opacity: 1;
+    visibility: visible;
   }
 
   .eca-editors__panels {
@@ -401,24 +452,12 @@
     grid-area: 1 / 1;
     opacity: 0;
     visibility: hidden;
-    pointer-events: none;
-    transition: opacity 0.25s ease, visibility 0s linear 0.25s;
-  }
-
-  #eca-tab-emacs:checked   ~ .eca-editors__panels .eca-editors__panel--emacs,
-  #eca-tab-vscode:checked  ~ .eca-editors__panels .eca-editors__panel--vscode,
-  #eca-tab-neovim:checked  ~ .eca-editors__panels .eca-editors__panel--neovim,
-  #eca-tab-intellij:checked ~ .eca-editors__panels .eca-editors__panel--intellij,
-  #eca-tab-desktop:checked ~ .eca-editors__panels .eca-editors__panel--desktop,
-  #eca-tab-cli:checked     ~ .eca-editors__panels .eca-editors__panel--cli {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transition: opacity 0.25s ease, visibility 0s linear 0s;
+    animation: eca-panel var(--eca-cycle) infinite;
+    animation-delay: calc(var(--i) * var(--eca-step));
   }
 
   .eca-editors__panel-frame {
-    border-radius: 0 0 12px 12px;
+    border-radius: 12px;
     overflow: hidden;
     border: 1px solid rgba(0, 0, 0, 0.1);
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
@@ -493,6 +532,19 @@
     line-height: 1.6;
   }
 
+  .eca-section-desc {
+    color: #6b7b8c;
+    letter-spacing: -0.015em;
+    text-align: left;
+    font-size: 1.1rem;
+    color: var(--eca-text-secondary);
+    max-width: 26rem;
+    margin: 0 0 2.25rem;
+    line-height: 1.4;
+  }
+
+  /* ── 6b. Trusted By (logo strip) ── */
+  /* Background and borders match .eca-features. */
   .eca-trusted {
     min-height: 178px;
     box-sizing: border-box;
@@ -548,10 +600,6 @@
       height: 30px;
       translate: 0 3px;
     }
-  }
-
-  [data-md-color-scheme="slate"] .eca-trusted__logos img {
-    filter: brightness(0) invert(1);
   }
 
   [data-md-color-scheme="slate"] .eca-trusted__logos img {
@@ -1290,50 +1338,6 @@
   }
 
   /* ── 12. Responsive ── */
-  /* Stack the hero below ~1279px: side by side, the text column plus the
-     whole editor tab bar (its tabs don't wrap) no longer fit, and the hero
-     would overflow, clipping the right-most tabs. In em, so it tracks the
-     rem-sized tabs when the browser's font size changes. */
-  @media (max-width: 79.9375em) {
-    .eca-hero__inner {
-      grid-template-columns: 1fr;
-      gap: 2.5rem;
-    }
-
-    .eca-hero__text {
-      text-align: center;
-      align-items: center;
-    }
-
-    .eca-hero__subtitle {
-      margin-left: auto;
-      margin-right: auto;
-    }
-
-    .eca-hero__actions {
-      justify-content: center;
-    }
-
-    .eca-hero__showcase {
-      width: 100%;
-      max-width: 46rem;
-      justify-self: center;
-      overflow: hidden;
-    }
-
-    /* Center the tabs while they fit. Auto margins instead of
-       `justify-content: center`: once the tabs overflow the margins drop
-       to 0 and the bar scrolls from the first tab, where centering would
-       push it past the left edge, out of scroll reach. */
-    .eca-editors__tab:first-child {
-      margin-left: auto;
-    }
-
-    .eca-editors__tab:last-child {
-      margin-right: auto;
-    }
-  }
-
   @media (max-width: 900px) {
     .eca-why__split {
       grid-template-columns: 1fr;
@@ -1358,20 +1362,6 @@
     }
   }
 
-  /* Compact editor tabs once the stacked tab bar can't fit them at full
-     size (~864px), so all of them stay visible down to ~700px. */
-  @media (max-width: 54em) {
-    .eca-editors__tab {
-      padding: 0.4rem 0.65rem;
-      font-size: 0.72rem;
-    }
-
-    .eca-editors__tab svg {
-      width: 14px;
-      height: 14px;
-    }
-  }
-
   @media (max-width: 600px) {
     .eca-hero {
       padding: 2rem 1rem 2.5rem;
@@ -1385,16 +1375,13 @@
       gap: 0.5rem;
     }
 
-    .eca-hero__actions .eca-btn {
-      width: 100%;
-      max-width: 16rem;
-      justify-content: center;
-      padding: 0.7rem 1.25rem;
-      font-size: 0.9rem;
+    .eca-editors__pill {
+      padding: var(--button-padding-md-sm);
+      font-size: 0.85rem;
     }
 
     .eca-editors__panel-frame {
-      border-radius: 0 0 8px 8px;
+      border-radius: 8px;
     }
 
     .eca-features__hero {
@@ -1447,6 +1434,43 @@
       font-size: 0.85rem;
     }
   }
+  /* ── Light mode: inverted recordings and light fake windows ── */
+  body:not([data-md-color-scheme="slate"]) .eca-editors__panel img {
+    filter: invert(1)
+            saturate(var(--rec-saturate, 0.5))
+            brightness(var(--rec-brightness, 1.09))
+            hue-rotate(var(--rec-hue, 0deg))
+            contrast(var(--rec-contrast, 1));
+  }
+
+  /* Per-recording color balance. Each class overrides only the values that
+     need it. Defaults: saturate 0.5, brightness 1.09, hue 0deg, contrast 1. */
+  .eca-editors__img--emacs    { --rec-saturate: 0.2; --rec-hue: 180deg; }
+  .eca-editors__img--vscode   { }
+  .eca-editors__img--intellij { --rec-saturate: 0.2; --rec-hue: 190deg; --rec-brightness: 1.17; --rec-contrast: 0.9; }
+  .eca-editors__img--neovim   { --rec-saturate: 0; }
+  .eca-editors__img--desktop  { }
+  .eca-editors__img--cli      { }
+
+  body:not([data-md-color-scheme="slate"]) .eca-editors__panel-frame {
+    background: #fff;
+  }
+
+  body:not([data-md-color-scheme="slate"]) .eca-editors__panel-bar,
+  body:not([data-md-color-scheme="slate"]) .eca-showcase__code-bar {
+    background: #efefef;
+  }
+
+  body:not([data-md-color-scheme="slate"]) .eca-editors__panel-title,
+  body:not([data-md-color-scheme="slate"]) .eca-showcase__code-bar-title {
+    color: #5a5a5a;
+  }
+
+  body:not([data-md-color-scheme="slate"]) .eca-editors__panel-dot,
+  body:not([data-md-color-scheme="slate"]) .eca-showcase__code-bar-dot {
+    background: #d8d8d8;
+  }
+
   /* Community buttons: --eca-bg-secondary with the original geometry,
      slightly darker on hover. Only the heart and Slack icons keep color. */
   body:not([data-md-color-scheme="slate"]) .eca-community__links .eca-btn {
@@ -1486,6 +1510,12 @@
 
   body:not([data-md-color-scheme="slate"]) .eca-community__links .eca-btn svg {
     opacity: 1;
+  }
+
+  /* The code area keeps its dark styling and is inverted. The bar above it
+     is not, so the window dots keep their colors. */
+  body:not([data-md-color-scheme="slate"]) .eca-showcase__code {
+    filter: invert(1) saturate(0.1) brightness(1.1);
   }
 
 </style>
@@ -1566,63 +1596,14 @@
       <p class="eca-hero__eyebrow"><span class="eca-hero__initial">E</span>ditor <span class="eca-hero__initial">C</span>ode <span class="eca-hero__initial">A</span>ssistant</p>
       <h1 class="eca-hero__title">Pair programming with AI,<br>in your existing editor.</h1>
 
-      <!-- Left: text -->
-      <div class="eca-hero__text">
-        <img src="images/logo.svg" alt="ECA" class="eca-hero__logo">
-        <h1 class="eca-hero__title">
-          <span>Editor Code Assistant</span>
-          AI Pair Programming<br>in Any Editor
-        </h1>
-        <p class="eca-hero__subtitle">
-          A free, open-source, editor-agnostic tool that connects LLMs to your editor
-          through a well-defined protocol &mdash; giving you the best AI coding experience everywhere.
-        </p>
-        <div class="eca-hero__actions">
-          <a href="install" class="eca-btn eca-btn--primary">
-            <svg viewBox="0 0 24 24"><path d="M13 5v6h1.17L12 13.17 9.83 11H11V5h2m2-2H9v6H5l7 7 7-7h-4V3zm4 15H5v2h14v-2z"/></svg>
-            Get Started
-          </a>
-          <a href="https://github.com/editor-code-assistant/eca" class="eca-btn eca-btn--secondary" target="_blank">
-            <svg viewBox="0 0 24 24"><path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/></svg>
-            GitHub
-          </a>
-        </div>
-      </div>
-
-      <!-- Right: editor showcase -->
-      <div class="eca-hero__showcase">
-        <input type="radio" name="eca-editor" id="eca-tab-emacs" checked>
-        <input type="radio" name="eca-editor" id="eca-tab-vscode">
-        <input type="radio" name="eca-editor" id="eca-tab-neovim">
-        <input type="radio" name="eca-editor" id="eca-tab-intellij">
-        <input type="radio" name="eca-editor" id="eca-tab-desktop">
-        <input type="radio" name="eca-editor" id="eca-tab-cli">
-
-        <div class="eca-editors__tabs">
-          <label for="eca-tab-emacs" class="eca-editors__tab">
-            <svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 24C5.448 24 .118 18.617.118 12S5.448 0 12 0c6.552 0 11.882 5.383 11.882 12S18.552 24 12 24m0-23.339C5.813.661.779 5.748.779 12s5.034 11.339 11.221 11.339c6.187 0 11.221-5.086 11.221-11.339S18.187.661 12 .661M8.03 20.197s.978.069 2.236-.042c.51-.045 2.444-.235 3.891-.552 0 0 1.764-.377 2.707-.725.987-.364 1.524-.673 1.766-1.11-.011-.09.074-.408-.381-.599-1.164-.488-2.514-.4-5.185-.457-2.962-.102-3.948-.598-4.472-.997-.503-.405-.25-1.526 1.907-2.513 1.086-.526 5.345-1.496 5.345-1.496-1.434-.709-4.109-1.955-4.659-2.224-.482-.236-1.254-.591-1.421-1.021-.19-.413.448-.768.804-.87 1.147-.331 2.766-.536 4.24-.56.741-.012.861-.059.861-.059 1.022-.17 1.695-.869 1.414-1.976-.252-1.13-1.579-1.795-2.84-1.565-1.188.217-4.05 1.048-4.05 1.048 3.539-.031 4.131.028 4.395.398.156.218-.071.518-1.015.672-1.027.168-3.163.37-3.163.37-2.049.122-3.492.13-3.925 1.046-.282.57.303 1.1.559 1.431 1.082 1.204 2.646 1.853 3.652 2.331.379.18 1.49.52 1.49.52-3.265-.18-5.619.823-7.001 1.977-1.562 1.445-.871 3.168 2.33 4.228 1.891.626 2.828.921 5.648.667 1.661-.09 1.923-.036 1.939.1.023.192-1.845.669-2.355.816-1.298.374-4.699 1.129-4.716 1.133z"/></svg>
-            Emacs
-          </label>
-          <label for="eca-tab-vscode" class="eca-editors__tab">
-            <svg viewBox="0 0 24 24"><path d="M17.583 2.006l-4.45 4.164L7.29 1.57 2.07 4.122v15.756L7.29 22.43l5.843-4.6 4.45 4.164L21.93 19.2V4.8l-4.347-2.794zM7.29 14.768V9.232L10.824 12 7.29 14.768zm10.293 2.674L13.99 12l3.593-5.442v10.884z"/></svg>
-            VS Code
-          </label>
-          <label for="eca-tab-intellij" class="eca-editors__tab">
-            <svg viewBox="0 0 24 24"><path d="M3 3h18v18H3V3zm1.5 1.5v15h15v-15h-15zM5.25 18h7.5v1.5h-7.5V18zm0-2.25h4.5V17.25h-4.5V15.75zM5.25 6h1.5v6h-1.5V6zm3 0h3.75c1.6 0 2.62 1.12 2.62 2.62 0 1.5-1.05 2.63-2.62 2.63H9.75V12h-1.5V6zm1.5 1.35v2.55h2.1c.68 0 1.2-.47 1.2-1.27 0-.83-.52-1.28-1.2-1.28H9.75z"/></svg>
-            IntelliJ
-          </label>
-          <label for="eca-tab-neovim" class="eca-editors__tab">
-            <svg viewBox="0 0 24 24"><path d="M2.214 4.954v13.615L7.2 24V10.314L14.863 19.6h.075l4.848-5.37V2.086l-4.985 5.2V0z"/></svg>
-            Neovim
-          </label>
-          <label for="eca-tab-desktop" class="eca-editors__tab">
-            <svg viewBox="0 0 24 24"><path d="M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7l-2 3v1h8v-1l-2-3h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 12H3V4h18v10z"/></svg>
-            Desktop
-          </label>
-          <label for="eca-tab-cli" class="eca-editors__tab">
-            <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zM6.5 10.5l1.06-1.06L10.5 12l-2.94 2.56L6.5 13.5 8.38 12 6.5 10.5zM12 14h5.5v1.5H12V14z"/></svg>
-            CLI
-          </label>
+      <div class="eca-hero__showcase eca-hero__showcase--pinned">
+        <div class="eca-editors__pills">
+        <a href="install/#emacs" class="eca-editors__pill" style="--i: 0">Emacs <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#vscode" class="eca-editors__pill" style="--i: 1">VSCode <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#intellij" class="eca-editors__pill" style="--i: 2">Intellij <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#neovim" class="eca-editors__pill" style="--i: 3">Neovim <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#desktop" class="eca-editors__pill" style="--i: 4">Desktop <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#cli" class="eca-editors__pill" style="--i: 5">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         </div>
 
         <div class="eca-editors__panels">
@@ -1634,16 +1615,16 @@
              "ECA running in VS Code") }}
           {{ editor_panel("intellij", 2, "IntelliJ with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-intellij/master/demo.gif",
-             "ECA running in IntelliJ", "Install in IntelliJ") }}
-          {{ editor_panel("neovim", "ECA &mdash; Neovim",
+             "ECA running in IntelliJ") }}
+          {{ editor_panel("neovim", 3, "Neovim with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-nvim/master/demo.gif",
-             "ECA running in Neovim", "Install in Neovim") }}
-          {{ editor_panel("desktop", "ECA &mdash; Desktop",
+             "ECA running in Neovim") }}
+          {{ editor_panel("desktop", 4, "Desktop with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-desktop/master/demo.gif",
-             "ECA running as a Desktop app", "Install Desktop version") }}
-          {{ editor_panel("cli", "ECA &mdash; CLI",
+             "ECA running as a Desktop app") }}
+          {{ editor_panel("cli", 5, "CLI with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-cli/main/demo.gif",
-             "ECA running in the terminal", "Install CLI version") }}
+             "ECA running in the terminal") }}
         </div>
       </div>
     </div>
