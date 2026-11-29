@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add voice dictation to the remote web API: `POST /api/v1/transcribe`, as `audio/transcribe`, and the session state's `transcription.providers` for clients connecting later.
+- Fix Anthropic dictation sometimes dropping the last words when its transcript ended with more than one utterance.
 
 ## 0.176.0
 
