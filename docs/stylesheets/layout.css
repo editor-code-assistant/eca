@@ -5,9 +5,10 @@
   --md-accent-fg-color: #000000;
   --md-accent-fg-color--transparent: rgba(0, 0, 0, 0.07);
   --eca-teal: #026378;
-  /* Max content width. The header bar and the homepage sections use it so
-     their left edges line up */
-  --eca-container: 1300px;
+  /* Max content width, 1350px at the default root size. The header bar,
+     the docs body, the footer and the homepage sections use it so their
+     left edges line up */
+  --eca-container: 67.5rem;
 }
 
 /* Fixed root size. Material raises it to 137.5% at 100em (1600px) and
@@ -163,8 +164,11 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   }
 }
 
+/* Docs body, footer and header grid. Uses the same --eca-container as the
+   header bar and the homepage sections so their edges stay aligned. Change
+   the width in :root, not here. */
 .md-grid {
-  max-width: 70rem;
+  max-width: var(--eca-container);
 }
 
 /* Body links: text color, semibold, medium gray underline that
