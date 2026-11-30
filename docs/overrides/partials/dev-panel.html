@@ -30,11 +30,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
 
 /* Trigger */
 #eca-dev .d-trigger {
-  position: fixed; right: 16px; bottom: 16px; z-index: 1000;
-  width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
+  position: fixed; right: -9px; bottom: 16px; z-index: 1000;
+  width: 18px; height: 18px; padding: 0 9px 0 0; display: grid; place-items: center;
   color: var(--d-label); background: var(--d-panel); border: 1px solid var(--d-border);
-  border-radius: 50%; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.25);
+  border-radius: 50%; cursor: pointer;
 }
+#eca-dev .d-trigger svg { width: 8px; height: 8px; stroke-width: 3; }
 #eca-dev .d-trigger:hover { color: var(--d-strong); background: var(--d-btn-hover); }
 #eca-dev.open .d-trigger { visibility: hidden; }
 #eca-dev svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor;
@@ -197,17 +198,24 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   var NUMS = {
     headerPad: { name: 'Padding block',  min: 0,   max: 1.5, step: 0.05, def: 0,    unit: 'rem' },
     ghC:       { name: 'Star border contrast', min: 0, max: 0.6, step: 0.01, def: 0.25, unit: '' },
+    hlGap:     { name: 'Link arrow gap', min: 0,   max: 16,  step: 0.5,  def: 5,    unit: 'px' },
     headerPadX:{ name: 'Padding inline', min: 0,   max: 3,   step: 0.05, def: 0.2,  unit: 'rem' },
     shY:       { name: 'Shadow offset',  min: 0,   max: 1.5, step: 0.05, def: 0.2,  unit: 'rem' },
     shBlur:    { name: 'Shadow blur',    min: 0,   max: 3,   step: 0.05, def: 0.4,  unit: 'rem' },
     shA:       { name: 'Shadow opacity', min: 0,   max: 60,  step: 1,    def: 20,   unit: '%' },
     bdW:       { name: 'Border bottom',  min: 0,   max: 4,   step: 0.5,  def: 0,    unit: 'px' },
     bodyFs:    { name: 'Font size',      min: 0.5, max: 1.2, step: 0.01, def: 0.85, unit: 'rem' },
-    container: { name: 'Width',          min: 40,  max: 100, step: 0.5,  def: 67.5, unit: 'rem' },
+    container: { name: 'Page width',     min: 40,  max: 100, step: 0.5,  def: 67.5, unit: 'rem' },
+    article:   { name: 'Article width',  min: 400, max: 1000, step: 5,   def: 625,  unit: 'px' },
     scrollC:   { name: 'Contrast',       min: 0,   max: 0.6, step: 0.01, def: 0.3,  unit: '' },
+    scrollHC:  { name: 'Hover contrast', min: 0,   max: 0.8, step: 0.01, def: 0.4,  unit: '' },
     polVar:    { name: 'Polarity variance', min: 0.5, max: 2, step: 0.05, def: 1,   unit: '\u00d7' },
-    scrollW:   { name: 'Width',          min: 4,   max: 24,  step: 1,    def: 10,   unit: 'px' },
-    scrollGap: { name: 'Gap',            min: 0,   max: 8,   step: 0.5,  def: 2,    unit: 'px' },
+    scrollW:   { name: 'Inner width',    min: 4,   max: 24,  step: 1,    def: 10,   unit: 'px' },
+    scrollGap: { name: 'Inner gap',      min: 0,   max: 8,   step: 0.5,  def: 2,    unit: 'px' },
+    pageW:     { name: 'Page width',     min: 4,   max: 24,  step: 1,    def: 14,   unit: 'px' },
+    pageGap:   { name: 'Page gap',       min: 0,   max: 8,   step: 0.5,  def: 3,    unit: 'px' },
+    navAc:     { name: 'Active item contrast', min: 0, max: 100, step: 1, def: 100, unit: '%' },
+    navAw:     { name: 'Active item weight', min: 100, max: 900, step: 100, def: 800, unit: '' },
     ftIcon:    { name: 'Icon size',      min: 0.6, max: 2.2, step: 0.05, def: 1.1,  unit: 'rem' },
     ftGap:     { name: 'Arrow gap',      min: 0,   max: 3,   step: 0.05, def: 0.8,  unit: 'rem' },
     ftBdW:     { name: 'Border top',     min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
@@ -238,16 +246,18 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     ftBdC:   { name: 'Border color', def: { light: '#e5e5e5', dark: '#3a3f55' } }
   };
   var LAYOUT = [
-    ['Header', ['headerPad', 'headerPadX', 'shY', 'shBlur', 'shA', 'bdW', 'bdC', 'ghC']],
-    ['Body', ['bodyFs', 'container']],
-    ['Scrollbar', ['scrollC', 'scrollW', 'scrollGap']],
+    ['Header', ['headerPad', 'headerPadX', 'shY', 'shBlur', 'shA', 'bdW', 'bdC', 'ghC', 'hlGap']],
+    ['Body', ['bodyFs', 'article', 'container']],
+    ['Sidebar Navigation', ['navAc', 'navAw']],
+    ['Scrollbar', ['scrollC', 'scrollHC', 'scrollW', 'scrollGap', 'pageW', 'pageGap']],
     ['Colors', ['polVar', 'bg', 'fg', 'heading', 'nav']],
     ['Next / Previous', ['ftBdW', 'ftBdC', 'ftNavMt', 'ftNavMb', 'ftArrow', 'ftArrowW', 'ftArrowC', 'ftArrowY', 'ftGap', 'ftCta', 'ftLblSize', 'ftLblWt', 'ftTtlSize', 'ftTtlWt']],
     ['Footer', ['ftBg', 'ftFg', 'ftIcon', 'ftPadX', 'ftPadY']]
   ];
   var HINTS = {
     Header: 'Star border contrast is a lightness shift from the header background: lighter in dark, darker in light. Polarity variance (Colors tab) multiplies it in dark.',
-    Scrollbar: 'Contrast is a lightness shift from the background: lighter in dark, darker in light. Polarity variance (Colors tab) multiplies it in dark. Chrome and Safari only.',
+    'Sidebar Navigation': 'The active item is the current page in the left sidebar and the current heading in the right one. Contrast is a lightness shift from the page background, so 100% is black in light and white in dark. Polarity variance (Colors tab) multiplies it in dark.',
+    Scrollbar: 'Contrast and hover contrast color the page scrollbar and the ones inside the page. Inner width and gap are for the scrollbars inside the page. Page width and gap are for the scrollbar of the page itself. Contrast is a lightness shift from the background: lighter in dark, darker in light. Polarity variance (Colors tab) multiplies both in dark. Chrome and Safari only.',
     'Next / Previous': 'The previous and next row has no background, so the page shows through. Border is on its top edge. Margin top and bottom replace the 1rem and .4rem Material puts on each link. Arrow gap is between an arrow and its text, CTA gap between the Previous or Next label and the page title. Arrow weight is a stroke around the arrow shape. Arrow contrast is a lightness shift from the page background, darker in light and lighter in dark, and polarity variance multiplies it in dark. Label is the Previous or Next word, title is the page name.',
     Footer: 'The copyright row below the previous and next row. Heights follow the content.',
     Colors: 'Colors are saved separately for light and dark. Opacity of the original color is not kept. Polarity variance scales the contrast settings in dark mode.'
@@ -309,7 +319,11 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     if (s === 'dark') body.setAttribute('data-md-color-scheme', 'slate');
     else body.removeAttribute('data-md-color-scheme');
     state.scheme = s;
+    markScheme();
   }
+  // The scheme is also on <html>, so the scrollbar rules can match it without :has(), which Chrome
+  // does not re-evaluate when a scrollbar part's hover state changes
+  function markScheme() { document.documentElement.setAttribute('data-eca-scheme', scheme()); }
 
   // The color a CSS variable resolves to, as #rrggbb, with the panel's own overrides off
   function probe(varName) {
@@ -333,6 +347,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     Object.keys(NUMS).forEach(function (k) { defaults.num[k] = NUMS[k].def; });
     var cont = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eca-container'));
     if (cont) defaults.num.container = cont;
+    var art = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eca-content-width'));
+    if (art) defaults.num.article = art;
     var inner = document.querySelector('.md-content__inner.md-typeset');
     if (inner) defaults.num.bodyFs = Math.round(parseFloat(getComputedStyle(inner).fontSize) / rootFs * 100) / 100;
     var cur = scheme();
@@ -357,6 +373,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   // The override rules. A group emits nothing until one of its settings changes.
   function css() {
     var out = [], p = num('headerPad'), px = num('headerPadX');
+    if (numDirty('article')) out.push(':root{--eca-content-width:' + num('article') + 'px}');
     if (numDirty('container')) out.push(':root{--eca-container:' + num('container') + 'rem}');
     if (numDirty('headerPad')) {
       var h = 'calc(2.6rem + ' + 2 * p + 'rem)';
@@ -364,23 +381,30 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
       out.push('.md-sidebar{top:' + h + '!important}');
       out.push('.md-typeset :target{--md-scroll-margin:calc(3.8rem + ' + 2 * p + 'rem)!important}');
     }
+    if (numDirty('hlGap')) out.push(':root{--eca-header-link-icon-gap:' + num('hlGap') + 'px}');
     if (numDirty('headerPadX')) out.push('.eca-header .md-header__inner{padding-inline:' + px + 'rem!important}');
-    if (['scrollC', 'polVar', 'scrollW', 'scrollGap'].some(numDirty)) {
+    if (['scrollC', 'scrollHC', 'polVar', 'scrollW', 'scrollGap', 'pageW', 'pageGap'].some(numDirty)) {
       var W = num('scrollW'), G = num('scrollGap');
       out.push('*{scrollbar-width:auto!important;scrollbar-color:auto!important}');
-      out.push('*::-webkit-scrollbar{width:' + W + 'px!important;height:' + W + 'px!important;background:transparent!important}');
-      out.push('*::-webkit-scrollbar-track{background:transparent!important}');
-      out.push('*::-webkit-scrollbar-thumb{border:' + G + 'px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important}');
+      // The page's scrollbar is html's or body's, and Chrome reads either one, so both get the page size.
+      // Inner scrollbars are body's descendants, which leaves out both
+      var PW = num('pageW'), PG = num('pageGap');
+      out.push('html::-webkit-scrollbar,body::-webkit-scrollbar{width:' + PW + 'px!important;height:' + PW + 'px!important;background:transparent!important}');
+      out.push('html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{background:transparent!important}');
+      out.push('html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb{border:' + PG + 'px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important}');
+      out.push('body *::-webkit-scrollbar{width:' + W + 'px!important;height:' + W + 'px!important;background:transparent!important}');
+      out.push('body *::-webkit-scrollbar-track{background:transparent!important}');
+      out.push('body *::-webkit-scrollbar-thumb{border:' + G + 'px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important}');
       // Contrast is a lightness shift from the background: lighter in dark, darker in light. Polarity variance
       // multiplies it in dark, with the value anchored to light as in colorway.
       ['light', 'dark'].forEach(function (s) {
         var bg = state.c[s].bg || defaults.color[s].bg;
-        var sign = s === 'light' ? -1 : 1, c = num('scrollC') * (s === 'dark' ? num('polVar') : 1);
-        var slate = ':has(body[data-md-color-scheme="slate"])';
-        var base = s === 'dark' ? ':root' + slate : ':root:not(' + slate + ')';
+        var sign = s === 'light' ? -1 : 1, pv = s === 'dark' ? num('polVar') : 1;
+        var c = num('scrollC') * pv, hc = num('scrollHC') * pv;
+        var base = 'html[data-eca-scheme="' + s + '"]';
         var sel = function (pseudo) { return base + pseudo + ',' + base + ' *' + pseudo; };
         out.push(sel('::-webkit-scrollbar-thumb') + '{background-color:' + shiftLightness(bg, sign * c) + '!important}');
-        out.push(sel('::-webkit-scrollbar-thumb:hover') + '{background-color:' + shiftLightness(bg, sign * (c + 0.1)) + '!important}');
+        out.push(sel('::-webkit-scrollbar-thumb:hover') + ',' + sel('::-webkit-scrollbar-thumb:active') + '{background-color:' + shiftLightness(bg, sign * hc) + '!important}');
       });
     }
     if (numDirty('shY') || numDirty('shBlur') || numDirty('shA')) {
@@ -402,6 +426,15 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
         var c = num('ghC') * (sc === 'dark' ? num('polVar') : 1);
         var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-header';
         out.push(sel + '{--eca-gh-border-color:' + shiftLightness(defaults.color[sc].headerBg, (sc === 'light' ? -1 : 1) * c) + '}');
+      });
+    }
+    if (numDirty('navAw')) out.push(':root{--eca-nav-active-weight:' + num('navAw') + '}');
+    if (numDirty('navAc') || numDirty('polVar')) {
+      ['light', 'dark'].forEach(function (sc) {
+        var c = num('navAc') / 100 * (sc === 'dark' ? num('polVar') : 1);
+        var bg = state.c[sc].bg || defaults.color[sc].bg;
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{--eca-nav-active-fg:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * c) + '}');
       });
     }
     if (numDirty('ftIcon')) out.push(':root{--eca-footer-icon-size:' + num('ftIcon') + 'rem}');
@@ -574,6 +607,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   if (state.w) setWidth(state.w);
 
   if (state.scheme) setScheme(state.scheme);
+  markScheme();
   readDefaults();
   build();
   apply();

@@ -9,9 +9,8 @@
      the docs body, the footer and the homepage sections use it so their
      left edges line up */
   --eca-container: 67.5rem;
-  /* Width of the article column. The footer's previous and next row uses
-     it too, so the two line up */
-  --eca-content-width: 700px;
+  /* Width of the docs article column */
+  --eca-content-width: 625px;
   /* Left sidebar width. The footer's previous and next row mirrors it
      to line up with the article column */
   --eca-nav-w: 12.1rem;
@@ -28,6 +27,9 @@
   --eca-footer-border-w: 1px;
   --eca-footer-pad-x: 0.2rem;
   --eca-footer-pad-y: 0.6rem;
+  /* Gap between the label of an outside link (Plugins, Support Us) and
+     its up-and-right arrow */
+  --eca-header-link-icon-gap: 5px;
   --eca-footer-nav-mt: 1rem;
   --eca-footer-nav-mb: 1rem;
   --eca-footer-arrow-size: 1.2rem;
@@ -70,6 +72,8 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 }
 
 [data-md-color-scheme="slate"] {
+  --eca-nav-active-fg: #ffffff;
+  --eca-nav-active-bg-color: rgba(255, 255, 255, 0.08);
   --eca-footer-bg: #0e1a22;
   --eca-footer-fg: #e6e6e6;
   --eca-footer-border-c: #3a3f55;
@@ -380,6 +384,10 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   --eca-nav-top-fg-color: rgb(27, 27, 27);
   --eca-nav-nested-fg-color: rgb(67, 67, 67);
   --eca-nav-active-bg-color: hsl(0, 0%, 96%);
+  /* The active item in both sidebars: full contrast with the page (black
+     in light, white in dark) and a heavy weight */
+  --eca-nav-active-fg: #000000;
+  --eca-nav-active-weight: 800;
   /* Both sidebars: space below the heading */
   --eca-nav-group-gap: 0.7rem;
   /* Both sidebars: width and colors of the left rule. The hover color
@@ -672,18 +680,19 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 }
 
 /* Active page and current table-of-contents entry: a light gray
-   background and the dark segment of the left rule mark it. Its text
-   keeps the color and weight of other links at its level. These rules
-   set the color explicitly because Material colors active links with
-   more specific selectors */
+   background and the dark segment of the left rule mark it, and its text
+   takes --eca-nav-active-fg and --eca-nav-active-weight at every level.
+   These rules set the color explicitly because Material colors active
+   links with more specific selectors */
 .md-nav__item .md-nav__link--active {
   background-color: var(--eca-nav-active-bg-color);
-  color: var(--eca-nav-top-fg-color);
+  color: var(--eca-nav-active-fg);
+  font-weight: var(--eca-nav-active-weight);
 }
 
 .md-nav--primary .md-nav__item--section > .md-nav .md-nav .md-nav__item > .md-nav__link--active:not(:focus, :hover),
 .md-nav--secondary .md-nav .md-nav__item > .md-nav__link--active:not(:focus, :hover) {
-  color: var(--eca-nav-nested-fg-color);
+  color: var(--eca-nav-active-fg);
 }
 
 .md-nav__item .md-nav__link--active code {
@@ -778,7 +787,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 .eca-header__link-icon svg {
   fill: currentcolor;
   height: 0.9em;
-  margin-left: 0.1em;
+  margin-left: var(--eca-header-link-icon-gap);
   vertical-align: -0.12em;
   width: 0.9em;
 }

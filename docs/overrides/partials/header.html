@@ -58,7 +58,7 @@
           {% else %}
             {% set is_active = nav_item.active and not ns.link_active %}
           {% endif %}
-          <a href="{{ href }}" class="eca-header__link{{ ' eca-header__link--active' if is_active }}"{% if external %} target="_blank" rel="noopener"{% endif %}>{{ nav_item.title }}{% if external %} <span class="eca-header__link-icon">{% include ".icons/material/arrow-top-right.svg" %}</span>{% endif %}</a>
+          <a href="{{ href }}" class="eca-header__link{{ ' eca-header__link--active' if is_active }}"{% if external %} target="_blank" rel="noopener"{% endif %}>{{ nav_item.title }}{% if external %}<span class="eca-header__link-icon">{% include ".icons/material/arrow-top-right.svg" %}</span>{% endif %}</a>
         {% endif %}
       {% endfor %}
     </div>
