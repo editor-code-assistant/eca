@@ -10,6 +10,14 @@
   --eca-container: 1300px;
 }
 
+/* Fixed root size. Material raises it to 137.5% at 100em (1600px) and
+   150% at 125em (2000px), which scales every rem on the site. This rule
+   has the same specificity and loads later, so the site stops growing
+   at Material's base size of 125% (20px). */
+html {
+  font-size: 125%;
+}
+
 /* Light header (any scheme but slate, which keeps the teal bar). The bar's
    text and icons use currentcolor, so setting color is enough. The logo
    is a light-gray SVG, so brightness(0) turns it black. */
