@@ -9,6 +9,36 @@
      the docs body, the footer and the homepage sections use it so their
      left edges line up */
   --eca-container: 67.5rem;
+  /* Width of the article column. The footer's previous and next row uses
+     it too, so the two line up */
+  --eca-content-width: 700px;
+  /* Left sidebar width. The footer's previous and next row mirrors it
+     to line up with the article column */
+  --eca-nav-w: 12.1rem;
+  /* Footer. The previous and next row has no background, so the page
+     shows through, with a border on its top edge. The copyright row
+     takes the background and text color. Also here: the size of the
+     social icons, the gap between the arrows and the page titles, and
+     the copyright row's inline padding. Light mode values, dark mode
+     ones follow below */
+  --eca-footer-bg: #e4e4e7;
+  --eca-footer-fg: #22221f;
+  --eca-footer-icon-size: 1.1rem;
+  --eca-footer-nav-gap: 0.8rem;
+  --eca-footer-border-w: 1px;
+  --eca-footer-pad-x: 0.2rem;
+  --eca-footer-pad-y: 0.6rem;
+  --eca-footer-nav-mt: 1rem;
+  --eca-footer-nav-mb: 1rem;
+  --eca-footer-arrow-size: 1.2rem;
+  --eca-footer-arrow-weight: 0px;
+  --eca-footer-arrow-y: 0px;
+  --eca-footer-cta-gap: 0rem;
+  --eca-footer-label-size: 0.64rem;
+  --eca-footer-label-weight: 400;
+  --eca-footer-title-size: 0.9rem;
+  --eca-footer-title-weight: 400;
+  --eca-footer-border-c: #e5e5e5;
 }
 
 /* Fixed root size. Material raises it to 137.5% at 100em (1600px) and
@@ -39,9 +69,144 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   max-width: var(--eca-container);
 }
 
+[data-md-color-scheme="slate"] {
+  --eca-footer-bg: #0e1a22;
+  --eca-footer-fg: #e6e6e6;
+  --eca-footer-border-c: #3a3f55;
+}
+
+/* The footer itself is transparent, with the page text color, and holds
+   the border above the previous and next row */
 .md-footer {
-  --md-default-fg-color: #007a94;
-  background-color: var(--md-default-fg-color);
+  background-color: transparent;
+  border-top: var(--eca-footer-border-w) solid var(--eca-footer-border-c);
+  color: var(--md-default-fg-color);
+}
+
+/* The copyright row. Material takes its colors from its own variables, so
+   they are pointed at the --eca-footer-* ones */
+.md-footer-meta {
+  --md-footer-bg-color: var(--eca-footer-bg);
+  --md-footer-bg-color--dark: var(--eca-footer-bg);
+  --md-footer-fg-color: var(--eca-footer-fg);
+  --md-footer-fg-color--light: color-mix(in srgb, var(--eca-footer-fg) 70%, transparent);
+  --md-footer-fg-color--lighter: color-mix(in srgb, var(--eca-footer-fg) 45%, transparent);
+  background-color: var(--eca-footer-bg);
+  color: var(--eca-footer-fg);
+}
+
+/* The copyright row's padding is set here only: the inner padding of the
+   copyright text and the icons is zeroed so --eca-footer-pad-y is the one
+   control. The row's height is its content, nothing sets it */
+.md-footer-meta__inner {
+  align-items: center;
+  padding-block: var(--eca-footer-pad-y);
+  padding-inline: var(--eca-footer-pad-x);
+}
+
+.md-footer-meta .md-copyright,
+.md-footer-meta .md-social {
+  padding-block: 0;
+}
+
+/* Previous and next row. It copies the main section's layout: a flex row
+   with a fixed-width spacer for the left sidebar, a flex-grow middle that
+   is .md-content's box, and a fixed-width spacer for the right sidebar.
+   The links sit at the middle's two edges, so they line up with
+   .md-content. The spacers follow the sidebars' breakpoints.
+   :not([hidden]) matches Material's own display: flex rule, which would
+   otherwise win */
+.md-footer__inner:not([hidden]) {
+  display: flex;
+  justify-content: flex-start;
+  overflow: visible;
+  padding: 0;
+}
+
+.md-footer__inner:not([hidden])::before,
+.md-footer__inner:not([hidden])::after {
+  content: "";
+  flex: none;
+  width: 0;
+}
+
+@media screen and (min-width: 60em) {
+  .md-footer__inner:not([hidden])::after {
+    width: var(--eca-toc-width);
+  }
+}
+
+@media screen and (min-width: 76.25em) {
+  .md-footer__inner:not([hidden])::before {
+    width: var(--eca-nav-w);
+  }
+
+  .md-sidebar--primary {
+    width: var(--eca-nav-w);
+  }
+}
+
+.eca-footer-nav {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+/* Each link is two columns, the arrow and a stack of the direction over
+   the page title. Previous is flush left and next flush right */
+.md-footer__link {
+  align-items: center;
+  gap: var(--eca-footer-nav-gap);
+  /* Separate top and bottom, in place of Material's 1rem and .4rem */
+  margin-bottom: var(--eca-footer-nav-mb);
+  margin-top: var(--eca-footer-nav-mt);
+}
+
+.md-footer__button {
+  /* Page text color until a contrast is set (dev panel) */
+  color: var(--eca-footer-arrow-color, inherit);
+  margin: 0;
+  padding: 0;
+  transform: translateY(var(--eca-footer-arrow-y));
+}
+
+/* The arrow is a filled shape, so its weight is a stroke of the same
+   color drawn around it */
+.md-footer__button svg {
+  height: var(--eca-footer-arrow-size);
+  stroke: currentcolor;
+  stroke-linejoin: round;
+  stroke-width: var(--eca-footer-arrow-weight);
+  width: var(--eca-footer-arrow-size);
+}
+
+.md-footer__title {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 0;
+  font-size: var(--eca-footer-title-size);
+  font-weight: var(--eca-footer-title-weight);
+  margin-bottom: 0;
+  max-width: none;
+  min-width: 0;
+  padding: 0;
+  /* The gap between the Previous or Next label and the page title */
+  row-gap: var(--eca-footer-cta-gap);
+}
+
+.md-footer__direction {
+  font-size: var(--eca-footer-label-size);
+  font-weight: var(--eca-footer-label-weight);
+}
+
+.md-social__link {
+  height: calc(var(--eca-footer-icon-size) + 0.8rem);
+  width: calc(var(--eca-footer-icon-size) + 0.8rem);
+}
+
+.md-social__link svg {
+  max-height: var(--eca-footer-icon-size);
 }
 
 /* ── Footer extra section ── */
@@ -131,15 +296,6 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 
 .eca-footer-extra__links a:hover {
   color: #fff;
-}
-
-/* Footer meta tweaks */
-.md-footer-meta {
-  background: rgba(0,0,0,0.15);
-}
-
-[data-md-color-scheme="slate"] .md-footer-meta {
-  background: rgba(0,0,0,0.25);
 }
 
 /* Responsive footer */
@@ -255,9 +411,17 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   --eca-link-underline-color: #9e9e9e;
 }
 
-/* Article column: fixed max width and body text size */
+/* Article column: fixed max width, centered in .md-content. It keeps
+   Material's margins */
+.md-content {
+  display: flex;
+  justify-content: center;
+}
+
 .md-content__inner {
-  max-width: 700px;
+  flex: 1 1 0;
+  max-width: var(--eca-content-width);
+  min-width: 0;
 }
 
 .md-content__inner.md-typeset {
