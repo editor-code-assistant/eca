@@ -354,24 +354,40 @@
     margin-bottom: 2.5rem;
   }
 
+  /* Download buttons. The --eca-dl-* variables are the dev panel's
+     Downloads tab. Colors are the page text color mixed toward it, so
+     they follow the theme. */
   .eca-editors__pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: var(--eca-dl-gap, 0.45rem);
     padding: var(--button-padding-default);
     border-radius: 999px;
-    font-size: 16px;
-    font-weight: 500;
+    font-size: var(--eca-dl-fs, 16px);
+    font-weight: var(--eca-dl-fw, 500);
     color: #22221f;
-    background: #e8e7e2;
-    border: 1px solid #dddbd4;
+    background: var(--eca-dl-bg, #e8e7e2);
+    border: var(--eca-dl-bd-w, 1px) solid var(--eca-dl-bd-c, #dddbd4);
     text-decoration: none;
     position: relative;
   }
 
   .eca-editors__pill:hover {
     color: #22221f;
-    background: #dfded7;
+    background: var(--eca-dl-hover-bg, #dfded7);
+    border-color: var(--eca-dl-hover-bd-c, var(--eca-dl-bd-c, #dddbd4));
+  }
+
+  .eca-editors__pill:active {
+    background: var(--eca-dl-active-bg, var(--eca-dl-hover-bg, #dfded7));
+    border-color: var(--eca-dl-active-bd-c, var(--eca-dl-hover-bd-c, var(--eca-dl-bd-c, #dddbd4)));
+  }
+
+  .eca-editors__pill .eca-editors__logo {
+    width: var(--eca-dl-logo, 18px);
+    height: var(--eca-dl-logo, 18px);
+    flex: none;
+    object-fit: contain;
   }
 
   /* Active pill: a dark arc travels around the outline. The border is
@@ -401,9 +417,10 @@
     animation-delay: calc(var(--i) * var(--eca-step));
   }
 
+  /* The download arrow scales with the label (1em), the logo does not */
   .eca-editors__pill svg {
-    width: 16px;
-    height: 16px;
+    width: 1em;
+    height: 1em;
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -1584,12 +1601,12 @@
 
       <div class="eca-hero__showcase eca-hero__showcase--pinned">
         <div class="eca-editors__pills">
-        <a href="install/#emacs" class="eca-editors__pill" style="--i: 0">Emacs <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#vscode" class="eca-editors__pill" style="--i: 1">VSCode <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#intellij" class="eca-editors__pill" style="--i: 2">Intellij <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#neovim" class="eca-editors__pill" style="--i: 3">Neovim <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#desktop" class="eca-editors__pill" style="--i: 4">Desktop <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#cli" class="eca-editors__pill" style="--i: 5">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#emacs" class="eca-editors__pill" style="--i: 0"><img class="eca-editors__logo" src="images/misc-logos/emacs.svg" alt="" width="18" height="18">Emacs <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#vscode" class="eca-editors__pill" style="--i: 1"><img class="eca-editors__logo" src="images/misc-logos/vscode-visual-studio-code.svg" alt="" width="18" height="18">VSCode <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#intellij" class="eca-editors__pill" style="--i: 2"><img class="eca-editors__logo" src="images/misc-logos/intellij-idea.svg" alt="" width="18" height="18">Intellij <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#neovim" class="eca-editors__pill" style="--i: 3"><img class="eca-editors__logo" src="images/misc-logos/neovim.svg" alt="" width="18" height="18">Neovim <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#desktop" class="eca-editors__pill" style="--i: 4"><img class="eca-editors__logo" src="images/misc-logos/desktop-app.svg" alt="" width="18" height="18">Desktop <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#cli" class="eca-editors__pill" style="--i: 5"><img class="eca-editors__logo" src="images/misc-logos/cli-terminal.svg" alt="" width="18" height="18">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         </div>
 
         <div class="eca-editors__panels">
@@ -1626,7 +1643,7 @@
       </p>
       <div class="eca-why__split">
         <div class="eca-why__image-frame">
-          <img src="images/eca-hub-diagram-v2.webp" alt="ECA rationale — LLMs connected to editors via protocol" loading="lazy">
+          <img src="images/eca-hub-diagram-6-and-6.webp" alt="ECA rationale — LLMs connected to editors via protocol" loading="lazy">
         </div>
         <div class="eca-why__advantages">
           <div class="eca-why__item">
