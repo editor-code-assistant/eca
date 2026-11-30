@@ -68,16 +68,20 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
 #eca-dev.resizing .d-panel { transition: none; }
 
 /* Pill tabs: one row, uppercase, the selected one lit */
-#eca-dev .d-tabs { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--d-line); }
-#eca-dev .d-tab {
-  font: inherit; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; line-height: 1.4;
-  padding: 3px 12px; color: var(--d-label); background: transparent; border: 1px solid transparent;
+#eca-dev .d-tabs { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; padding: 8px 20px; border-bottom: 1px solid var(--d-line); }
+/* Tabs and nested tabs are one component: quiet when off, and selected looks the same as hover */
+#eca-dev .d-tab, #eca-dev .d-sub {
+  font: inherit; font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; line-height: 1.4;
+  padding: 1px 8px; color: var(--d-dim); background: transparent; border: 1px solid transparent;
   border-radius: 999px; cursor: pointer;
 }
-#eca-dev .d-tab:hover { color: var(--d-strong); background: var(--d-btn); }
-#eca-dev .d-tab[aria-selected=true] { color: var(--d-strong); background: var(--d-btn-hover); border-color: var(--d-border); }
-#eca-dev .d-tab:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
-#eca-dev .d-pane[hidden] { display: none; }
+#eca-dev .d-tab:hover, #eca-dev .d-sub:hover,
+#eca-dev .d-tab[aria-selected=true], #eca-dev .d-sub[aria-selected=true] { color: var(--d-strong); background: var(--d-btn); }
+#eca-dev .d-tab:focus-visible, #eca-dev .d-sub:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
+#eca-dev .d-pane[hidden], #eca-dev .d-subpane[hidden] { display: none; }
+/* Nested tabs inside a tab: the same pills, centered like the main row, with a rule under them */
+#eca-dev .d-subtabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; padding: 4px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--d-line); }
+#eca-dev .d-subpane > .d-group:first-child { display: none; }
 
 /* Buttons */
 #eca-dev .d-btn {
@@ -111,6 +115,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
 
 /* Color row: name, then a swatch on the right. The native color input sits over it */
 #eca-dev .d-row.color { grid-template-areas: "label out"; }
+#eca-dev .d-row.color.alpha { grid-template-areas: "label out" "input input"; }
+#eca-dev .d-swatch { background: repeating-conic-gradient(#8a8d94 0 25%, #c4c6cb 0 50%) 0 0 / 8px 8px; }
 #eca-dev .d-row.color > .d-swatch-wrap { grid-area: out; display: flex; align-items: center; gap: 8px; }
 #eca-dev .d-swatch {
   position: relative; display: block; width: 36px; height: 20px; overflow: hidden;
@@ -157,11 +163,11 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
 }
 #eca-dev input[type=range]:focus { outline: none; }
 #eca-dev .d-group {
-  margin: 4px 0 14px; padding-block: 6px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
-  color: var(--d-dim); border-block: 1px solid; border-image: linear-gradient(to right, transparent,
-    var(--d-line) 25%, var(--d-line) 75%, transparent) 1;
+  display: flex; align-items: center; gap: 2ch; margin: 30px 0 14px; padding-block: 6px;
+  font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-strong);
 }
-#eca-dev .d-pane > .d-group:not(:first-of-type) { margin-top: 22px; }
+#eca-dev .d-group::after { content: ""; flex: 1; height: 1px; background: var(--d-line); }
+
 #eca-dev .d-row > select.d-select {
   grid-area: input; font: inherit; color: var(--d-fg); background: var(--d-btn);
   border: 1px solid var(--d-border); border-radius: 4px; padding: 2px 8px; cursor: pointer;
@@ -187,7 +193,39 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
 #eca-dev .d-switch[aria-checked=true]::after { transform: translateX(14px); background: var(--d-strong); }
 #eca-dev .d-switch:hover { border-color: var(--d-track-active); }
 #eca-dev .d-switch:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
-#eca-dev .d-hint { margin: 2px 0 16px; color: var(--d-dim); line-height: 1.3; }
+/* Screenshots tab: the panel takes the whole viewport, a grid of 3 columns by 2 rows. Each cell has the sliders at
+   the left and the screenshot at the right, filtered as the light theme filters it */
+#eca-dev.full .d-panel { width: 100vw !important; border-left: 0; }
+#eca-dev.full .d-resize { display: none; }
+#eca-dev .d-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 28px; }
+#eca-dev .d-shot-cell { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: start;
+  padding-bottom: 20px; border-bottom: 1px solid var(--d-line); }
+#eca-dev .d-shot-ctl .d-row { margin-bottom: 14px; }
+#eca-dev .d-shot-name { font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-strong); margin: 0 0 14px; }
+#eca-dev .d-shot-view { background: #fff; border: 1px solid var(--d-border); border-radius: 6px; overflow: hidden; line-height: 0; }
+#eca-dev .d-shot-view img { width: 100%; height: auto; display: block; }
+body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
+  filter: invert(1) saturate(var(--rec-saturate, 0.5)) brightness(var(--rec-brightness, 1.09))
+          hue-rotate(var(--rec-hue, 0deg)) contrast(var(--rec-contrast, 1)) url(#eca-sharpen);
+}
+#eca-dev .d-shot-view img { filter: url(#eca-sharpen); }
+#eca-dev .d-shot-note { grid-column: 1 / -1; color: var(--d-dim); margin: 0 0 4px; }
+@media (max-width: 1500px) { #eca-dev .d-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { #eca-dev .d-shots { grid-template-columns: minmax(0, 1fr); } }
+#eca-dev .d-more { margin: 2px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--d-line); }
+#eca-dev .d-more > summary {
+  display: flex; align-items: center; gap: 6px; width: max-content; cursor: pointer; list-style: none; padding-block: 8px;
+  font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-dim);
+}
+#eca-dev .d-more > summary::-webkit-details-marker { display: none; }
+#eca-dev .d-more > summary::before {
+  content: ""; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s;
+}
+#eca-dev .d-more[open] > summary::before { transform: rotate(45deg); }
+#eca-dev .d-more > summary:hover { color: var(--d-strong); }
+#eca-dev .d-more > summary:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
+#eca-dev .d-hint { margin: 8px 0 0; color: var(--d-dim); line-height: 1.3; }
 </style>
 
 <div id="eca-dev" aria-live="off">
@@ -292,6 +330,48 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     ftLblWt:   { name: 'Label weight',   min: 100, max: 900, step: 100,  def: 400,  unit: '' },
     ftTtlSize: { name: 'Title size',     min: 0.5, max: 2,   step: 0.02, def: 0.9,  unit: 'rem' },
     ftTtlWt:   { name: 'Title weight',   min: 100, max: 900, step: 100,  def: 400,  unit: '' },
+    stPad:     { name: 'Frame padding',  min: 0,   max: 120, step: 1,    def: 50,   unit: 'px' },
+    stRad:     { name: 'Border radius',  min: 0,   max: 48,  step: 1,    def: 14,   unit: 'px' },
+    stBdW:     { name: 'Border width',   min: 0,   max: 6,   step: 0.5,  def: 1,    unit: 'px' },
+    stBdC:     { name: 'Border contrast', min: 0,  max: 0.6, step: 0.01, def: 0.08, unit: '' },
+    stFx:      { name: 'Effect',         opts: ['none', 'aurora', 'lava', 'mist', 'swirl'], def: 'none' },
+    stFxOp:    { name: 'Effect opacity', min: 0,   max: 1,   step: 0.01, def: 0.5,  unit: '' },
+    stFxBlur:  { name: 'Effect blur',    min: 0,   max: 120, step: 1,    def: 40,   unit: 'px' },
+    stFxT:     { name: 'Effect duration', min: 0.2, max: 4,  step: 0.05, def: 1,    unit: '\u00d7' },
+    stJc:      { name: 'Justify content', opts: ['flex-start', 'center', 'flex-end', 'space-between', 'space-around'], def: 'flex-start' },
+    stAi:      { name: 'Align items',    opts: ['flex-start', 'center'], def: 'flex-start' },
+    stPadBS:   { name: 'Frame padding block start', min: 0, max: 120, step: 1, def: 50, unit: 'px' },
+    stPadBE:   { name: 'Frame padding block end',   min: 0, max: 120, step: 1, def: 50, unit: 'px' },
+    stFxRun:   { name: 'Enable effect duration', bool: true, def: true },
+    stGrain:   { name: 'Grain amount',   min: 0,   max: 3,   step: 0.01, def: 0,    unit: '' },
+    stGrainSz: { name: 'Grain size',     min: 40,  max: 600, step: 5,    def: 160,  unit: 'px' },
+    stGrainBl: { name: 'Grain blend',    opts: ['overlay', 'soft-light', 'normal', 'multiply', 'screen'], def: 'overlay' },
+    stPadS:    { name: 'Frame padding inline start', min: 0, max: 120, step: 1, def: 50, unit: 'px' },
+    stPadE:    { name: 'Frame padding inline end',   min: 0, max: 120, step: 1, def: 50, unit: 'px' },
+    pkBdW:     { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
+    pkBdC:     { name: 'Border contrast', min: 0,  max: 0.6, step: 0.01, def: 0.15, unit: '' },
+    pkLblText: { name: 'Text',          text: true, sel: '.eca-editors__pick-lbl' },
+    pkLblPb:   { name: 'Padding bottom', min: 0,  max: 3,   step: 0.05, def: 0.4,  unit: 'rem' },
+    pkLblFs:   { name: 'Font size',      min: 8,   max: 32,  step: 1,    def: 11,   unit: 'px' },
+    pkLblFw:   { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 400,  unit: '' },
+    pkLblSt:   { name: 'Font style',     opts: ['italic', 'normal', 'oblique'], def: 'italic' },
+    pkLblC:    { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.5,  unit: '' },
+    stGap:     { name: 'Picker to demo gap', min: 0, max: 8, step: 0.1, def: 2, unit: 'rem' },
+    tbFs:      { name: 'Font size',      min: 8,   max: 32,  step: 1,    def: 11,   unit: 'px' },
+    tbFw:      { name: 'Other options font weight', min: 100, max: 900, step: 100, def: 400, unit: '' },
+    tbSFw:     { name: 'Selected font weight', min: 100, max: 900, step: 100, def: 400, unit: '' },
+    pkPadS:    { name: 'Padding inline start', min: 0, max: 2, step: 0.05, def: 0.65, unit: 'rem' },
+    pkPadE:    { name: 'Padding inline end',   min: 0, max: 2, step: 0.05, def: 0.65, unit: 'rem' },
+    pkGap:     { name: 'Label to chevron gap', min: 0, max: 3, step: 0.05, def: 0.6,  unit: 'rem' },
+    pfRad:     { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 12,   unit: 'px' },
+    pfY:       { name: 'Shadow offset',  min: 0,   max: 60,  step: 1,    def: 12,   unit: 'px' },
+    pfBlur:    { name: 'Shadow blur',    min: 0,   max: 120, step: 1,    def: 28,   unit: 'px' },
+    pfSp:      { name: 'Shadow spread',  min: -40, max: 40,  step: 1,    def: 0,    unit: 'px' },
+    pfA:       { name: 'Shadow opacity', min: 0,   max: 80,  step: 1,    def: 16,   unit: '%' },
+    tbC:       { name: 'Other options contrast', min: 0, max: 1,  step: 0.01, def: 0.5,  unit: '' },
+    tbAC:      { name: 'Selected contrast', min: 0,  max: 1,   step: 0.01, def: 1,    unit: '' },
+    tbSlide:   { name: 'Slide duration', min: 1, max: 20, step: 0.5, def: 4, unit: 's' },
+    tbFade:    { name: 'Crossfade',      min: 0,   max: 2,   step: 0.05, def: 0.6,  unit: 's' },
     dlFs:      { name: 'Font size',      min: 10,  max: 32,  step: 1,    def: 16,   unit: 'px' },
     dlFw:      { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 500,  unit: '' },
     dlGap:     { name: 'Gap',            min: 0,   max: 1.5, step: 0.05, def: 0.45, unit: 'rem' },
@@ -303,8 +383,26 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     dlHBdC:    { name: 'Border contrast', min: 0,  max: 0.8, step: 0.01, def: 0.14, unit: '' },
     dlABg:     { name: 'Background contrast', min: 0, max: 0.5, step: 0.01, def: 0.16, unit: '' },
     dlABdC:    { name: 'Border contrast', min: 0,  max: 0.8, step: 0.01, def: 0.2,  unit: '' },
+    shAmt:     { name: 'Sharpen amount', min: 0,   max: 3,   step: 0.05, def: 0.8,  unit: '' },
+    shRad:     { name: 'Sharpen radius', min: 0.1, max: 4,   step: 0.05, def: 0.8,  unit: 'px' },
     ftArrow:   { name: 'Arrow size',     min: 0.6, max: 3,   step: 0.05, def: 1.2,  unit: 'rem' }
   };
+  // Screenshot filters, one set per recording: the --rec-* values the light theme filters it with
+  var SHOTS = [
+    ['emacs', 'Emacs', { sat: 0.2, hue: 180 }],
+    ['vscode', 'VS Code', {}],
+    ['intellij', 'IntelliJ', { sat: 0.2, hue: 190, br: 1.17, ct: 0.9 }],
+    ['neovim', 'NeoVim', { sat: 0 }],
+    ['desktop', 'Desktop', {}],
+    ['cli', 'CLI', {}]
+  ];
+  SHOTS.forEach(function (s) {
+    var o = s[2];
+    NUMS['rec_' + s[0] + '_sat'] = { name: 'Saturate',   min: 0,   max: 2,   step: 0.05, def: 'sat' in o ? o.sat : 0.5,  unit: '' };
+    NUMS['rec_' + s[0] + '_hue'] = { name: 'Hue rotate', min: -180, max: 180, step: 1,   def: 'hue' in o ? o.hue : 0,    unit: '\u00b0' };
+    NUMS['rec_' + s[0] + '_br']  = { name: 'Brightness', min: 0.5, max: 2,   step: 0.01, def: 'br' in o ? o.br : 1.09,   unit: '' };
+    NUMS['rec_' + s[0] + '_ct']  = { name: 'Contrast',   min: 0.5, max: 1.5, step: 0.01, def: 'ct' in o ? o.ct : 1,      unit: '' };
+  });
   // Color settings. `v` is the CSS variable read for the scheme's default.
   // bdC has no variable: its default is fixed per scheme.
   var COLORS = {
@@ -315,6 +413,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     nav:     { name: 'Navigation',   v: '--eca-nav-fg-color' },
     ftBg:    { name: 'Background',   v: '--eca-footer-bg' },
     ftFg:    { name: 'Text',         v: '--eca-footer-fg' },
+    stBg:    { name: 'Background',   v: '--eca-bg-secondary' },
+    pkBg:    { name: 'Background',   def: { light: '#ffffff00', dark: '#00000000' }, alpha: true },
     ftBdC:   { name: 'Border color', def: { light: '#e5e5e5', dark: '#3a3f55' } }
   };
   var LAYOUT = [
@@ -328,7 +428,9 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     ['Next / Previous', ['ftBdW', 'ftBdC', 'ftNavMt', 'ftNavMb', 'ftArrow', 'ftArrowW', 'ftArrowC', 'ftArrowY', 'ftGap', 'ftCta', 'ftLblSize', 'ftLblWt', 'ftTtlSize', 'ftTtlWt']],
     ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt', 'heroEbC',
                    '#Headline: Pair programming with AI', 'heroTText', 'heroTSize', 'heroTWt', 'heroTLs', 'heroTLh', 'heroTTt', 'heroTC']],
+    ['Showcase', ['#Frame', 'stBg', 'stPad', 'stPadS', 'stPadE', 'stPadBS', 'stPadBE', 'stJc', 'stAi', 'stGap', 'stRad', 'stBdW', 'stBdC', '#Background effect', 'stFx', 'stFxOp', 'stFxBlur', 'stFxRun', 'stFxT', 'stGrain', 'stGrainSz', 'stGrainBl', '#Dropdown label', 'pkLblText', 'pkLblPb', 'pkLblFs', 'pkLblFw', 'pkLblSt', 'pkLblC', '#Dropdown', 'pkBg', 'pkBdW', 'pkBdC', 'pkPadS', 'pkPadE', 'pkGap', '#Dropdown text', 'tbFs', 'tbFw', 'tbSFw', 'tbC', 'tbAC', '#Demo window', 'pfRad', 'pfY', 'pfBlur', 'pfSp', 'pfA', '#Transition', 'tbSlide', 'tbFade'], 'sub'],
     ['Downloads', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', '#Resting', 'dlBg', 'dlBdW', 'dlBdC', '#Hover', 'dlHBg', 'dlHBdC', '#Active (pressed)', 'dlABg', 'dlABdC']],
+    ['Screenshots', ['#Sharpen', 'shAmt', 'shRad', '#Color filters', '@shots']],
     ['Footer', ['ftBg', 'ftFg', 'ftIcon', 'ftPadX', 'ftPadY']]
   ];
   var HINTS = {
@@ -339,6 +441,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     Search: 'The closed search field from 60em wide. Its text takes the Link font size from the Header tab, as the links, the star counter and its box do. Border and placeholder contrast are lightness shifts from the header background: lighter in dark, darker in light, and polarity variance (Colors tab) multiplies them in dark. Border contrast falls back to the border of the star counter until it is moved. Icon contrast follows the placeholder contrast until it is moved itself, and double-click returns it to following.',
     'Star counter': 'Border contrast is a lightness shift from the header background, with polarity variance (Colors tab) applied in dark. Icon size and the gap between the icon and the word Star are in em, so they scale with the Link font size.',
     'Hero text': 'The splash page only. Section margin top is the space above the eyebrow, which pushes the whole hero down from the header. Contrast is a lightness shift from the hero background, darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. The headline keeps its smaller phone size. Text replaces the words for as long as the page is open or the panel remembers it, nothing is written to the template, and a new line in the headline is a line break. Copy CSS does not include it.',
+    Screenshots: 'Filters for the six demo recordings in the light theme, which inverts each one and then corrects its colors. The dark theme applies none. Each cell shows its recording with the filter, and the page behind uses the same values. Double-click a slider to put it back. Switch to the light theme to see the result. Sharpen is an unsharp mask on every recording in both themes: amount is how strongly the blurred copy is subtracted, and radius is the blur size. It is set on the page only, and Copy CSS does not include it.',
+    Showcase: 'The demo recordings under the download buttons, on the splash page only. The label above the dropdown says Preview until you type other words in its Text box. Frame padding is the space between the gray frame and the demos. Padding inline start and end, and block start and end, follow it until moved. The dropdown border contrast is a lightness shift from the frame background, and 0 width removes the border. The dropdown at the left switches the demo: Justify content places it and the demo across the frame, and Picker to demo gap is the space between them. Font size and weight, gap and contrasts below style the dropdown text. Contrasts are lightness shifts from the frame background: darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. Slide duration is how long each demo stays up before the next one fades in, and applies from the next slide. Crossfade is the time one demo takes to replace another. The frame background is saved separately for light and dark. Border contrast is a lightness shift from the frame background. The effect is a slow gradient cloud behind the demos. Its choice is set on the page only, and Copy CSS does not include it. Duration scales every effect time, so larger is slower. Enable effect duration off pauses the effect in place, and the duration slider still moves it to another point of its loop, so it finds a starting look. Grain is a still noise layer over the effect and under the demos, at 0 until you raise it. Past 1 it stays fully opaque and the extra raises its contrast. Blend is how it mixes with what is behind it.',
     Downloads: 'The editor buttons under the hero text, on the splash page only. Font size and weight set the label and the download arrow, which is 1em. Logo size is separate. Gap separates the logo, the label and the download arrow. Contrasts are lightness shifts from the hero background: darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. Hover and active fall back to the resting border until moved.',
     Footer: 'The copyright row below the previous and next row. Heights follow the content.',
     Colors: 'Colors are saved separately for light and dark. Opacity of the original color is not kept. Polarity variance scales the contrast settings in dark mode.'
@@ -464,6 +568,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
       });
       var hero = document.querySelector('.eca-hero');
       defaults.color[s].heroBg = hero ? toHex(getComputedStyle(hero).backgroundColor) : '#ffffff';
+      var stg = document.querySelector('.eca-editors__stage');
+      defaults.color[s].stageBg = stg ? toHex(getComputedStyle(stg).backgroundColor) : '#ffffff';
       var hd = document.querySelector('.eca-header');
       defaults.color[s].headerBg = hd ? toHex(getComputedStyle(hd).backgroundColor) : '#ffffff';
     });
@@ -592,6 +698,71 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
         if (d.length) out.push(sel + '{' + d.join(';') + '}');
       });
     }
+    [['stRad', '--eca-stage-radius', 'px'], ['stBdW', '--eca-stage-bd-w', 'px'], ['stFxOp', '--eca-fx-op', ''],
+     ['stFxBlur', '--eca-fx-blur', 'px'], ['stFxT', '--eca-fx-t', '']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    if (numDirty('stBdC')) {
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].stBg || defaults.color[sc].stageBg || '#ffffff';
+        var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-editors__stage';
+        out.push(sel + '{--eca-stage-bd-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('stBdC') * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    }
+    SHOTS.forEach(function (s) {
+      var r = 'rec_' + s[0] + '_';
+      if (!['sat', 'hue', 'br', 'ct'].some(function (p) { return numDirty(r + p); })) return;
+      out.push('img.eca-editors__img--' + s[0] + '{--rec-saturate:' + num(r + 'sat') + ';--rec-hue:' + num(r + 'hue') + 'deg;--rec-brightness:' +
+               num(r + 'br') + ';--rec-contrast:' + num(r + 'ct') + '}');
+    });
+    if (numDirty('stJc')) out.push(':root{--eca-stage-jc:' + num('stJc') + '}');
+    if (numDirty('stGap')) out.push(':root{--eca-stage-gap:' + num('stGap') + 'rem}');
+    if (numDirty('pkLblPb')) out.push(':root{--eca-pklbl-pb:' + num('pkLblPb') + 'rem}');
+    if (numDirty('pkLblFs')) out.push(':root{--eca-pklbl-fs:' + num('pkLblFs') + 'px}');
+    if (numDirty('pkLblFw')) out.push(':root{--eca-pklbl-fw:' + num('pkLblFw') + '}');
+    if (numDirty('pkLblSt')) out.push(':root{--eca-pklbl-st:' + num('pkLblSt') + '}');
+    if (numDirty('stPadBS')) out.push(':root{--eca-stage-pad-bs:' + num('stPadBS') + 'px}');
+    if (numDirty('stPadBE')) out.push(':root{--eca-stage-pad-be:' + num('stPadBE') + 'px}');
+    // Off pauses the effect where it is. The duration still moves it to another point of its loop
+    if (!num('stFxRun')) out.push(':root{--eca-fx-play:paused}');
+    // Above 1 the layer is fully opaque and the rest raises its contrast
+    if (numDirty('stGrain')) out.push(':root{--eca-grain-op:' + Math.min(1, num('stGrain')) + ';--eca-grain-boost:' + Math.max(1, num('stGrain')) + '}');
+    if (numDirty('stGrainSz')) out.push(':root{--eca-grain-size:' + num('stGrainSz') + 'px}');
+    if (numDirty('stGrainBl')) out.push(':root{--eca-grain-blend:' + num('stGrainBl') + '}');
+    if (numDirty('stPadS')) out.push(':root{--eca-stage-pad-s:' + num('stPadS') + 'px}');
+    if (numDirty('stPadE')) out.push(':root{--eca-stage-pad-e:' + num('stPadE') + 'px}');
+    if (numDirty('pkBdW')) out.push(':root{--eca-pick-bd-w:' + num('pkBdW') + 'px}');
+    if (numDirty('pkBdC')) {
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].stBg || defaults.color[sc].stageBg || '#ffffff';
+        var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-editors__stage';
+        out.push(sel + '{--eca-pick-bd-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('pkBdC') * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    }
+    if (numDirty('stPad')) out.push(':root{--eca-stage-pad:' + num('stPad') + 'px}');
+    if (numDirty('tbFs')) out.push(':root{--eca-tab-fs:' + num('tbFs') + 'px}');
+    if (numDirty('tbFw')) out.push(':root{--eca-tab-fw:' + num('tbFw') + '}');
+    if (numDirty('tbSFw')) out.push(':root{--eca-tab-sfw:' + num('tbSFw') + '}');
+    if (numDirty('stAi')) out.push(':root{--eca-stage-ai:' + num('stAi') + '}');
+    [['pkPadS', '--eca-pick-pad-s'], ['pkPadE', '--eca-pick-pad-e'], ['pkGap', '--eca-pick-gap']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + 'rem}');
+    });
+    if (numDirty('pfRad')) out.push(':root{--eca-frame-radius:' + num('pfRad') + 'px}');
+    if (['pfY', 'pfBlur', 'pfSp', 'pfA'].some(numDirty)) {
+      out.push(':root{--eca-frame-shadow:0 ' + num('pfY') + 'px ' + num('pfBlur') + 'px ' + num('pfSp') + 'px rgba(0,0,0,' + num('pfA') / 100 + ')}');
+    }
+    if (numDirty('tbSlide')) out.push(':root{--eca-slide:' + num('tbSlide') + 's}');
+    if (numDirty('tbFade')) out.push(':root{--eca-fade:' + num('tbFade') + 's}');
+    [['tbC', '--eca-tab-c'], ['tbAC', '--eca-tab-ac'], ['pkLblC', '--eca-pklbl-c']].forEach(function (m) {
+      if (!numDirty(m[0])) return;
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = defaults.color[sc].stageBg || '#ffffff';
+        var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
+        var onDark = lum < 0.5;
+        var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-editors__stage';
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(m[0]) * (onDark ? num('polVar') : 1)) + '}');
+      });
+    });
     if (numDirty('navAw')) out.push(':root{--eca-nav-active-weight:' + num('navAw') + '}');
     if (numDirty('navAc') || numDirty('polVar')) {
       ['light', 'dark'].forEach(function (sc) {
@@ -623,6 +794,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
       if (c.nav) d.push('--eca-nav-fg-color:' + c.nav);
       if (c.ftBg) d.push('--eca-footer-bg:' + c.ftBg);
       if (c.ftFg) d.push('--eca-footer-fg:' + c.ftFg);
+      if (c.stBg) d.push('--eca-stage-bg:' + c.stBg);
+      if (c.pkBg) d.push('--eca-pick-bg:' + c.pkBg);
       if (c.ftBdC) d.push('--eca-footer-border-c:' + c.ftBdC);
       if (d.length) {
         var sel = s === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
@@ -635,6 +808,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   function apply() {
     style.textContent = css().join('\n');
     applyText();
+    var sm = document.getElementById('eca-sharpen-mix'), sb = document.getElementById('eca-sharpen-blur');
+    if (sm && sb) {
+      var a = num('shAmt');
+      sm.setAttribute('k2', 1 + a); sm.setAttribute('k3', -a);
+      sb.setAttribute('stdDeviation', num('shRad'));
+    }
+    var stage = document.querySelector('.eca-editors__stage');
+    if (stage) stage.setAttribute('data-fx', num('stFx'));
     refresh();
   }
 
@@ -654,29 +835,84 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
       var pane = document.createElement('div');
       pane.className = 'd-pane'; pane.setAttribute('data-pane', tab[0]);
       if (HINTS[tab[0]]) {
-        var hint = document.createElement('div');
+        var more = document.createElement('details'), sum = document.createElement('summary'), hint = document.createElement('div');
+        more.className = 'd-more'; sum.textContent = 'More info';
         hint.className = 'd-hint'; hint.textContent = HINTS[tab[0]];
-        pane.appendChild(hint);
+        more.appendChild(sum); more.appendChild(hint);
+        // With nested tabs it comes after their row, so the tabs stay at the top
+        if (tab[2] !== 'sub') pane.appendChild(more);
+        else pane.pendingMore = more;
+      }
+      // A tab marked 'sub' turns each of its headings into a nested tab with its own settings
+      var target = pane, subsEl = null, subs = [];
+      if (tab[2] === 'sub') {
+        subsEl = document.createElement('div');
+        subsEl.className = 'd-subtabs'; subsEl.setAttribute('role', 'tablist');
+        pane.appendChild(subsEl);
+        if (pane.pendingMore) pane.appendChild(pane.pendingMore);
       }
       tab[1].forEach(function (k) {
+        if (k === '@shots') { target.appendChild(shotsGrid()); return; }
         if (k.charAt(0) === '#') {
+          if (subsEl) {
+            var name = k.slice(1);
+            target = document.createElement('div');
+            target.className = 'd-subpane'; target.setAttribute('data-sub', name);
+            var sb = document.createElement('button');
+            sb.type = 'button'; sb.className = 'd-sub'; sb.setAttribute('role', 'tab'); sb.textContent = name;
+            sb.addEventListener('click', function () { state.sub = state.sub || {}; state.sub[tab[0]] = name; save(); showTab(); });
+            subsEl.appendChild(sb); pane.appendChild(target); subs.push(name);
+            return;
+          }
           var g = document.createElement('div');
           g.className = 'd-group'; g.textContent = k.slice(1);
-          pane.appendChild(g);
+          target.appendChild(g);
           return;
         }
-        pane.appendChild(NUMS[k] ? numRow(k) : colorRow(k));
+        target.appendChild(NUMS[k] ? numRow(k) : colorRow(k));
       });
       bodyEl.appendChild(pane);
     });
     showTab();
   }
 
+  // The grid of the Screenshots tab. Each recording's sliders are the usual number rows, so they save, undo and
+  // reset like the rest. The image is the page's own recording, picked up by the class of its filter values
+  function shotsGrid() {
+    var grid = document.createElement('div');
+    grid.className = 'd-shots';
+    SHOTS.forEach(function (s) {
+      var cell = document.createElement('div'), ctl = document.createElement('div'), view = document.createElement('div');
+      cell.className = 'd-shot-cell'; ctl.className = 'd-shot-ctl'; view.className = 'd-shot-view';
+      var nm = document.createElement('div');
+      nm.className = 'd-shot-name'; nm.textContent = s[1];
+      ctl.appendChild(nm);
+      ['sat', 'hue', 'br', 'ct'].forEach(function (p) { ctl.appendChild(numRow('rec_' + s[0] + '_' + p)); });
+      var src = document.querySelector('.eca-editors__img--' + s[0]);
+      if (src) {
+        var img = document.createElement('img');
+        img.className = 'eca-editors__img eca-editors__img--' + s[0];
+        img.src = src.currentSrc || src.src; img.alt = s[1] + ' recording';
+        view.appendChild(img);
+      }
+      cell.appendChild(ctl); cell.appendChild(view); grid.appendChild(cell);
+    });
+    return grid;
+  }
+
   function showTab() {
+    host.classList.toggle('full', state.tab === 'Screenshots');
     Array.prototype.forEach.call(host.querySelectorAll('.d-tab'), function (b) {
       b.setAttribute('aria-selected', b.textContent === state.tab ? 'true' : 'false');
     });
     Array.prototype.forEach.call(host.querySelectorAll('.d-pane'), function (p) {
+      var subs = p.querySelectorAll('.d-subpane');
+      if (subs.length) {
+        var want = (state.sub || {})[p.getAttribute('data-pane')];
+        if (!p.querySelector('.d-subpane[data-sub="' + want + '"]')) want = subs[0].getAttribute('data-sub');
+        Array.prototype.forEach.call(subs, function (sp) { sp.hidden = sp.getAttribute('data-sub') !== want; });
+        Array.prototype.forEach.call(p.querySelectorAll('.d-sub'), function (b) { b.setAttribute('aria-selected', b.textContent === want ? 'true' : 'false'); });
+      }
       p.hidden = p.getAttribute('data-pane') !== state.tab;
     });
   }
@@ -745,9 +981,30 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
       '<button class="d-x" type="button" title="Reset" aria-label="Reset ' + COLORS[k].name + '">' + X + '</button>' +
       '<span class="d-swatch"><span></span><input id="' + id + '" type="color"></span></span>';
     var input = row.querySelector('input');
-    input.addEventListener('input', function () { change('c:' + k + scheme(), function () { state.c[scheme()][k] = input.value; }); });
+    // A color with alpha is kept as #rrggbbaa: the picker sets the first six digits, the slider the last two
+    var alphaIn = null;
+    if (COLORS[k].alpha) {
+      row.classList.add('alpha');
+      alphaIn = document.createElement('input');
+      alphaIn.type = 'range'; alphaIn.min = 0; alphaIn.max = 100; alphaIn.step = 1;
+      alphaIn.setAttribute('aria-label', COLORS[k].name + ' opacity');
+      row.appendChild(alphaIn);
+      alphaIn.addEventListener('input', function () {
+        change('a:' + k + scheme(), function () {
+          var a = Math.round(alphaIn.value / 100 * 255);
+          state.c[scheme()][k] = (clr(k) || '#000000').slice(0, 7) + ('0' + a.toString(16)).slice(-2);
+        });
+      });
+    }
+    input.addEventListener('input', function () {
+      change('c:' + k + scheme(), function () {
+        // A first pick on a transparent default is opaque, so it shows at once
+        var cur = state.c[scheme()][k];
+        state.c[scheme()][k] = COLORS[k].alpha ? input.value + (cur && cur.length > 7 ? cur.slice(7, 9) : 'ff') : input.value;
+      });
+    });
     row.querySelector('.d-x').addEventListener('click', function () { change('r' + Date.now(), function () { delete state.c[scheme()][k]; }); });
-    els[k] = { row: row, input: input, hex: row.querySelector('.d-hex'), chip: row.querySelector('.d-swatch > span') };
+    els[k] = { row: row, input: input, alpha: alphaIn, hex: row.querySelector('.d-hex'), chip: row.querySelector('.d-swatch > span') };
     return row;
   }
 
@@ -755,6 +1012,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     Object.keys(NUMS).forEach(function (k) {
       var e = els[k], n = NUMS[k], v = num(k);
       if (k === 'srIcC' && !numDirty('srIcC')) v = num('srTxC');
+      if ((k === 'stPadS' || k === 'stPadE' || k === 'stPadBS' || k === 'stPadBE') && !numDirty(k)) v = num('stPad');
       if (n.bool) {
         e.input.setAttribute('aria-checked', v ? 'true' : 'false');
         e.row.classList.toggle('dirty', numDirty(k));
@@ -773,9 +1031,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     });
     Object.keys(COLORS).forEach(function (k) {
       var e = els[k], v = clr(k) || '#000000';
-      e.input.value = v;
+      e.input.value = v.slice(0, 7);
       e.chip.style.background = v;
       e.hex.textContent = v;
+      if (e.alpha) {
+        var al = v.length > 7 ? parseInt(v.slice(7, 9), 16) / 255 : 1;
+        e.alpha.value = Math.round(al * 100);
+        e.alpha.style.setProperty('--f', al);
+      }
       e.row.classList.toggle('dirty', clrDirty(k));
     });
     host.querySelector('[data-act=undo]').disabled = !undoStack.length;

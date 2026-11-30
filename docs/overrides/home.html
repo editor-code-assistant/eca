@@ -343,7 +343,6 @@
 
   /* ── 5. Editor Showcase (auto-rotating) ── */
   .eca-hero__showcase {
-    --eca-cycle: 24s;
     --eca-step: 4s;
   }
 
@@ -413,8 +412,6 @@
     mask-composite: exclude;
     opacity: 0;
     pointer-events: none;
-    animation: eca-pill-trace var(--eca-cycle) linear infinite;
-    animation-delay: calc(var(--i) * var(--eca-step));
   }
 
   /* The download arrow scales with the label (1em), the logo does not */
@@ -431,58 +428,281 @@
   /* The arc circles at a constant speed (576deg over the 4s its pill is
      active, one lap per 2.5s). It fades in at the start and out over the
      last quarter, so it is gone when the next pill begins. */
+  /* The ring that traces the active button for one step. Switched off: the
+     rule below is commented out, and the keyframes and the ::after ring stay
+     for reuse. Put the rule back to bring it back. */
   @keyframes eca-pill-trace {
     0%      { --eca-angle: 0deg; opacity: 0; }
-    1.67%   { opacity: 1; }
-    12.5%   { opacity: 1; }
-    16.67%, 100% { --eca-angle: 576deg; opacity: 0; }
+    10%     { opacity: 1; }
+    75%     { opacity: 1; }
+    100%    { --eca-angle: 576deg; opacity: 0; }
   }
 
-  @keyframes eca-panel {
-    0%, 15.83% { opacity: 1; visibility: visible; }
-    16.67%, 100% { opacity: 0; visibility: hidden; }
+  /*
+  .eca-editors__pill.is-active::after {
+    animation: eca-pill-trace var(--eca-step, 4s) linear forwards;
   }
 
-  .eca-hero__showcase:hover .eca-editors__pill::after,
-  .eca-hero__showcase:hover .eca-editors__panel {
+  .eca-hero__showcase.is-paused .eca-editors__pill.is-active::after {
     animation-play-state: paused;
   }
+  */
 
-  /* Pinned to Emacs for color correction: no slideshow. Remove the
-     eca-hero__showcase--pinned class in the markup to bring it back. */
-  .eca-hero__showcase--pinned .eca-editors__pill::after {
-    animation: none;
+  /* Frame around the demos: the page container wide, light gray like the
+     major features section, and padded all round. The panels share one grid
+     cell, so it is as tall as the tallest demo and the tabs never move.
+     --eca-stage-pad, --eca-tab-* and --eca-fade are the dev panel's
+     Showcase tab. */
+  .eca-editors__stage {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--eca-stage-bg, var(--eca-bg-secondary));
+    border: var(--eca-stage-bd-w, 1px) solid var(--eca-stage-bd-c, var(--eca-border));
+    border-radius: var(--eca-stage-radius, 14px);
+    padding: var(--eca-stage-pad, 50px);
+    padding-inline-start: var(--eca-stage-pad-s, var(--eca-stage-pad, 50px));
+    padding-inline-end: var(--eca-stage-pad-e, var(--eca-stage-pad, 50px));
+    padding-block-start: var(--eca-stage-pad-bs, var(--eca-stage-pad, 50px));
+    padding-block-end: var(--eca-stage-pad-be, var(--eca-stage-pad, 50px));
+    display: flex;
+    align-items: var(--eca-stage-ai, flex-start);
+    justify-content: var(--eca-stage-jc, flex-start);
+    gap: var(--eca-stage-gap, 2rem);
+  }
+
+  .eca-editors__stage > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Background effects, chosen by data-fx on the stage ("none" by default).
+     The layer is larger than the frame and blurred, so no edge shows.
+     --eca-fx-op is its opacity and --eca-fx-t scales every duration. */
+  .eca-editors__stage::before {
+    content: "";
+    position: absolute;
+    inset: -25%;
+    z-index: 0;
+    pointer-events: none;
     opacity: 0;
+    filter: blur(var(--eca-fx-blur, 40px));
   }
 
-  .eca-hero__showcase--pinned .eca-editors__panel {
-    animation: none;
+  .eca-editors__stage[data-fx]:not([data-fx="none"])::before {
+    opacity: var(--eca-fx-op, 0.5);
   }
 
-  .eca-hero__showcase--pinned .eca-editors__panel:nth-child(1) {
-    opacity: 1;
-    visibility: visible;
+  /* Grain: a still noise tile over the effect and under the demos. Nothing
+     animates here. --eca-grain-op is 0 until the dev panel sets it. */
+  .eca-editors__stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: var(--eca-grain-op, 0);
+    mix-blend-mode: var(--eca-grain-blend, overlay);
+    filter: contrast(var(--eca-grain-boost, 1));
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: var(--eca-grain-size, 160px);
+  }
+
+  .eca-editors__stage[data-fx="aurora"]::before {
+    background:
+      radial-gradient(40% 50% at 20% 30%, #7dd3c0 0, transparent 70%),
+      radial-gradient(35% 45% at 80% 20%, #b69cf0 0, transparent 70%),
+      radial-gradient(45% 50% at 60% 85%, #f5a3c7 0, transparent 70%);
+    animation: eca-fx-drift calc(30s * var(--eca-fx-t, 1)) ease-in-out infinite alternate;
+  }
+
+  .eca-editors__stage[data-fx="lava"]::before {
+    background:
+      radial-gradient(30% 35% at 25% 70%, #ffb36b 0, transparent 70%),
+      radial-gradient(28% 32% at 70% 30%, #ff7eb6 0, transparent 70%),
+      radial-gradient(32% 36% at 50% 50%, #ffe08a 0, transparent 70%),
+      radial-gradient(26% 30% at 85% 75%, #a78bfa 0, transparent 70%);
+    animation: eca-fx-drift calc(18s * var(--eca-fx-t, 1)) ease-in-out infinite alternate-reverse;
+  }
+
+  .eca-editors__stage[data-fx="mist"]::before {
+    background: linear-gradient(120deg, #bfd8ff, #e0c9ff, #ffd9c2, #c9f0e4, #bfd8ff);
+    background-size: 300% 300%;
+    animation: eca-fx-sweep calc(40s * var(--eca-fx-t, 1)) linear infinite;
+  }
+
+  .eca-editors__stage[data-fx="swirl"]::before {
+    background: conic-gradient(from var(--eca-angle), #ffb3d1, #b8a4ff, #8fd8ff, #a7f0c8, #ffe29a, #ffb3d1);
+    animation: eca-fx-spin calc(36s * var(--eca-fx-t, 1)) linear infinite;
+  }
+
+  /* Off in the dev panel pauses the effect in place */
+  .eca-editors__stage[data-fx]::before {
+    animation-play-state: var(--eca-fx-play, running);
+  }
+
+  @keyframes eca-fx-drift {
+    0%   { transform: translate(-6%, -4%) rotate(0deg) scale(1); }
+    50%  { transform: translate(5%, 6%) rotate(8deg) scale(1.12); }
+    100% { transform: translate(-3%, 5%) rotate(-6deg) scale(1.05); }
+  }
+
+  @keyframes eca-fx-sweep {
+    0%   { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+  }
+
+  @keyframes eca-fx-spin {
+    0%   { --eca-angle: 0deg; }
+    100% { --eca-angle: 360deg; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .eca-editors__stage::before { animation: none !important; }
+  }
+
+  /* Demo picker: a dropdown at the left of the demos, with the search
+     box's geometry (28px tall, 3px corners, 1px border) */
+  .eca-editors__picker {
+    position: relative;
+    flex: none;
+  }
+
+  /* The label above the dropdown. The --eca-pklbl-* variables are the dev
+     panel's Dropdown label tab. */
+  .eca-editors__pick-lbl {
+    display: block;
+    padding-bottom: var(--eca-pklbl-pb, 0.4rem);
+    font-size: var(--eca-pklbl-fs, 0.7rem);
+    font-weight: var(--eca-pklbl-fw, 400);
+    font-style: var(--eca-pklbl-st, italic);
+    color: var(--eca-pklbl-c, #77776f);
+  }
+
+  .eca-editors__pick-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--eca-pick-gap, 0.6rem);
+    height: 28px;
+    box-sizing: border-box;
+    padding: 0 var(--eca-pick-pad-e, 0.65rem) 0 var(--eca-pick-pad-s, 0.65rem);
+    border: var(--eca-pick-bd-w, 1px) solid var(--eca-pick-bd-c, var(--eca-search-border-c, #c9c9c4));
+    border-radius: 3px;
+    background: var(--eca-pick-bg, transparent);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--eca-tab-fs, 0.7rem);
+    font-weight: var(--eca-tab-sfw, 400);
+    color: var(--eca-tab-ac, #000);
+  }
+
+  /* The label cell is as wide as the longest label, so the button does
+     not change width with the demo. */
+  .eca-editors__pick-text {
+    display: grid;
+    text-align: left;
+  }
+
+  .eca-editors__pick-text > * {
+    grid-area: 1 / 1;
+  }
+
+  .eca-editors__pick-sizer {
+    display: grid;
+    visibility: hidden;
+    height: 0;
+    overflow: hidden;
+  }
+
+  .eca-editors__pick-sizer > * {
+    grid-area: 1 / 1;
+  }
+
+  .eca-editors__pick-btn svg {
+    width: 1em;
+    height: 1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.15s ease;
+  }
+
+  .eca-editors__pick-btn[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  .eca-editors__pop {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 100%;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    box-sizing: border-box;
+    background: var(--md-default-bg-color);
+    border: 1px solid var(--eca-search-border-c, #c9c9c4);
+    border-radius: 3px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  }
+
+  .eca-editors__pop[hidden] {
+    display: none;
+  }
+
+  .eca-editors__opt {
+    margin: 0;
+    padding: 0.35rem 0.65rem;
+    border-radius: 2px;
+    cursor: pointer;
+    white-space: nowrap;
+    font-size: var(--eca-tab-fs, 0.7rem);
+    font-weight: var(--eca-tab-fw, 400);
+    color: var(--eca-tab-c, #77776f);
+  }
+
+  .eca-editors__opt:hover,
+  .eca-editors__opt.is-active {
+    color: var(--eca-tab-ac, #000);
+  }
+
+  .eca-editors__opt.is-active {
+    font-weight: var(--eca-tab-sfw, 400);
+  }
+
+  .eca-editors__opt:hover {
+    background: var(--eca-bg-secondary);
   }
 
   .eca-editors__panels {
     display: grid;
-    max-width: 45rem;
-    margin: 0 auto;
+    flex: 0 1 45rem;
+    min-width: 0;
   }
 
   .eca-editors__panel {
     grid-area: 1 / 1;
     opacity: 0;
     visibility: hidden;
-    animation: eca-panel var(--eca-cycle) infinite;
-    animation-delay: calc(var(--i) * var(--eca-step));
+    transition: opacity var(--eca-fade, 0.6s) ease, visibility 0s linear var(--eca-fade, 0.6s);
+  }
+
+  .eca-editors__panel.is-active {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--eca-fade, 0.6s) ease, visibility 0s;
   }
 
   .eca-editors__panel-frame {
-    border-radius: 12px;
+    border-radius: var(--eca-frame-radius, 12px);
     overflow: hidden;
     border: 1px solid rgba(0, 0, 0, 0.1);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+    box-shadow: var(--eca-frame-shadow, 0 12px 28px rgba(0, 0, 0, 0.16));
     background: #1e1e1e;
   }
 
@@ -512,17 +732,8 @@
     font-weight: 500;
   }
 
-  /* Annotation above the frame, right-aligned and pulled in by the frame's
-     12px corner radius */
-  .eca-editors__panel-caption {
-    margin: 0 10px 15px 0;
-    text-align: right;
-    font-size: 0.7rem;
-    font-style: italic;
-    color: #77776f;
-  }
-
   .eca-editors__panel img {
+    filter: url(#eca-sharpen);
     display: block;
     width: 100%;
     height: auto;
@@ -1387,6 +1598,16 @@
       border-radius: 8px;
     }
 
+    .eca-editors__stage {
+      flex-direction: column;
+      padding: 1.5rem;
+    }
+
+    .eca-editors__panels {
+      flex-basis: auto;
+      width: 100%;
+    }
+
     .eca-features__hero {
       grid-template-columns: 1fr;
     }
@@ -1443,7 +1664,8 @@
             saturate(var(--rec-saturate, 0.5))
             brightness(var(--rec-brightness, 1.09))
             hue-rotate(var(--rec-hue, 0deg))
-            contrast(var(--rec-contrast, 1));
+            contrast(var(--rec-contrast, 1))
+            url(#eca-sharpen);
   }
 
   /* Per-recording color balance. Each class overrides only the values that
@@ -1556,8 +1778,7 @@
 
   {# ── Editor panel macro ── #}
   {% macro editor_panel(id, i, title, img_src, img_alt) -%}
-    <div class="eca-editors__panel" style="--i: {{ i }}">
-      <div class="eca-editors__panel-caption">{{ title }}</div>
+    <div class="eca-editors__panel{{ ' is-active' if i == 0 }}" style="--i: {{ i }}" data-title="{{ title }}">
       <div class="eca-editors__panel-frame">
         {{ editor_chrome() }}
         <img class="eca-editors__img eca-editors__img--{{ id }}" src="{{ img_src }}" alt="{{ img_alt }}">
@@ -1593,41 +1814,67 @@
     ("jilen", "546573")
   ] %}
 
+  <!-- Unsharp mask for the demo recordings: sharp = original * (1 + amount) - blur * amount.
+       The dev panel's Screenshots tab sets amount and radius on the two elements below. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <filter id="eca-sharpen" color-interpolation-filters="sRGB">
+      <feGaussianBlur id="eca-sharpen-blur" in="SourceGraphic" stdDeviation="0.8" result="blur"/>
+      <feComposite id="eca-sharpen-mix" in="SourceGraphic" in2="blur" operator="arithmetic" k1="0" k2="1.8" k3="-0.8" k4="0"/>
+    </filter>
+  </svg>
+
   <!-- ── Hero ── -->
   <section class="eca-hero">
     <div class="eca-hero__inner">
       <p class="eca-hero__eyebrow"><span class="eca-hero__initial">E</span>ditor <span class="eca-hero__initial">C</span>ode <span class="eca-hero__initial">A</span>ssistant</p>
       <h1 class="eca-hero__title">Pair programming with AI,<br>in your existing editor.</h1>
 
-      <div class="eca-hero__showcase eca-hero__showcase--pinned">
+      <div class="eca-hero__showcase" data-showcase>
         <div class="eca-editors__pills">
-        <a href="install/#emacs" class="eca-editors__pill" style="--i: 0"><img class="eca-editors__logo" src="images/misc-logos/emacs.svg" alt="" width="18" height="18">Emacs <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#vscode" class="eca-editors__pill" style="--i: 1"><img class="eca-editors__logo" src="images/misc-logos/vscode-visual-studio-code.svg" alt="" width="18" height="18">VSCode <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#intellij" class="eca-editors__pill" style="--i: 2"><img class="eca-editors__logo" src="images/misc-logos/intellij-idea.svg" alt="" width="18" height="18">Intellij <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#neovim" class="eca-editors__pill" style="--i: 3"><img class="eca-editors__logo" src="images/misc-logos/neovim.svg" alt="" width="18" height="18">Neovim <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#desktop" class="eca-editors__pill" style="--i: 4"><img class="eca-editors__logo" src="images/misc-logos/desktop-app.svg" alt="" width="18" height="18">Desktop <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#cli" class="eca-editors__pill" style="--i: 5"><img class="eca-editors__logo" src="images/misc-logos/cli-terminal.svg" alt="" width="18" height="18">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#emacs" class="eca-editors__pill" style="--i: 0" data-i="0"><img class="eca-editors__logo" src="images/misc-logos/emacs.svg" alt="" width="18" height="18">Emacs <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#vscode" class="eca-editors__pill" style="--i: 1" data-i="1"><img class="eca-editors__logo" src="images/misc-logos/vscode-visual-studio-code.svg" alt="" width="18" height="18">VSCode <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#intellij" class="eca-editors__pill" style="--i: 2" data-i="2"><img class="eca-editors__logo" src="images/misc-logos/intellij-idea.svg" alt="" width="18" height="18">Intellij <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#neovim" class="eca-editors__pill" style="--i: 3" data-i="3"><img class="eca-editors__logo" src="images/misc-logos/neovim.svg" alt="" width="18" height="18">Neovim <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#desktop" class="eca-editors__pill" style="--i: 4" data-i="4"><img class="eca-editors__logo" src="images/misc-logos/desktop-app.svg" alt="" width="18" height="18">Desktop <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#cli" class="eca-editors__pill" style="--i: 5" data-i="5"><img class="eca-editors__logo" src="images/misc-logos/cli-terminal.svg" alt="" width="18" height="18">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         </div>
 
+        <div class="eca-editors__stage" data-fx="none">
+          <div class="eca-editors__picker" data-picker>
+            <span class="eca-editors__pick-lbl">Preview</span>
+            <button type="button" class="eca-editors__pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose a demo">
+              <span class="eca-editors__pick-text"><span class="eca-editors__pick-label">Emacs with ECA</span><span class="eca-editors__pick-sizer" aria-hidden="true"><span>Emacs with ECA</span><span>VS Code with ECA</span><span>IntelliJ with ECA</span><span>NeoVim with ECA</span><span>ECA desktop client</span><span>ECA CLI client</span></span></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <ul class="eca-editors__pop" role="listbox" hidden>
+              <li role="option" class="eca-editors__opt is-active" data-i="0" aria-selected="true">Emacs with ECA</li>
+              <li role="option" class="eca-editors__opt" data-i="1" aria-selected="false">VS Code with ECA</li>
+              <li role="option" class="eca-editors__opt" data-i="2" aria-selected="false">IntelliJ with ECA</li>
+              <li role="option" class="eca-editors__opt" data-i="3" aria-selected="false">NeoVim with ECA</li>
+              <li role="option" class="eca-editors__opt" data-i="4" aria-selected="false">ECA desktop client</li>
+              <li role="option" class="eca-editors__opt" data-i="5" aria-selected="false">ECA CLI client</li>
+            </ul>
+          </div>
         <div class="eca-editors__panels">
           {{ editor_panel("emacs", 0, "Emacs with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-emacs/master/demo.gif",
              "ECA running in Emacs") }}
           {{ editor_panel("vscode", 1, "VS Code with ECA",
-             "https://raw.githubusercontent.com/editor-code-assistant/eca-vscode/master/demo.gif",
+             "images/demos/vscode.gif",
              "ECA running in VS Code") }}
           {{ editor_panel("intellij", 2, "IntelliJ with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-intellij/master/demo.gif",
              "ECA running in IntelliJ") }}
-          {{ editor_panel("neovim", 3, "Neovim with ECA",
+          {{ editor_panel("neovim", 3, "NeoVim with ECA",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-nvim/master/demo.gif",
              "ECA running in Neovim") }}
-          {{ editor_panel("desktop", 4, "Desktop with ECA",
+          {{ editor_panel("desktop", 4, "ECA desktop client",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-desktop/master/demo.gif",
              "ECA running as a Desktop app") }}
-          {{ editor_panel("cli", 5, "CLI with ECA",
+          {{ editor_panel("cli", 5, "ECA CLI client",
              "https://raw.githubusercontent.com/editor-code-assistant/eca-cli/main/demo.gif",
              "ECA running in the terminal") }}
+        </div>
         </div>
       </div>
     </div>
@@ -2179,6 +2426,55 @@ git changes.</pre></div>
       </p>
     </div>
   </section>
+
+
+  <script>
+  /* Demo slideshow: every 4s the next demo crossfades in. The picker, the
+     panel and the download button follow it. Picking a demo holds it for
+     30s, then the slideshow carries on. */
+  (function () {
+    var root = document.querySelector('[data-showcase]');
+    if (!root) return;
+    var panels = root.querySelectorAll('.eca-editors__panel'),
+        pills = root.querySelectorAll('.eca-editors__pill'),
+        opts = root.querySelectorAll('.eca-editors__opt'),
+        btn = root.querySelector('.eca-editors__pick-btn'),
+        lbl = root.querySelector('.eca-editors__pick-label'),
+        pop = root.querySelector('.eca-editors__pop'),
+        n = panels.length, cur = 0, timer = null, hold = null, HOLD = 30000;
+    function show(i) {
+      cur = i;
+      [panels, pills, opts].forEach(function (list) {
+        Array.prototype.forEach.call(list, function (el, k) { el.classList.toggle('is-active', k === i); });
+      });
+      Array.prototype.forEach.call(opts, function (o, k) { o.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
+      lbl.textContent = opts[i].textContent;
+    }
+    // The time each demo stays up is --eca-slide (4s), read at every slide so the dev panel can change it live
+    function step() { var v = parseFloat(getComputedStyle(root).getPropertyValue('--eca-slide')); return (v > 0 ? v : 4) * 1000; }
+    function stop() { if (timer) clearTimeout(timer); timer = null; }
+    function start() {
+      stop();
+      timer = setTimeout(function loop() { show((cur + 1) % n); timer = setTimeout(loop, step()); }, step());
+    }
+    function close() { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = pop.hidden;
+      pop.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(opts, function (o, k) {
+      o.addEventListener('click', function () {
+        show(k); close(); stop();
+        if (hold) clearTimeout(hold);
+        hold = setTimeout(function () { hold = null; start(); }, HOLD);
+      });
+    });
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) { show(0); start(); }
+  })();
+  </script>
 
 {% endblock %}
 
