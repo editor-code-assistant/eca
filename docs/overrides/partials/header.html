@@ -41,11 +41,24 @@
       </div>
     </div>
     <div class="eca-header__links" role="navigation" aria-label="{{ lang.t('tabs') }}">
+      {#- A top-level link to a page that also sits in a group (ECA Protocol, in Docs) is the active tab on
+          that page. The group it belongs to is not. -#}
+      {% set ns = namespace(link_active=false) %}
+      {% for nav_item in nav.items %}
+        {% if nav_item.is_link and nav_item.url and not nav_item.url.startswith("http") and page and nav_item.url.strip("/") == page.url.strip("/") %}
+          {% set ns.link_active = true %}
+        {% endif %}
+      {% endfor %}
       {% for nav_item in nav.items %}
         {% set href = first_url(nav_item) %}
         {% if href != nav.homepage.url | url %}
           {% set external = href.startswith("http") %}
-          <a href="{{ href }}" class="eca-header__link{{ ' eca-header__link--active' if nav_item.active }}"{% if external %} target="_blank" rel="noopener"{% endif %}>{{ nav_item.title }}</a>
+          {% if nav_item.is_link %}
+            {% set is_active = page and nav_item.url.strip("/") == page.url.strip("/") %}
+          {% else %}
+            {% set is_active = nav_item.active and not ns.link_active %}
+          {% endif %}
+          <a href="{{ href }}" class="eca-header__link{{ ' eca-header__link--active' if is_active }}"{% if external %} target="_blank" rel="noopener"{% endif %}>{{ nav_item.title }}</a>
         {% endif %}
       {% endfor %}
     </div>

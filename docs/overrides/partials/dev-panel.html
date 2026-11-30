@@ -1,0 +1,478 @@
+{#-
+  Dev-only tweak panel: a trigger fixed at the bottom right opens a panel from
+  the right edge with sliders and swatches for the header, body and colors.
+  main.html includes this partial only when `mkdocs serve` is running (serve
+  replaces site_url with the local address), so a production build contains
+  none of it. The panel is styled after the control panel in the colorway
+  project: hairline range sliders with a round thumb, mono values, pill buttons.
+  Values are saved in localStorage. "Copy CSS" puts the current overrides on
+  the clipboard so they can be pasted into layout.css.
+-#}
+{% raw %}
+<style id="eca-dev-ui">
+#eca-dev, #eca-dev * { box-sizing: border-box; }
+#eca-dev {
+  --d-panel: #1b1e24; --d-line: #2f333c; --d-dim: #7d828d; --d-track: #5a5e68;
+  --d-track-active: #8d919b; --d-label: #b4b8c1; --d-strong: #fff; --d-fg: #c9ccd3;
+  --d-btn: #262a32; --d-btn-hover: #2f343e; --d-border: #3a3f4a; --d-focus: #0a84ff;
+  --d-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --d-thumb: 9px;
+  font: 12px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--d-fg);
+  letter-spacing: normal;
+  text-align: left;
+}
+body:not([data-md-color-scheme="slate"]) #eca-dev {
+  --d-panel: #f1f1f3; --d-line: #d5d7dc; --d-dim: #80848c; --d-track: #a3a7af;
+  --d-track-active: #6d717a; --d-label: #4a4e56; --d-strong: #0d0e10; --d-fg: #30333a;
+  --d-btn: #fff; --d-btn-hover: #e8e8eb; --d-border: #cfd1d6;
+}
+
+/* Trigger */
+#eca-dev .d-trigger {
+  position: fixed; right: 16px; bottom: 16px; z-index: 1000;
+  width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
+  color: var(--d-label); background: var(--d-panel); border: 1px solid var(--d-border);
+  border-radius: 50%; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.25);
+}
+#eca-dev .d-trigger:hover { color: var(--d-strong); background: var(--d-btn-hover); }
+#eca-dev.open .d-trigger { visibility: hidden; }
+#eca-dev svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Panel */
+#eca-dev .d-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 1001; width: 300px; max-width: 100vw;
+  display: flex; flex-direction: column; background: var(--d-panel);
+  border-left: 1px solid var(--d-line); box-shadow: -8px 0 24px rgba(0,0,0,.18);
+  transform: translateX(100%); visibility: hidden;
+  transition: transform .2s ease, visibility 0s linear .2s;
+}
+#eca-dev.open .d-panel { transform: none; visibility: visible; transition: transform .2s ease; }
+#eca-dev .d-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--d-line);
+}
+#eca-dev .d-title { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-dim); }
+#eca-dev .d-head-right { display: flex; align-items: center; gap: 6px; }
+#eca-dev .d-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 20px 8px; }
+#eca-dev .d-foot { flex: none; display: flex; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--d-line); }
+
+/* Buttons */
+#eca-dev .d-btn {
+  font: inherit; line-height: 1.4; padding: 2px 12px; color: var(--d-fg); background: var(--d-btn);
+  border: 1px solid var(--d-border); border-radius: 4px; cursor: pointer;
+}
+#eca-dev .d-btn:hover { background: var(--d-btn-hover); color: var(--d-strong); }
+#eca-dev .d-btn.icon { padding: 4px 7px; line-height: 0; }
+#eca-dev .d-btn:disabled { opacity: .35; cursor: default; }
+#eca-dev .d-btn:disabled:hover { background: var(--d-btn); color: var(--d-fg); }
+#eca-dev .d-btn:focus-visible, #eca-dev .d-trigger:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
+#eca-dev .d-foot .d-btn { flex: 1; }
+
+/* Section heading: small caps with a hairline that fades at both ends */
+#eca-dev .d-section {
+  margin: 4px 0 14px; padding-block: 8px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--d-dim);
+  border-block: 1px solid; border-image: linear-gradient(to right, transparent,
+    var(--d-line) 25%, var(--d-line) 75%, transparent) 1;
+}
+#eca-dev .d-section:not(:first-child) { margin-top: 22px; }
+
+/* Row: name left, value right, control below */
+#eca-dev .d-row {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "label out" "input input";
+  gap: 6px 8px; align-items: center; margin: 0 0 18px;
+}
+#eca-dev .d-row > label { grid-area: label; line-height: 1.15; color: var(--d-label); }
+#eca-dev .d-row > output {
+  grid-area: out; text-align: right; font-family: var(--d-mono);
+  font-variant-numeric: tabular-nums; color: var(--d-label);
+}
+#eca-dev .d-row > input[type=range] { grid-area: input; }
+#eca-dev .d-row:hover > label, #eca-dev .d-row:hover > output,
+#eca-dev .d-row:has(input:focus-visible) > label,
+#eca-dev .d-row:has(input:focus-visible) > output { color: var(--d-strong); }
+#eca-dev .d-row.dirty > label::after { content: ""; display: inline-block; width: 5px; height: 5px;
+  margin-left: 6px; border-radius: 50%; background: #ffb000; vertical-align: 1px; }
+
+/* Color row: name, then a swatch on the right. The native color input sits over it */
+#eca-dev .d-row.color { grid-template-areas: "label out"; }
+#eca-dev .d-row.color > .d-swatch-wrap { grid-area: out; display: flex; align-items: center; gap: 8px; }
+#eca-dev .d-swatch {
+  position: relative; display: block; width: 36px; height: 20px; overflow: hidden;
+  border: 1px solid var(--d-border); border-radius: 4px; cursor: pointer;
+}
+#eca-dev .d-swatch input { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px);
+  padding: 0; border: 0; background: none; cursor: pointer; opacity: 0; }
+#eca-dev .d-swatch > span { position: absolute; inset: 0; pointer-events: none; }
+#eca-dev .d-swatch:hover { border-color: var(--d-track-active); }
+#eca-dev .d-swatch:focus-within { outline: 2px solid var(--d-focus); outline-offset: 2px; }
+#eca-dev .d-hex { font-family: var(--d-mono); color: var(--d-dim); }
+#eca-dev .d-x { padding: 0; width: 16px; height: 16px; line-height: 0; color: var(--d-dim); background: none;
+  border: 0; cursor: pointer; visibility: hidden; }
+#eca-dev .d-x:hover { color: var(--d-strong); }
+#eca-dev .d-row.dirty .d-x { visibility: visible; }
+#eca-dev .d-x svg { width: 12px; height: 12px; }
+
+/* Range slider: 1px track, filled to the thumb, round thumb that glows on hover */
+#eca-dev input[type=range] {
+  --tc: var(--d-track); --fc: var(--d-label); --f: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; margin: 0; width: 100%; min-width: 0;
+  height: 16px; cursor: pointer;
+}
+#eca-dev input[type=range]:is(:hover, :active, :focus-visible) { --tc: var(--d-track-active); --fc: var(--d-strong); }
+#eca-dev input[type=range]::-webkit-slider-runnable-track {
+  height: 1px;
+  background: linear-gradient(var(--fc), var(--fc)) left center / calc(var(--d-thumb) / 2 + (100% - var(--d-thumb)) * var(--f)) 1px no-repeat,
+    linear-gradient(var(--tc), var(--tc)) center / 100% 1px no-repeat;
+}
+#eca-dev input[type=range]::-moz-range-track { height: 1px; background: var(--tc); }
+#eca-dev input[type=range]::-moz-range-progress { height: 1px; background: var(--fc); }
+#eca-dev input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: var(--d-thumb); height: var(--d-thumb); margin-top: calc((1px - var(--d-thumb)) / 2);
+  border: 0; border-radius: 50%; background: var(--d-label);
+}
+#eca-dev input[type=range]::-moz-range-thumb { width: var(--d-thumb); height: var(--d-thumb); border: 0; border-radius: 50%; background: var(--d-label); }
+#eca-dev input[type=range]:is(:hover, :active, :focus-visible)::-webkit-slider-thumb {
+  background: var(--d-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-strong) 25%, transparent), 0 0 8px color-mix(in srgb, var(--d-strong) 45%, transparent);
+}
+#eca-dev input[type=range]:is(:hover, :active, :focus-visible)::-moz-range-thumb {
+  background: var(--d-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-strong) 25%, transparent), 0 0 8px color-mix(in srgb, var(--d-strong) 45%, transparent);
+}
+#eca-dev input[type=range]:focus { outline: none; }
+#eca-dev .d-hint { margin: -8px 0 16px; color: var(--d-dim); line-height: 1.3; }
+</style>
+
+<div id="eca-dev" aria-live="off">
+  <button class="d-trigger" type="button" title="Dev panel" aria-label="Open dev panel" data-act="open">
+    <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+  </button>
+  <aside class="d-panel" role="dialog" aria-label="Dev panel">
+    <div class="d-head">
+      <span class="d-title">Dev panel</span>
+      <span class="d-head-right">
+        <button class="d-btn icon" type="button" data-act="undo" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+        <button class="d-btn icon" type="button" data-act="redo" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+        <button class="d-btn icon" type="button" data-act="theme" title="Switch light or dark theme" aria-label="Switch theme"></button>
+        <button class="d-btn icon" type="button" data-act="close" title="Close (Esc)" aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </span>
+    </div>
+    <div class="d-body" data-body></div>
+    <div class="d-foot">
+      <button class="d-btn" type="button" data-act="reset">Reset all</button>
+      <button class="d-btn" type="button" data-act="copy">Copy CSS</button>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  var KEY = 'eca-dev-panel-v1';
+  var body = document.body;
+  var host = document.getElementById('eca-dev');
+  var SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+  var X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+  // Number settings: default, range and where each one is applied (see css())
+  var NUMS = {
+    headerPad: { name: 'Padding block',  min: 0,   max: 1.5, step: 0.05, def: 0,    unit: 'rem' },
+    headerPadX:{ name: 'Padding inline', min: 0,   max: 3,   step: 0.05, def: 0.2,  unit: 'rem' },
+    shY:       { name: 'Shadow offset',  min: 0,   max: 1.5, step: 0.05, def: 0.2,  unit: 'rem' },
+    shBlur:    { name: 'Shadow blur',    min: 0,   max: 3,   step: 0.05, def: 0.4,  unit: 'rem' },
+    shA:       { name: 'Shadow opacity', min: 0,   max: 60,  step: 1,    def: 20,   unit: '%' },
+    bdW:       { name: 'Border bottom',  min: 0,   max: 4,   step: 0.5,  def: 0,    unit: 'px' },
+    bodyFs:    { name: 'Font size',      min: 0.5, max: 1.2, step: 0.01, def: 0.85, unit: 'rem' },
+    container: { name: 'Width',          min: 40,  max: 100, step: 0.5,  def: 67.5, unit: 'rem' },
+    scrollC:   { name: 'Contrast',       min: 0,   max: 0.6, step: 0.01, def: 0.3,  unit: '' },
+    polVar:    { name: 'Polarity variance', min: 0.5, max: 2, step: 0.05, def: 1,   unit: '\u00d7' },
+    scrollW:   { name: 'Width',          min: 4,   max: 24,  step: 1,    def: 10,   unit: 'px' },
+    scrollGap: { name: 'Gap',            min: 0,   max: 8,   step: 0.5,  def: 2,    unit: 'px' }
+  };
+  // Color settings. `v` is the CSS variable read for the scheme's default.
+  // bdC has no variable: its default is fixed per scheme.
+  var COLORS = {
+    bdC:     { name: 'Border color', def: { light: '#e5e5e5', dark: '#3a3f55' } },
+    bg:      { name: 'Background',   v: '--md-default-bg-color' },
+    fg:      { name: 'Text',         v: '--md-typeset-color' },
+    heading: { name: 'Headings',     v: '--eca-heading-fg-color' },
+    nav:     { name: 'Navigation',   v: '--eca-nav-fg-color' }
+  };
+  var LAYOUT = [
+    ['Header', ['headerPad', 'headerPadX', 'shY', 'shBlur', 'shA', 'bdW', 'bdC']],
+    ['Body', ['bodyFs', 'container']],
+    ['Scrollbar', ['scrollC', 'polVar', 'scrollW', 'scrollGap']],
+    ['Colors', ['bg', 'fg', 'heading', 'nav']]
+  ];
+
+  var state = load();
+  var style = document.createElement('style');
+  style.id = 'eca-dev-overrides';
+  document.head.appendChild(style);
+
+  var defaults = { num: {}, color: { light: {}, dark: {} } };
+  var els = {};
+
+  // History: each change pushes the state before it. Moves of one control within 600ms count as one step.
+  var undoStack = [], redoStack = [], lastKey = null, lastAt = 0;
+  function snap() { return JSON.stringify({ v: state.v, c: state.c }); }
+  function restore(str) { var o = JSON.parse(str); state.v = o.v; state.c = o.c; save(); apply(); }
+  function change(key, fn) {
+    var now = Date.now();
+    if (key !== lastKey || now - lastAt > 600) {
+      undoStack.push(snap());
+      if (undoStack.length > 100) undoStack.shift();
+      redoStack = [];
+    }
+    lastKey = key; lastAt = now;
+    fn(); save(); apply();
+  }
+  function undo() { if (!undoStack.length) return; redoStack.push(snap()); lastKey = null; restore(undoStack.pop()); }
+  function redo() { if (!redoStack.length) return; undoStack.push(snap()); lastKey = null; restore(redoStack.pop()); }
+
+  // OKLab lightness shift, as colorway's shiftLightness does
+  function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function unlin(c) { c = Math.min(1, Math.max(0, c)); return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); }
+  function shiftLightness(hex, d) {
+    var r = lin(parseInt(hex.slice(1, 3), 16)), g = lin(parseInt(hex.slice(3, 5), 16)), b = lin(parseInt(hex.slice(5, 7), 16));
+    var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    var m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    var sv = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    var L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * sv;
+    var A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * sv;
+    var B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * sv;
+    L = Math.min(1, Math.max(0, L + d));
+    var l2 = Math.pow(L + 0.3963377774 * A + 0.2158037573 * B, 3);
+    var m2 = Math.pow(L - 0.1055613458 * A - 0.0638541728 * B, 3);
+    var s2 = Math.pow(L - 0.0894841775 * A - 1.291485548 * B, 3);
+    var rgb = [4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2,
+               -1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2,
+               -0.0041960863 * l2 - 0.7034186147 * m2 + 1.707614701 * s2];
+    return '#' + rgb.map(function (c) { return ('0' + unlin(c).toString(16)).slice(-2); }).join('');
+  }
+
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return s; } catch (e) {}
+    return { open: false, scheme: null, v: {}, c: { light: {}, dark: {} } };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function scheme() { return body.getAttribute('data-md-color-scheme') === 'slate' ? 'dark' : 'light'; }
+  function setScheme(s) {
+    if (s === 'dark') body.setAttribute('data-md-color-scheme', 'slate');
+    else body.removeAttribute('data-md-color-scheme');
+    state.scheme = s;
+  }
+
+  // The color a CSS variable resolves to, as #rrggbb, with the panel's own overrides off
+  function probe(varName) {
+    var el = document.createElement('span');
+    el.style.cssText = 'position:absolute;visibility:hidden;color:var(' + varName + ')';
+    body.appendChild(el);
+    var c = getComputedStyle(el).color;
+    body.removeChild(el);
+    var m = c.match(/[\d.]+/g) || [0, 0, 0];
+    return '#' + m.slice(0, 3).map(function (n) {
+      return ('0' + Math.round(+n).toString(16)).slice(-2);
+    }).join('');
+  }
+
+  function readDefaults() {
+    style.disabled = true;
+    var rootFs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 20;
+    Object.keys(NUMS).forEach(function (k) { defaults.num[k] = NUMS[k].def; });
+    var cont = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eca-container'));
+    if (cont) defaults.num.container = cont;
+    var inner = document.querySelector('.md-content__inner.md-typeset');
+    if (inner) defaults.num.bodyFs = Math.round(parseFloat(getComputedStyle(inner).fontSize) / rootFs * 100) / 100;
+    var cur = scheme();
+    // Variable defaults are read by showing each scheme in turn, then restoring the current one
+    ['light', 'dark'].forEach(function (s) {
+      if (s === 'dark') body.setAttribute('data-md-color-scheme', 'slate'); else body.removeAttribute('data-md-color-scheme');
+      Object.keys(COLORS).forEach(function (k) {
+        defaults.color[s][k] = COLORS[k].def ? COLORS[k].def[s] : probe(COLORS[k].v);
+      });
+    });
+    if (cur === 'dark') body.setAttribute('data-md-color-scheme', 'slate'); else body.removeAttribute('data-md-color-scheme');
+    style.disabled = false;
+  }
+
+  function num(k) { return k in state.v ? state.v[k] : defaults.num[k]; }
+  function clr(k) { var o = state.c[scheme()]; return o[k] || defaults.color[scheme()][k]; }
+  function numDirty(k) { return k in state.v && state.v[k] !== defaults.num[k]; }
+  function clrDirty(k) { return !!state.c[scheme()][k]; }
+
+  // The override rules. A group emits nothing until one of its settings changes.
+  function css() {
+    var out = [], p = num('headerPad'), px = num('headerPadX');
+    if (numDirty('container')) out.push(':root{--eca-container:' + num('container') + 'rem}');
+    if (numDirty('headerPad')) {
+      var h = 'calc(2.6rem + ' + 2 * p + 'rem)';
+      out.push('.eca-header .md-header__inner{padding-block:' + p + 'rem!important;min-height:' + h + '!important}');
+      out.push('.md-sidebar{top:' + h + '!important}');
+      out.push('.md-typeset :target{--md-scroll-margin:calc(3.8rem + ' + 2 * p + 'rem)!important}');
+    }
+    if (numDirty('headerPadX')) out.push('.eca-header .md-header__inner{padding-inline:' + px + 'rem!important}');
+    if (['scrollC', 'polVar', 'scrollW', 'scrollGap'].some(numDirty)) {
+      var W = num('scrollW'), G = num('scrollGap');
+      out.push('*{scrollbar-width:auto!important;scrollbar-color:auto!important}');
+      out.push('*::-webkit-scrollbar{width:' + W + 'px!important;height:' + W + 'px!important;background:transparent!important}');
+      out.push('*::-webkit-scrollbar-track{background:transparent!important}');
+      out.push('*::-webkit-scrollbar-thumb{border:' + G + 'px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important}');
+      // Contrast is a lightness shift from the background: lighter in dark, darker in light. Polarity variance
+      // multiplies it in dark, with the value anchored to light as in colorway.
+      ['light', 'dark'].forEach(function (s) {
+        var bg = state.c[s].bg || defaults.color[s].bg;
+        var sign = s === 'light' ? -1 : 1, c = num('scrollC') * (s === 'dark' ? num('polVar') : 1);
+        var slate = ':has(body[data-md-color-scheme="slate"])';
+        var base = s === 'dark' ? ':root' + slate : ':root:not(' + slate + ')';
+        var sel = function (pseudo) { return base + pseudo + ',' + base + ' *' + pseudo; };
+        out.push(sel('::-webkit-scrollbar-thumb') + '{background-color:' + shiftLightness(bg, sign * c) + '!important}');
+        out.push(sel('::-webkit-scrollbar-thumb:hover') + '{background-color:' + shiftLightness(bg, sign * (c + 0.1)) + '!important}');
+      });
+    }
+    if (numDirty('shY') || numDirty('shBlur') || numDirty('shA')) {
+      out.push('.md-header.eca-header{box-shadow:0 ' + num('shY') + 'rem ' + num('shBlur') + 'rem rgba(0,0,0,' + num('shA') / 100 + ')!important}');
+    }
+    if (numDirty('bdW')) {
+      out.push('.md-header.eca-header{border-bottom:' + num('bdW') + 'px solid ' + clr('bdC') + '!important}');
+    }
+    if (numDirty('bodyFs')) out.push('.md-content__inner.md-typeset{font-size:' + num('bodyFs') + 'rem!important}');
+    ['light', 'dark'].forEach(function (s) {
+      var c = state.c[s], d = [];
+      if (c.bg) d.push('--md-default-bg-color:' + c.bg);
+      if (c.fg) d.push('--md-default-fg-color:' + c.fg, '--md-typeset-color:' + c.fg);
+      if (c.heading) d.push('--eca-heading-fg-color:' + c.heading);
+      if (c.nav) d.push('--eca-nav-fg-color:' + c.nav);
+      if (d.length) {
+        var sel = s === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{' + d.join(';') + '}');
+      }
+    });
+    return out;
+  }
+
+  function apply() {
+    style.textContent = css().join('\n');
+    refresh();
+  }
+
+  function fmt(k, v) {
+    var step = NUMS[k].step, dec = (String(step).split('.')[1] || '').length;
+    return (+v).toFixed(dec) + NUMS[k].unit;
+  }
+
+  function build() {
+    var bodyEl = host.querySelector('[data-body]');
+    LAYOUT.forEach(function (sec) {
+      var h = document.createElement('div');
+      h.className = 'd-section'; h.textContent = sec[0];
+      bodyEl.appendChild(h);
+      if (sec[0] === 'Scrollbar') {
+        var sh = document.createElement('div');
+        sh.className = 'd-hint';
+        sh.textContent = 'Contrast is a lightness shift from the background: lighter in dark, darker in light. Polarity variance multiplies it in dark. Chrome and Safari only.';
+        bodyEl.appendChild(sh);
+      }
+      if (sec[0] === 'Colors') {
+        var hint = document.createElement('div');
+        hint.className = 'd-hint';
+        hint.textContent = 'Saved separately for light and dark. Opacity of the original color is not kept.';
+        bodyEl.appendChild(hint);
+      }
+      sec[1].forEach(function (k) { bodyEl.appendChild(NUMS[k] ? numRow(k) : colorRow(k)); });
+    });
+  }
+
+  function numRow(k) {
+    var n = NUMS[k], row = document.createElement('div');
+    row.className = 'd-row';
+    var id = 'd-' + k;
+    row.innerHTML = '<label for="' + id + '">' + n.name + '</label><output for="' + id + '"></output>' +
+      '<input id="' + id + '" type="range" min="' + n.min + '" max="' + n.max + '" step="' + n.step + '">';
+    var input = row.querySelector('input');
+    input.addEventListener('input', function () { change('n:' + k, function () { state.v[k] = parseFloat(input.value); }); });
+    input.addEventListener('dblclick', function () { change('r' + Date.now(), function () { delete state.v[k]; }); });
+    els[k] = { row: row, input: input, out: row.querySelector('output') };
+    return row;
+  }
+
+  function colorRow(k) {
+    var row = document.createElement('div');
+    row.className = 'd-row color';
+    var id = 'd-' + k;
+    row.innerHTML = '<label for="' + id + '">' + COLORS[k].name + '</label>' +
+      '<span class="d-swatch-wrap"><span class="d-hex"></span>' +
+      '<button class="d-x" type="button" title="Reset" aria-label="Reset ' + COLORS[k].name + '">' + X + '</button>' +
+      '<span class="d-swatch"><span></span><input id="' + id + '" type="color"></span></span>';
+    var input = row.querySelector('input');
+    input.addEventListener('input', function () { change('c:' + k + scheme(), function () { state.c[scheme()][k] = input.value; }); });
+    row.querySelector('.d-x').addEventListener('click', function () { change('r' + Date.now(), function () { delete state.c[scheme()][k]; }); });
+    els[k] = { row: row, input: input, hex: row.querySelector('.d-hex'), chip: row.querySelector('.d-swatch > span') };
+    return row;
+  }
+
+  function refresh() {
+    Object.keys(NUMS).forEach(function (k) {
+      var e = els[k], n = NUMS[k], v = num(k);
+      e.input.value = v;
+      e.input.style.setProperty('--f', Math.min(1, Math.max(0, (v - n.min) / (n.max - n.min))));
+      e.out.textContent = fmt(k, v);
+      e.row.classList.toggle('dirty', numDirty(k));
+    });
+    Object.keys(COLORS).forEach(function (k) {
+      var e = els[k], v = clr(k) || '#000000';
+      e.input.value = v;
+      e.chip.style.background = v;
+      e.hex.textContent = v;
+      e.row.classList.toggle('dirty', clrDirty(k));
+    });
+    host.querySelector('[data-act=undo]').disabled = !undoStack.length;
+    host.querySelector('[data-act=redo]').disabled = !redoStack.length;
+    host.querySelector('[data-act=theme]').innerHTML = scheme() === 'dark' ? SUN : MOON;
+  }
+
+  function setOpen(open) {
+    state.open = open; save();
+    host.classList.toggle('open', open);
+  }
+
+  host.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]');
+    if (!b) return;
+    var act = b.getAttribute('data-act');
+    if (act === 'open') setOpen(true);
+    else if (act === 'close') setOpen(false);
+    else if (act === 'undo') undo();
+    else if (act === 'redo') redo();
+    else if (act === 'theme') {
+      setScheme(scheme() === 'dark' ? 'light' : 'dark'); save();
+      readDefaults(); apply();
+    } else if (act === 'reset') {
+      change('r' + Date.now(), function () { state.v = {}; state.c = { light: {}, dark: {} }; });
+    } else if (act === 'copy') {
+      var text = css().join('\n') || '/* no overrides */';
+      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy CSS'; }, 1200); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done);
+    }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (!state.open) return;
+    if (ev.key === 'Escape') setOpen(false);
+    var mod = ev.metaKey || ev.ctrlKey, key = ev.key.toLowerCase();
+    if (mod && key === 'z') { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); }
+    else if (mod && key === 'y') { ev.preventDefault(); redo(); }
+  });
+
+  if (state.scheme) setScheme(state.scheme);
+  readDefaults();
+  build();
+  apply();
+  host.classList.toggle('open', !!state.open);
+})();
+</script>
+{% endraw %}

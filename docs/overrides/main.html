@@ -38,4 +38,8 @@
   {% if config.extra.nav_open_first %}
     <script src="{{ 'js/nav-open-first.js' | url }}"></script>
   {% endif %}
+  {#- Dev-only tweak panel. `mkdocs serve` sets site_url to the local address, a production build keeps https://eca.dev -#}
+  {% if config.site_url and ("127.0.0.1" in config.site_url or "localhost" in config.site_url) %}
+    {% include "partials/dev-panel.html" %}
+  {% endif %}
 {% endblock %}
