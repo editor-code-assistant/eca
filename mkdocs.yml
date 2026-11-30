@@ -51,6 +51,15 @@ theme:
   favicon: images/logo.svg
   font:
     text: Inter
+  # One palette: it makes Material load the dark color definitions, but adds
+  # no toggle of its own. The header's moon and sun button switches the theme
+  # (partials/header.html)
+  # primary and accent are custom so Material's indigo presets do not override
+  # the teal and black set in layout.css
+  palette:
+    scheme: default
+    primary: custom
+    accent: custom
   icon:
     repo: fontawesome/brands/github
   features:

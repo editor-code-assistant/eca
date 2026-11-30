@@ -17,7 +17,7 @@
   --d-btn: #262a32; --d-btn-hover: #2f343e; --d-border: #3a3f4a; --d-focus: #0a84ff;
   --d-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --d-thumb: 9px;
-  font: 12px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 16px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--d-fg);
   letter-spacing: normal;
   text-align: left;
@@ -156,6 +156,37 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-strong) 25%, transparent), 0 0 8px color-mix(in srgb, var(--d-strong) 45%, transparent);
 }
 #eca-dev input[type=range]:focus { outline: none; }
+#eca-dev .d-group {
+  margin: 4px 0 14px; padding-block: 6px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--d-dim); border-block: 1px solid; border-image: linear-gradient(to right, transparent,
+    var(--d-line) 25%, var(--d-line) 75%, transparent) 1;
+}
+#eca-dev .d-pane > .d-group:not(:first-of-type) { margin-top: 22px; }
+#eca-dev .d-row > select.d-select {
+  grid-area: input; font: inherit; color: var(--d-fg); background: var(--d-btn);
+  border: 1px solid var(--d-border); border-radius: 4px; padding: 2px 8px; cursor: pointer;
+}
+#eca-dev .d-row > select.d-select:hover { background: var(--d-btn-hover); color: var(--d-strong); }
+#eca-dev .d-row > select.d-select:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
+#eca-dev .d-row > textarea.d-text {
+  grid-area: input; font: inherit; color: var(--d-fg); background: var(--d-btn); width: 100%;
+  border: 1px solid var(--d-border); border-radius: 4px; padding: 6px 8px; resize: vertical; min-height: 3.4em;
+}
+#eca-dev .d-row > textarea.d-text:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
+/* Switch: label left, a small track with a round thumb right, as a settings row in colorway */
+#eca-dev .d-row.check { grid-template-areas: "label out"; }
+#eca-dev .d-switch {
+  grid-area: out; position: relative; width: 30px; height: 16px; padding: 0; cursor: pointer;
+  background: transparent; border: 1px solid var(--d-track); border-radius: 999px;
+}
+#eca-dev .d-switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--d-track-active); transition: transform .15s, background .15s;
+}
+#eca-dev .d-switch[aria-checked=true] { border-color: var(--d-label); }
+#eca-dev .d-switch[aria-checked=true]::after { transform: translateX(14px); background: var(--d-strong); }
+#eca-dev .d-switch:hover { border-color: var(--d-track-active); }
+#eca-dev .d-switch:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
 #eca-dev .d-hint { margin: 2px 0 16px; color: var(--d-dim); line-height: 1.3; }
 </style>
 
@@ -190,13 +221,43 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   var KEY = 'eca-dev-panel-v1';
   var body = document.body;
   var host = document.getElementById('eca-dev');
-  var SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
-  var MOON = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+  var SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>';
   var X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   // Number settings: default, range and where each one is applied (see css())
   var NUMS = {
     headerPad: { name: 'Padding block',  min: 0,   max: 1.5, step: 0.05, def: 0,    unit: 'rem' },
+    hdrFs:     { name: 'Link font size', min: 0.5, max: 1.1, step: 0.01, def: 0.7,  unit: 'rem' },
+    srIcon:    { name: 'Icon size',      min: 0.5, max: 1.4, step: 0.05, def: 0.8,  unit: 'rem' },
+    srPadS:    { name: 'Padding inline start', min: 0, max: 2, step: 0.05, def: 0.65, unit: 'rem' },
+    srPadE:    { name: 'Padding inline end',   min: 0, max: 2, step: 0.05, def: 0.65, unit: 'rem' },
+    srPadY:    { name: 'Padding block',  min: 0,   max: 1.5, step: 0.05, def: 0.2,  unit: 'rem' },
+    srGap:     { name: 'Icon to text gap', min: 0, max: 1.5, step: 0.05, def: 0.35, unit: 'rem' },
+    srKbd:     { name: 'Shortcut gap',   min: 0,   max: 4,   step: 0.05, def: 1.5,  unit: 'rem' },
+    srBdW:     { name: 'Border width',   min: 0,   max: 3,   step: 0.5,  def: 1,    unit: 'px' },
+    srBdC:     { name: 'Border contrast', min: 0,  max: 1,   step: 0.01, def: 0.35, unit: '' },
+    bdHome:    { name: 'Display border on home page', bool: true, def: true },
+    heroMt:    { name: 'Section margin top', min: 0, max: 12, step: 0.1, def: 0, unit: 'rem' },
+    heroEbText: { name: 'Text',          text: true, sel: '.eca-hero__eyebrow' },
+    heroTText: { name: 'Text',           text: true, sel: '.eca-hero__title' },
+    heroEbSize: { name: 'Font size',     min: 8,   max: 40,  step: 1,    def: 16,   unit: 'px' },
+    heroEbWt:  { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 700,  unit: '' },
+    heroEbLs:  { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0.2, unit: 'em' },
+    heroEbTt:  { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'uppercase' },
+    heroEbC:   { name: 'Contrast',       min: 0,   max: 1,   step: 0.01, def: 0.32, unit: '' },
+    heroTSize: { name: 'Font size',      min: 16,  max: 96,  step: 1,    def: 40,   unit: 'px' },
+    heroTWt:   { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 500,  unit: '' },
+    heroTLs:   { name: 'Letter spacing', min: -0.1, max: 0.2, step: 0.005, def: -0.02, unit: 'em' },
+    heroTLh:   { name: 'Line height',    min: 0.8, max: 2,   step: 0.01, def: 1.15, unit: '' },
+    heroTTt:   { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    heroTC:    { name: 'Contrast',       min: 0,   max: 1,   step: 0.01, def: 0.75, unit: '' },
+    srIcC:     { name: 'Icon contrast', min: 0, max: 1, step: 0.01, def: 0.6, unit: '' },
+    srTxC:     { name: 'Placeholder contrast', min: 0, max: 1, step: 0.01, def: 0.6, unit: '' },
+    ghIcon:    { name: 'Icon size',      min: 0.6, max: 2.5, step: 0.05, def: 1.2,  unit: 'em' },
+    ghGap:     { name: 'Icon to label gap', min: 0, max: 1,  step: 0.05, def: 0.2,  unit: 'em' },
+    grpGap:    { name: 'Group gap',      min: 0,   max: 6,   step: 0.1,  def: 1.5,  unit: 'rem' },
+    toolsGap:  { name: 'Tools gap',      min: 0,   max: 3,   step: 0.05, def: 0.7,  unit: 'rem' },
     ghC:       { name: 'Star border contrast', min: 0, max: 0.6, step: 0.01, def: 0.25, unit: '' },
     hlGap:     { name: 'Link arrow gap', min: 0,   max: 16,  step: 0.5,  def: 5,    unit: 'px' },
     headerPadX:{ name: 'Padding inline', min: 0,   max: 3,   step: 0.05, def: 0.2,  unit: 'rem' },
@@ -246,19 +307,26 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     ftBdC:   { name: 'Border color', def: { light: '#e5e5e5', dark: '#3a3f55' } }
   };
   var LAYOUT = [
-    ['Header', ['headerPad', 'headerPadX', 'shY', 'shBlur', 'shA', 'bdW', 'bdC', 'ghC', 'hlGap']],
+    ['Header', ['headerPad', 'headerPadX', 'shY', 'shBlur', 'shA', 'bdHome', 'bdW', 'bdC', 'hlGap', 'hdrFs', 'grpGap', 'toolsGap']],
+    ['Search', ['srIcon', 'srPadS', 'srPadE', 'srPadY', 'srGap', 'srKbd', 'srBdW', 'srBdC', 'srTxC', 'srIcC']],
+    ['Star counter', ['ghC', 'ghIcon', 'ghGap']],
     ['Body', ['bodyFs', 'article', 'container']],
     ['Sidebar Navigation', ['navAc', 'navAw']],
     ['Scrollbar', ['scrollC', 'scrollHC', 'scrollW', 'scrollGap', 'pageW', 'pageGap']],
     ['Colors', ['polVar', 'bg', 'fg', 'heading', 'nav']],
     ['Next / Previous', ['ftBdW', 'ftBdC', 'ftNavMt', 'ftNavMb', 'ftArrow', 'ftArrowW', 'ftArrowC', 'ftArrowY', 'ftGap', 'ftCta', 'ftLblSize', 'ftLblWt', 'ftTtlSize', 'ftTtlWt']],
+    ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt', 'heroEbC',
+                   '#Headline: Pair programming with AI', 'heroTText', 'heroTSize', 'heroTWt', 'heroTLs', 'heroTLh', 'heroTTt', 'heroTC']],
     ['Footer', ['ftBg', 'ftFg', 'ftIcon', 'ftPadX', 'ftPadY']]
   ];
   var HINTS = {
-    Header: 'Star border contrast is a lightness shift from the header background: lighter in dark, darker in light. Polarity variance (Colors tab) multiplies it in dark.',
+    Header: 'Group gap is between the links and the tools (search, star counter, Slack, theme). Tools gap is between the tools. Link font size drives the links, the search text and the star counter.',
     'Sidebar Navigation': 'The active item is the current page in the left sidebar and the current heading in the right one. Contrast is a lightness shift from the page background, so 100% is black in light and white in dark. Polarity variance (Colors tab) multiplies it in dark.',
     Scrollbar: 'Contrast and hover contrast color the page scrollbar and the ones inside the page. Inner width and gap are for the scrollbars inside the page. Page width and gap are for the scrollbar of the page itself. Contrast is a lightness shift from the background: lighter in dark, darker in light. Polarity variance (Colors tab) multiplies both in dark. Chrome and Safari only.',
     'Next / Previous': 'The previous and next row has no background, so the page shows through. Border is on its top edge. Margin top and bottom replace the 1rem and .4rem Material puts on each link. Arrow gap is between an arrow and its text, CTA gap between the Previous or Next label and the page title. Arrow weight is a stroke around the arrow shape. Arrow contrast is a lightness shift from the page background, darker in light and lighter in dark, and polarity variance multiplies it in dark. Label is the Previous or Next word, title is the page name.',
+    Search: 'The closed search field from 60em wide. Its text takes the Link font size from the Header tab, as the links, the star counter and its box do. Border and placeholder contrast are lightness shifts from the header background: lighter in dark, darker in light, and polarity variance (Colors tab) multiplies them in dark. Border contrast falls back to the border of the star counter until it is moved. Icon contrast follows the placeholder contrast until it is moved itself, and double-click returns it to following.',
+    'Star counter': 'Border contrast is a lightness shift from the header background, with polarity variance (Colors tab) applied in dark. Icon size and the gap between the icon and the word Star are in em, so they scale with the Link font size.',
+    'Hero text': 'The splash page only. Section margin top is the space above the eyebrow, which pushes the whole hero down from the header. Contrast is a lightness shift from the hero background, darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. The headline keeps its smaller phone size. Text replaces the words for as long as the page is open or the panel remembers it, nothing is written to the template, and a new line in the headline is a line break. Copy CSS does not include it.',
     Footer: 'The copyright row below the previous and next row. Heights follow the content.',
     Colors: 'Colors are saved separately for light and dark. Opacity of the original color is not kept. Polarity variance scales the contrast settings in dark mode.'
   };
@@ -269,6 +337,27 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   document.head.appendChild(style);
 
   var defaults = { num: {}, color: { light: {}, dark: {} } };
+  // The hero words as the template has them, captured before anything is replaced: as plain text with a new
+  // line for each <br> (the default of the text boxes), and as HTML (to put back)
+  var origText = {}, origHtml = {};
+  function captureText() {
+    Object.keys(NUMS).forEach(function (k) {
+      var n = NUMS[k], el = n.text ? document.querySelector(n.sel) : null;
+      if (!el || k in origHtml) return;
+      origHtml[k] = el.innerHTML;
+      var copy = el.cloneNode(true);
+      Array.prototype.forEach.call(copy.querySelectorAll('br'), function (b) { b.replaceWith('\n'); });
+      origText[k] = copy.textContent;
+    });
+  }
+  function escapeHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function applyText() {
+    Object.keys(NUMS).forEach(function (k) {
+      var n = NUMS[k], el = n.text ? document.querySelector(n.sel) : null;
+      if (!el || !(k in origHtml)) return;
+      el.innerHTML = numDirty(k) ? escapeHtml(String(state.v[k])).replace(/\n/g, '<br>') : origHtml[k];
+    });
+  }
   var els = {};
 
   // History: each change pushes the state before it. Moves of one control within 600ms count as one step.
@@ -315,10 +404,11 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function scheme() { return body.getAttribute('data-md-color-scheme') === 'slate' ? 'dark' : 'light'; }
+  // The theme is the header's: window.ecaSetScheme (partials/header.html) sets and keeps it
   function setScheme(s) {
+    if (window.ecaSetScheme) { window.ecaSetScheme(s, true); return; }
     if (s === 'dark') body.setAttribute('data-md-color-scheme', 'slate');
     else body.removeAttribute('data-md-color-scheme');
-    state.scheme = s;
     markScheme();
   }
   // The scheme is also on <html>, so the scrollbar rules can match it without :has(), which Chrome
@@ -344,7 +434,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   function readDefaults() {
     style.disabled = true;
     var rootFs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 20;
-    Object.keys(NUMS).forEach(function (k) { defaults.num[k] = NUMS[k].def; });
+    captureText();
+    Object.keys(NUMS).forEach(function (k) { defaults.num[k] = NUMS[k].text ? (origText[k] || '') : NUMS[k].def; });
     var cont = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eca-container'));
     if (cont) defaults.num.container = cont;
     var art = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eca-content-width'));
@@ -358,6 +449,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
       Object.keys(COLORS).forEach(function (k) {
         defaults.color[s][k] = COLORS[k].def ? COLORS[k].def[s] : probe(COLORS[k].v);
       });
+      var hero = document.querySelector('.eca-hero');
+      defaults.color[s].heroBg = hero ? toHex(getComputedStyle(hero).backgroundColor) : '#ffffff';
       var hd = document.querySelector('.eca-header');
       defaults.color[s].headerBg = hd ? toHex(getComputedStyle(hd).backgroundColor) : '#ffffff';
     });
@@ -381,6 +474,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
       out.push('.md-sidebar{top:' + h + '!important}');
       out.push('.md-typeset :target{--md-scroll-margin:calc(3.8rem + ' + 2 * p + 'rem)!important}');
     }
+    [['hdrFs', '--eca-header-font-size', 'rem'], ['srIcon', '--eca-search-icon', 'rem'],
+     ['srPadS', '--eca-search-pad-s', 'rem'], ['srPadE', '--eca-search-pad-e', 'rem'],
+     ['srPadY', '--eca-search-pad-y', 'rem'], ['srGap', '--eca-search-gap', 'rem'],
+     ['srBdW', '--eca-search-border-w', 'px'], ['srKbd', '--eca-search-kbd-gap', 'rem'], ['ghIcon', '--eca-star-icon', 'em'],
+     ['ghGap', '--eca-star-gap', 'em'], ['grpGap', '--eca-header-group-gap', 'rem'],
+     ['toolsGap', '--eca-header-tools-gap', 'rem']].forEach(function (m) {
+      if (numDirty(m[0])) out.push('.md-header.eca-header{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
     if (numDirty('hlGap')) out.push(':root{--eca-header-link-icon-gap:' + num('hlGap') + 'px}');
     if (numDirty('headerPadX')) out.push('.eca-header .md-header__inner{padding-inline:' + px + 'rem!important}');
     if (['scrollC', 'scrollHC', 'polVar', 'scrollW', 'scrollGap', 'pageW', 'pageGap'].some(numDirty)) {
@@ -410,6 +511,9 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     if (numDirty('shY') || numDirty('shBlur') || numDirty('shA')) {
       out.push('.md-header.eca-header{box-shadow:0 ' + num('shY') + 'rem ' + num('shBlur') + 'rem rgba(0,0,0,' + num('shA') / 100 + ')!important}');
     }
+    // The home page has no header border when the switch is off. It is the page with the hero, and the rule
+    // beats the border set below by its more specific selector
+    if (numDirty('bdHome')) out.push('body:has(.eca-hero) .md-header.eca-header{border-bottom-width:0!important}');
     if (numDirty('bdW')) {
       out.push('.md-header.eca-header{border-bottom:' + num('bdW') + 'px solid ' + clr('bdC') + '!important}');
     }
@@ -421,13 +525,41 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
         out.push(sel + '{--eca-footer-arrow-color:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * c) + '}');
       });
     }
-    if (numDirty('ghC')) {
+    // Header contrasts: the header background shifted lighter in dark and darker in light, like the others
+    [['ghC', '--eca-gh-border-color'], ['srBdC', '--eca-search-border-c'], ['srTxC', '--eca-search-text-c']].forEach(function (m) {
+      if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
-        var c = num('ghC') * (sc === 'dark' ? num('polVar') : 1);
+        var c = num(m[0]) * (sc === 'dark' ? num('polVar') : 1);
         var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-header';
-        out.push(sel + '{--eca-gh-border-color:' + shiftLightness(defaults.color[sc].headerBg, (sc === 'light' ? -1 : 1) * c) + '}');
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(defaults.color[sc].headerBg, (sc === 'light' ? -1 : 1) * c) + '}');
+      });
+    });
+    // The search icon follows the placeholder contrast until its own slider is moved
+    var iconKey = numDirty('srIcC') ? 'srIcC' : (numDirty('srTxC') ? 'srTxC' : null);
+    if (iconKey) {
+      ['light', 'dark'].forEach(function (sc) {
+        var c = num(iconKey) * (sc === 'dark' ? num('polVar') : 1);
+        var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-header';
+        out.push(sel + '{--eca-search-icon-c:' + shiftLightness(defaults.color[sc].headerBg, (sc === 'light' ? -1 : 1) * c) + '}');
       });
     }
+    [['heroMt', '--eca-hero-mt', 'rem'], ['heroEbSize', '--eca-hero-eb-size', 'px'], ['heroEbWt', '--eca-hero-eb-weight', ''], ['heroEbLs', '--eca-hero-eb-ls', 'em'],
+     ['heroEbTt', '--eca-hero-eb-tt', ''], ['heroTSize', '--eca-hero-t-size', 'px'], ['heroTWt', '--eca-hero-t-weight', ''],
+     ['heroTLs', '--eca-hero-t-ls', 'em'], ['heroTLh', '--eca-hero-t-lh', ''], ['heroTTt', '--eca-hero-t-tt', '']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    // Hero contrasts: the hero background shifted darker on a light one and lighter on a dark one
+    [['heroEbC', '--eca-hero-eb-c'], ['heroTC', '--eca-hero-t-c']].forEach(function (m) {
+      if (!numDirty(m[0])) return;
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = defaults.color[sc].heroBg || '#ffffff';
+        var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
+        var onDark = lum < 0.5;
+        var c = num(m[0]) * (onDark ? num('polVar') : 1);
+        var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-hero';
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * c) + '}');
+      });
+    });
     if (numDirty('navAw')) out.push(':root{--eca-nav-active-weight:' + num('navAw') + '}');
     if (numDirty('navAc') || numDirty('polVar')) {
       ['light', 'dark'].forEach(function (sc) {
@@ -470,6 +602,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
 
   function apply() {
     style.textContent = css().join('\n');
+    applyText();
     refresh();
   }
 
@@ -493,7 +626,15 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
         hint.className = 'd-hint'; hint.textContent = HINTS[tab[0]];
         pane.appendChild(hint);
       }
-      tab[1].forEach(function (k) { pane.appendChild(NUMS[k] ? numRow(k) : colorRow(k)); });
+      tab[1].forEach(function (k) {
+        if (k.charAt(0) === '#') {
+          var g = document.createElement('div');
+          g.className = 'd-group'; g.textContent = k.slice(1);
+          pane.appendChild(g);
+          return;
+        }
+        pane.appendChild(NUMS[k] ? numRow(k) : colorRow(k));
+      });
       bodyEl.appendChild(pane);
     });
     showTab();
@@ -508,8 +649,50 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     });
   }
 
+  // A setting that picks one of a few words, such as text-transform
+  function choiceRow(k) {
+    var n = NUMS[k], row = document.createElement('div');
+    row.className = 'd-row';
+    var id = 'd-' + k;
+    row.innerHTML = '<label for="' + id + '">' + n.name + '</label><select id="' + id + '" class="d-select">' +
+      n.opts.map(function (o) { return '<option value="' + o + '">' + o + '</option>'; }).join('') + '</select>';
+    var select = row.querySelector('select');
+    select.addEventListener('change', function () { change('n:' + k, function () { state.v[k] = select.value; }); });
+    row.querySelector('label').addEventListener('dblclick', function () { change('r' + Date.now(), function () { delete state.v[k]; }); });
+    els[k] = { row: row, input: select };
+    return row;
+  }
+
+  // A text box for words on the page, a new line allowed
+  function textRow(k) {
+    var n = NUMS[k], row = document.createElement('div');
+    row.className = 'd-row';
+    var id = 'd-' + k;
+    row.innerHTML = '<label for="' + id + '">' + n.name + '</label><textarea id="' + id + '" class="d-text" rows="2" spellcheck="false"></textarea>';
+    var box = row.querySelector('textarea');
+    box.addEventListener('input', function () { change('n:' + k, function () { state.v[k] = box.value; }); });
+    row.querySelector('label').addEventListener('dblclick', function () { change('r' + Date.now(), function () { delete state.v[k]; }); });
+    els[k] = { row: row, input: box };
+    return row;
+  }
+
+  // An on and off setting
+  function switchRow(k) {
+    var n = NUMS[k], row = document.createElement('div');
+    row.className = 'd-row check';
+    var id = 'd-' + k;
+    row.innerHTML = '<label for="' + id + '">' + n.name + '</label><button id="' + id + '" type="button" class="d-switch" role="switch" aria-checked="true"></button>';
+    var sw = row.querySelector('button');
+    sw.addEventListener('click', function () { change('n:' + k + Date.now(), function () { state.v[k] = !num(k); }); });
+    els[k] = { row: row, input: sw };
+    return row;
+  }
+
   function numRow(k) {
     var n = NUMS[k], row = document.createElement('div');
+    if (n.bool) return switchRow(k);
+    if (n.text) return textRow(k);
+    if (n.opts) return choiceRow(k);
     row.className = 'd-row';
     var id = 'd-' + k;
     row.innerHTML = '<label for="' + id + '">' + n.name + '</label><output for="' + id + '"></output>' +
@@ -539,6 +722,18 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   function refresh() {
     Object.keys(NUMS).forEach(function (k) {
       var e = els[k], n = NUMS[k], v = num(k);
+      if (k === 'srIcC' && !numDirty('srIcC')) v = num('srTxC');
+      if (n.bool) {
+        e.input.setAttribute('aria-checked', v ? 'true' : 'false');
+        e.row.classList.toggle('dirty', numDirty(k));
+        return;
+      }
+      if (n.opts || n.text) {
+        // Not while typing in it: setting the value would move the caret
+        if (document.activeElement !== e.input) e.input.value = v;
+        e.row.classList.toggle('dirty', numDirty(k));
+        return;
+      }
       e.input.value = v;
       e.input.style.setProperty('--f', Math.min(1, Math.max(0, (v - n.min) / (n.max - n.min))));
       e.out.textContent = fmt(k, v);
@@ -570,8 +765,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     else if (act === 'undo') undo();
     else if (act === 'redo') redo();
     else if (act === 'theme') {
-      setScheme(scheme() === 'dark' ? 'light' : 'dark'); save();
-      readDefaults(); apply();
+      setScheme(scheme() === 'dark' ? 'light' : 'dark');
     } else if (act === 'reset') {
       change('r' + Date.now(), function () { state.v = {}; state.c = { light: {}, dark: {} }; });
     } else if (act === 'copy') {
@@ -606,7 +800,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   grip.addEventListener('dblclick', function () { setWidth(450); save(); });
   if (state.w) setWidth(state.w);
 
-  if (state.scheme) setScheme(state.scheme);
+  // The header's button or this panel's switches the theme: the defaults are read again for it
+  document.addEventListener('eca-scheme', function () { readDefaults(); apply(); });
   markScheme();
   readDefaults();
   build();

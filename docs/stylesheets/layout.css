@@ -72,6 +72,16 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 }
 
 [data-md-color-scheme="slate"] {
+  /* Text, links and the sidebars' rules, for the dark theme */
+  --eca-heading-fg-color: #ececec;
+  --eca-nav-fg-color: #c8c8c8;
+  --eca-nav-top-fg-color: #e2e2e2;
+  --eca-nav-nested-fg-color: #b4b4b4;
+  --eca-link-underline-color: #6b6b6b;
+  --eca-nav-rule-color: rgba(255, 255, 255, 0.16);
+  --eca-nav-rule-hover-color: rgba(255, 255, 255, 0.5);
+  --eca-nav-rule-active-color: #ffffff;
+  --md-accent-fg-color: #ffffff;
   --eca-nav-active-fg: #ffffff;
   --eca-nav-active-bg-color: rgba(255, 255, 255, 0.08);
   --eca-footer-bg: #0e1a22;
@@ -750,10 +760,16 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   min-width: 0;
 }
 
+.eca-header__nav {
+  align-items: center;
+  display: flex;
+  gap: var(--eca-header-group-gap);
+  margin-left: auto;
+}
+
 .eca-header__right {
   align-items: center;
   display: flex;
-  margin-left: auto;
 }
 
 .eca-header__name {
@@ -804,7 +820,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
    box with a 1px white outline and 3px corners, 70% opacity and 100% on
    hover. Sizes follow the counter badges on paintparty.github.io/bling. */
 .eca-header__right {
-  gap: 0.7rem;
+  gap: var(--eca-header-tools-gap);
   padding-right: 0.4rem;
 }
 
@@ -1017,16 +1033,6 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 }
 
 @media screen and (min-width: 76.25em) {
-  /* Equal outer columns keep the links centered */
-  .eca-header__left,
-  .eca-header__right {
-    flex: 1 1 0;
-  }
-
-  .eca-header__right {
-    justify-content: flex-end;
-  }
-
   .eca-header__links {
     align-items: center;
     display: flex;
@@ -1079,8 +1085,31 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   /* GitHub and Slack glyphs share one size. The label and the count tag
      share one height, border color and corner radius. */
   --eca-gh-icon: 0.85rem;
-  --eca-gh-height: 22px;
-  --eca-gh-radius: 3px;
+  /* The star counter's GitHub icon and its gap to the word Star, in em */
+  --eca-star-icon: 1.2em;
+  --eca-star-gap: 0.2em;
+  /* The header is two groups at the right of the bar: the links, and the
+     tools (search, star counter, Slack, theme). The gap between the
+     groups, and the gap between the tools */
+  --eca-header-group-gap: 1.5rem;
+  --eca-header-tools-gap: 0.7rem;  /* The star counter's geometry is in em, so it scales with the header
+     font size (--eca-header-font-size), as the links and the search do */
+  --eca-gh-height: 1.85em;
+  --eca-gh-radius-factor: 0.25;
+  --eca-gh-radius: calc(var(--eca-gh-radius-factor) * 1em);
+  /* The same radius in rem, for the open search, whose font size is not
+     the header's */
+  --eca-search-open-radius: calc(var(--eca-gh-radius-factor) * var(--eca-header-font-size));
+  /* Search field, from 60em: a bordered, fully rounded box with the icon
+     and the word Search. The border color is the star counter's */
+  --eca-search-icon: 0.8rem;
+  --eca-search-gap: 0.35rem;
+  --eca-search-pad-s: 0.65rem;
+  --eca-search-pad-e: 0.65rem;
+  --eca-search-pad-y: 0.2rem;
+  --eca-search-border-w: 1px;
+  /* Gap between the word Search and the shortcut chip */
+  --eca-search-kbd-gap: 1.5rem;
   --eca-gh-border-color: color-mix(in srgb, currentcolor, transparent 50%);
   --eca-header-bg: var(--md-primary-fg-color);
 }
@@ -1093,8 +1122,8 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   height: var(--eca-bare-box);
   opacity: 1;
   transition: opacity 0.25s;
-  font-size: 0.6rem;
-  font-weight: 600;
+  font-size: var(--eca-header-font-size);
+  font-weight: var(--eca-header-font-weight);
   &[title="Slack"]{
     padding-right: 5px;
   }
@@ -1124,7 +1153,8 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 }
 
 .eca-gh svg {
-  scale: 0.85;
+  height: var(--eca-star-icon);
+  width: var(--eca-star-icon);
 }
 
 /* Label: GitHub icon and "Star" in a box matching the count tag */
@@ -1134,10 +1164,10 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   border-radius: var(--eca-gh-radius);
   box-sizing: border-box;
   display: inline-flex;
-  gap: 2.5px;
+  gap: var(--eca-star-gap);
   height: var(--eca-gh-height);
   line-height: 1;
-  padding: 0 6px 0 4px;
+  padding: 0 0.5em 0 0.33em;
 }
 
 /* Tag: outlined box, with the pointer drawn by a rotated square that has
@@ -1151,8 +1181,8 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   display: inline-flex;
   height: var(--eca-gh-height);
   line-height: 1;
-  margin-left: 6.5px;
-  padding: 0 6px 0 6px;
+  margin-left: 0.55em;
+  padding: 0 0.5em;
   position: relative;
 }
 
@@ -1166,15 +1196,90 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   border-left: 1px solid var(--eca-gh-border-color);
   box-sizing: border-box;
   content: "";
-  height: 6px;
-  left: -3.5px;
+  height: 0.5em;
+  left: -0.29em;
   position: absolute;
   top: 50%;
   transform: translateY(-50%) rotate(45deg);
-  width: 6px;
+  width: 0.5em;
 }
 
-/* Search: no border, no words, icon only */
+/* A keyboard shortcut chip, like the one in the search field: a small
+   rounded tab a shade off the surface it sits on, in a lighter text. Any
+   element can take the eca-kbd class */
+.eca-kbd {
+  background: color-mix(in srgb, currentcolor 10%, transparent);
+  border-radius: 0.3em;
+  color: color-mix(in srgb, currentcolor 70%, transparent);
+  font: inherit;
+  font-size: 0.85em;
+  line-height: 1;
+  padding: 0.25em 0.5em;
+}
+
+.eca-search__kbd {
+  display: none;
+}
+
+/* Tooltip: one shared popover (partials in main.html), shown above any
+   element with data-tip, or below it with data-tip-pos="below", as the
+   header's icons do at the top of the viewport. The script keeps it inside
+   the viewport */
+.eca-tip {
+  background: #22221f;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  inset: auto;
+  line-height: 1.2;
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  pointer-events: none;
+  position: fixed;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+
+.eca-tip--below {
+  transform: translate(-50%, 0);
+}
+
+/* Theme button: the moon in light mode, the sun in dark mode. It is
+   a button, so its own look is cleared and it takes the icons' */
+.eca-theme {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+}
+
+.eca-theme__moon,
+.eca-theme__sun {
+  display: inline-flex;
+}
+
+/* The moon and sun are stroked outlines, so they are not filled like the
+   other header icons */
+.eca-theme svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.eca-theme__sun,
+[data-md-color-scheme="slate"] .eca-theme__moon {
+  display: none;
+}
+
+[data-md-color-scheme="slate"] .eca-theme__sun {
+  display: inline-flex;
+}
+
+/* Search below 60em: no border, no words, icon only */
 .eca-header__right--bare .md-header__button[for=__search] {
   border: 0;
   height: var(--eca-bare-box);
@@ -1197,32 +1302,110 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   }
 }
 
+/* Search from 60em, closed: a bordered field, with the star counter's corner radius, holding the
+   icon and "Search" in the header's link font, sized by its content and
+   --eca-search-* padding and gap. The input is stretched over it,
+   invisible, so a click anywhere opens the search. Open, Material's box
+   and the rules above apply */
 @media screen and (min-width: 60em) {
   .eca-header__right--bare .md-search {
-    width: var(--eca-bare-box);
+    height: auto;
+    width: auto;
   }
 
   [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__inner {
-    width: var(--eca-bare-box);
+    position: static;
+    width: auto;
   }
 
   [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__form {
+    align-items: center;
+    border: var(--eca-search-border-w) solid var(--eca-search-border-c, var(--eca-gh-border-color));
+    border-radius: var(--eca-gh-radius);
+    box-sizing: border-box;
+    display: flex;
+    font-size: var(--eca-header-font-size);
+    font-weight: var(--eca-header-font-weight);
+    gap: var(--eca-search-gap);
+    height: auto;
+    line-height: 1;
+    padding-block: var(--eca-search-pad-y);
+    padding-inline-end: var(--eca-search-pad-e);
+    padding-inline-start: var(--eca-search-pad-s);
+    position: relative;
+    width: auto;
+  }
+
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__icon[for=__search] {
+    color: var(--eca-search-icon-c, inherit);
+    display: inline-flex;
+    flex: none;
+    height: var(--eca-search-icon);
+    left: auto;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+    position: static;
+    top: auto;
+    width: var(--eca-search-icon);
+  }
+
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__icon[for=__search] svg {
+    height: 100%;
+    width: 100%;
+  }
+
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__form .eca-search__label {
     border: 0;
+    color: var(--eca-search-text-c, inherit);
+    display: block;
+    overflow: hidden;
+    padding: 0;
+    pointer-events: none;
+    position: static;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* The width of the word Search, set by the script in
+       partials/header.html, so a long query is cut to it */
+    width: var(--eca-search-label-w, auto);
   }
 
-  .eca-header__right--bare .md-search__icon[for=__search],
-  .eca-header__right--bare .md-search__icon[for=__search] svg {
-    height: var(--eca-bare-icon);
-    width: var(--eca-bare-icon);
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__suggest {
+    display: none;
   }
 
-  .eca-header__right--bare .md-search__icon[for=__search],
-  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__icon[for=__search] {
-    top: 3px;
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__form .eca-search__kbd {
+    display: inline-block;
+    margin-inline-start: var(--eca-search-kbd-gap);
+    pointer-events: none;
+    position: static;
   }
 
-  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__icon[for=__search] {
-    left: 5px;
+  /* The typed text is drawn by the label, so the input's own is invisible */
+  [data-md-toggle=search]:not(:checked) ~ .md-header .eca-header__right--bare .md-search__input {
+    color: transparent;
+    height: 100%;
+    inset: 0;
+    position: absolute;
+    width: 100%;
+  }
+}
+
+/* Search results panel: no gray strip. The "Type to start searching" row
+   takes the panel's own background, light or dark */
+.eca-header .md-search-result__meta {
+  background: transparent;
+}
+
+/* Search open, from 60em: the field and the results panel under it share
+   the corner radius of the closed field and the star counter */
+@media screen and (min-width: 60em) {
+  [data-md-toggle=search]:checked ~ .md-header .eca-header__right--bare .md-search__form {
+    border-radius: var(--eca-search-open-radius) var(--eca-search-open-radius) 0 0;
+  }
+
+  .eca-header__right--bare .md-search__output {
+    border-radius: 0 0 var(--eca-search-open-radius) var(--eca-search-open-radius);
   }
 }
 

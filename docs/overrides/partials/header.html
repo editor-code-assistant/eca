@@ -40,6 +40,9 @@
         </div>
       </div>
     </div>
+    {#- Two groups in one: the links, then the tools (search, stars, Slack, theme). The gap between
+        them is --eca-header-group-gap, and the whole thing sits at the right of the bar. -#}
+    <div class="eca-header__nav">
     <div class="eca-header__links" role="navigation" aria-label="{{ lang.t('tabs') }}">
       {#- A top-level link to a page that also sits in a group (ECA Protocol, in Docs) is the active tab on
           that page. The group it belongs to is not. -#}
@@ -88,7 +91,7 @@
       {% endif %}
       {% for social in config.extra.social %}
         {% if "slack" in social.icon %}
-          <a href="{{ social.link }}" target="_blank" rel="noopener" title="Slack" aria-label="Slack" class="eca-header__icon">
+          <a href="{{ social.link }}" target="_blank" rel="noopener" aria-label="Discuss on Clojurian Slack" data-tip="Discuss on Clojurian Slack" data-tip-pos="below" class="eca-header__icon">
             {% include ".icons/" ~ social.icon ~ ".svg" %}
           </a>
         {% endif %}
@@ -102,6 +105,12 @@
           <span class="eca-gh__tag" data-eca-stars-count hidden></span>
         </a>
       {% endif %}
+      <button type="button" class="eca-header__icon eca-theme" aria-label="Switch to dark mode" data-tip="Switch theme" data-tip-pos="below" data-eca-theme>
+        {#- Lucide moon and sun, the ones from the colorway project: stroked outlines, not Material's filled ones -#}
+        <span class="eca-theme__moon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span>
+        <span class="eca-theme__sun"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span>
+      </button>
+    </div>
     </div>
 
     {#- Right group, version A (boxed buttons with "Search", "Discuss" and "Star"):
@@ -151,3 +160,75 @@
     -#}
   </nav>
 </header>
+<script>
+/* Light or dark theme: the moon button in the header switches it, the choice is kept in localStorage and
+   applied here, before the page below the header is drawn. Light is the default. window.ecaSetScheme is
+   also used by the dev panel. */
+(function () {
+  var KEY = 'eca-color-scheme', body = document.body, root = document.documentElement;
+  function current() { return body.getAttribute('data-md-color-scheme') === 'slate' ? 'dark' : 'light'; }
+  function set(scheme, keep) {
+    if (scheme === 'dark') body.setAttribute('data-md-color-scheme', 'slate');
+    else body.removeAttribute('data-md-color-scheme');
+    root.setAttribute('data-eca-scheme', scheme);
+    var button = document.querySelector('[data-eca-theme]');
+    if (button) {
+      var label = scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+      button.setAttribute('aria-label', label);
+    }
+    if (keep) { try { localStorage.setItem(KEY, scheme); } catch (e) {} }
+    document.dispatchEvent(new CustomEvent('eca-scheme', { detail: scheme }));
+  }
+  window.ecaSetScheme = set;
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  set(saved === 'dark' ? 'dark' : 'light', false);
+  var toggle = document.querySelector('[data-eca-theme]');
+  if (toggle) toggle.addEventListener('click', function () { set(current() === 'dark' ? 'light' : 'dark', true); });
+
+  // Closed search field: the word Search shows the last query when there is one, cut with an ellipsis to the
+  // width of the word Search, so the field keeps its size. The input stays over the field, invisible, to take
+  // the click.
+  (function () {
+    var input = document.querySelector('[data-md-component="search-query"]');
+    var label = document.querySelector('.eca-search__label');
+    var open = document.getElementById('__search');
+    if (!input || !label || !open) return;
+    var HINT = label.textContent;
+    function fit() {
+      // The label's width in em, taken from the word Search once the font has loaded, so it follows font size changes
+      var px = parseFloat(getComputedStyle(label).fontSize);
+      if (!label.offsetWidth || !px) return;
+      document.querySelector('.eca-header').style.setProperty('--eca-search-label-w', (label.offsetWidth / px) + 'em');
+    }
+    function show() {
+      var query = input.value.trim();
+      label.textContent = query || HINT;
+      label.classList.toggle('eca-search__label--query', !!query);
+    }
+    function sync() { if (!open.checked) show(); }
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(fit);
+    open.addEventListener('change', sync);
+    input.addEventListener('blur', function () { setTimeout(sync, 0); });
+    input.addEventListener('input', sync);
+    document.addEventListener('click', function () { setTimeout(sync, 0); });
+    show();
+  })();
+
+  // Search shortcut: the chip in the closed search field shows it, and it focuses the search input, which
+  // is what makes Material open the search
+  var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  Array.prototype.forEach.call(document.querySelectorAll('.eca-search__kbd'), function (chip) {
+    chip.textContent = mac ? '\u2318K' : 'Ctrl K';
+  });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {
+      var input = document.querySelector('[data-md-component="search-query"]');
+      if (!input) return;
+      ev.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();
+</script>

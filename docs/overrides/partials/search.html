@@ -12,6 +12,9 @@
       </label>
       {#- Collapsed state only: "Search" to the right of the icon, after a divider. -#}
       <span class="eca-search__label" aria-hidden="true">Search</span>
+      {#- The shortcut chip, closed state only. The key text is set by the script in partials/header.html
+          (a command key on a Mac, Ctrl elsewhere), which also makes the shortcut open the search. -#}
+      <kbd class="eca-kbd eca-search__kbd" aria-hidden="true">⌘K</kbd>
       <nav class="md-search__options" aria-label="{{ lang.t('search') }}">
         {% if "search.share" in features %}
           <a href="javascript:void(0)" class="md-search__icon md-icon" title="{{ lang.t('search.share') }}" aria-label="{{ lang.t('search.share') }}" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
