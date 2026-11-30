@@ -356,6 +356,25 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     pkLblFw:   { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 400,  unit: '' },
     pkLblSt:   { name: 'Font style',     opts: ['italic', 'normal', 'oblique'], def: 'italic' },
     pkLblC:    { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.5,  unit: '' },
+    trMt:      { name: 'Margin top',     min: 0,   max: 10,  step: 0.1,  def: 3,    unit: 'rem' },
+    trMb:      { name: 'Margin bottom',  min: 0,   max: 10,  step: 0.1,  def: 0,    unit: 'rem' },
+    trGap:     { name: 'Eyebrow to tiles gap', min: 0, max: 5, step: 0.05, def: 1.25, unit: 'rem' },
+    trW:       { name: 'Width of the row', min: 20, max: 100, step: 1, def: 100, unit: '%' },
+    trLogoH:   { name: 'Logo height',    min: 10,  max: 80,  step: 1,    def: 34,   unit: 'px' },
+    trTGap:    { name: 'Tile gap',       min: 0,   max: 6,   step: 0.05, def: 1,    unit: 'rem' },
+    trPadB:    { name: 'Padding block',  min: 0,   max: 4,   step: 0.05, def: 1.1,  unit: 'rem' },
+    trPadI:    { name: 'Padding inline', min: 0,   max: 6,   step: 0.05, def: 2,    unit: 'rem' },
+    trRad:     { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 12,   unit: 'px' },
+    trBg:      { name: 'Background contrast', min: 0, max: 0.3, step: 0.005, def: 0.04, unit: '' },
+    trLogoOp:  { name: 'Logo opacity',   min: 0,   max: 1,   step: 0.01, def: 0.95, unit: '' },
+    trText:    { name: 'Text',           text: true, sel: '.eca-trusted__title' },
+    trFs:      { name: 'Font size',      min: 8,   max: 40,  step: 1,    def: 12,   unit: 'px' },
+    trFw:      { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 600,  unit: '' },
+    trSt:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    trLs:      { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0,   unit: 'em' },
+    trLh:      { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.4,  unit: '' },
+    trTt:      { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    trC:       { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.55, unit: '' },
     stGap:     { name: 'Picker to demo gap', min: 0, max: 8, step: 0.1, def: 2, unit: 'rem' },
     tbFs:      { name: 'Font size',      min: 8,   max: 32,  step: 1,    def: 11,   unit: 'px' },
     tbFw:      { name: 'Other options font weight', min: 100, max: 900, step: 100, def: 400, unit: '' },
@@ -429,6 +448,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt', 'heroEbC',
                    '#Headline: Pair programming with AI', 'heroTText', 'heroTSize', 'heroTWt', 'heroTLs', 'heroTLh', 'heroTTt', 'heroTC']],
     ['Showcase', ['#Frame', 'stBg', 'stPad', 'stPadS', 'stPadE', 'stPadBS', 'stPadBE', 'stJc', 'stAi', 'stGap', 'stRad', 'stBdW', 'stBdC', '#Background effect', 'stFx', 'stFxOp', 'stFxBlur', 'stFxRun', 'stFxT', 'stGrain', 'stGrainSz', 'stGrainBl', '#Dropdown label', 'pkLblText', 'pkLblPb', 'pkLblFs', 'pkLblFw', 'pkLblSt', 'pkLblC', '#Dropdown', 'pkBg', 'pkBdW', 'pkBdC', 'pkPadS', 'pkPadE', 'pkGap', '#Dropdown text', 'tbFs', 'tbFw', 'tbSFw', 'tbC', 'tbAC', '#Demo window', 'pfRad', 'pfY', 'pfBlur', 'pfSp', 'pfA', '#Transition', 'tbSlide', 'tbFade'], 'sub'],
+    ['Trusted by', ['#Section', 'trMt', 'trMb', 'trGap', '#Tiles', 'trW', 'trTGap', 'trLogoH', 'trPadB', 'trPadI', 'trRad', 'trBg', 'trLogoOp',
+                    '#Eyebrow', 'trText', 'trFs', 'trFw', 'trSt', 'trLs', 'trLh', 'trTt', 'trC'], 'sub'],
     ['Downloads', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', '#Resting', 'dlBg', 'dlBdW', 'dlBdC', '#Hover', 'dlHBg', 'dlHBdC', '#Active (pressed)', 'dlABg', 'dlABdC']],
     ['Screenshots', ['#Sharpen', 'shAmt', 'shRad', '#Color filters', '@shots']],
     ['Footer', ['ftBg', 'ftFg', 'ftIcon', 'ftPadX', 'ftPadY']]
@@ -442,6 +463,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     'Star counter': 'Border contrast is a lightness shift from the header background, with polarity variance (Colors tab) applied in dark. Icon size and the gap between the icon and the word Star are in em, so they scale with the Link font size.',
     'Hero text': 'The splash page only. Section margin top is the space above the eyebrow, which pushes the whole hero down from the header. Contrast is a lightness shift from the hero background, darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. The headline keeps its smaller phone size. Text replaces the words for as long as the page is open or the panel remembers it, nothing is written to the template, and a new line in the headline is a line break. Copy CSS does not include it.',
     Screenshots: 'Filters for the six demo recordings in the light theme, which inverts each one and then corrects its colors. The dark theme applies none. Each cell shows its recording with the filter, and the page behind uses the same values. Double-click a slider to put it back. Switch to the light theme to see the result. Sharpen is an unsharp mask on every recording in both themes: amount is how strongly the blurred copy is subtracted, and radius is the blur size. It is set on the page only, and Copy CSS does not include it.',
+    'Trusted by': 'The row of logo tiles under the demos, on the splash page only. Margin top pushes the whole row away from the demos. Width of the row is a share of the page container, the four tiles split it evenly, and the logos shrink to fit them. Logo height is the most a logo can take. Tiles have no border: Background contrast is a lightness shift from the hero background, darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. Font contrast shifts the same way. Text replaces the eyebrow words while the page is open or the panel remembers it, and Copy CSS does not include it.',
     Showcase: 'The demo recordings under the download buttons, on the splash page only. The label above the dropdown says Preview until you type other words in its Text box. Frame padding is the space between the gray frame and the demos. Padding inline start and end, and block start and end, follow it until moved. The dropdown border contrast is a lightness shift from the frame background, and 0 width removes the border. The dropdown at the left switches the demo: Justify content places it and the demo across the frame, and Picker to demo gap is the space between them. Font size and weight, gap and contrasts below style the dropdown text. Contrasts are lightness shifts from the frame background: darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. Slide duration is how long each demo stays up before the next one fades in, and applies from the next slide. Crossfade is the time one demo takes to replace another. The frame background is saved separately for light and dark. Border contrast is a lightness shift from the frame background. The effect is a slow gradient cloud behind the demos. Its choice is set on the page only, and Copy CSS does not include it. Duration scales every effect time, so larger is slower. Enable effect duration off pauses the effect in place, and the duration slider still moves it to another point of its loop, so it finds a starting look. Grain is a still noise layer over the effect and under the demos, at 0 until you raise it. Past 1 it stays fully opaque and the extra raises its contrast. Blend is how it mixes with what is behind it.',
     Downloads: 'The editor buttons under the hero text, on the splash page only. Font size and weight set the label and the download arrow, which is 1em. Logo size is separate. Gap separates the logo, the label and the download arrow. Contrasts are lightness shifts from the hero background: darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. Hover and active fall back to the resting border until moved.',
     Footer: 'The copyright row below the previous and next row. Heights follow the content.',
@@ -668,7 +690,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
     // Hero contrasts: the hero background shifted darker on a light one and lighter on a dark one
-    [['heroEbC', '--eca-hero-eb-c'], ['heroTC', '--eca-hero-t-c']].forEach(function (m) {
+    [['heroEbC', '--eca-hero-eb-c'], ['heroTC', '--eca-hero-t-c'], ['trC', '--eca-tr-t-c'], ['trBg', '--eca-tr-tile-bg']].forEach(function (m) {
       if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
         var bg = defaults.color[sc].heroBg || '#ffffff';
@@ -729,6 +751,13 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     if (numDirty('stGrain')) out.push(':root{--eca-grain-op:' + Math.min(1, num('stGrain')) + ';--eca-grain-boost:' + Math.max(1, num('stGrain')) + '}');
     if (numDirty('stGrainSz')) out.push(':root{--eca-grain-size:' + num('stGrainSz') + 'px}');
     if (numDirty('stGrainBl')) out.push(':root{--eca-grain-blend:' + num('stGrainBl') + '}');
+    [['trW', '--eca-tr-w', '%'], ['trLogoH', '--eca-tr-logo-h', 'px'], ['trMt', '--eca-tr-mt', 'rem'], ['trMb', '--eca-tr-mb', 'rem'], ['trGap', '--eca-tr-gap', 'rem'], ['trTGap', '--eca-tr-tile-gap', 'rem'],
+     ['trPadB', '--eca-tr-pad-b', 'rem'], ['trPadI', '--eca-tr-pad-i', 'rem'], ['trRad', '--eca-tr-radius', 'px'],
+     ['trLogoOp', '--eca-tr-logo-op', ''], ['trFs', '--eca-tr-t-size', 'px'], ['trFw', '--eca-tr-t-weight', ''],
+     ['trSt', '--eca-tr-t-style', ''], ['trLs', '--eca-tr-t-ls', 'em'], ['trLh', '--eca-tr-t-lh', ''],
+     ['trTt', '--eca-tr-t-tt', '']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
     if (numDirty('stPadS')) out.push(':root{--eca-stage-pad-s:' + num('stPadS') + 'px}');
     if (numDirty('stPadE')) out.push(':root{--eca-stage-pad-e:' + num('stPadE') + 'px}');
     if (numDirty('pkBdW')) out.push(':root{--eca-pick-bd-w:' + num('pkBdW') + 'px}');

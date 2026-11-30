@@ -776,62 +776,73 @@
     line-height: 1.4;
   }
 
-  /* ── 6b. Trusted By (logo strip) ── */
-  /* Background and borders match .eca-features. */
+  /* ── 6b. Trusted By (a row of logo tiles under the showcase) ── */
   .eca-trusted {
-    min-height: 178px;
-    box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     align-items: center;
-    gap: 1.25rem;
-    padding: 1.2rem 2rem 2.95rem;
-    background: var(--eca-bg-secondary);
-    border-top: 1px solid var(--eca-border);
-    border-bottom: 1px solid var(--eca-border);
+    gap: var(--eca-tr-gap, 1.25rem);
+    margin-top: var(--eca-tr-mt, 3rem);
+    margin-bottom: var(--eca-tr-mb, 0);
   }
 
+  /* The --eca-tr-* variables are the dev panel's Trusted by tab */
   .eca-trusted__title {
     margin: 0;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.0em;
-    color: var(--eca-text-secondary);
+    font-size: var(--eca-tr-t-size, 12px);
+    font-weight: var(--eca-tr-t-weight, 600);
+    font-style: var(--eca-tr-t-style, normal);
+    letter-spacing: var(--eca-tr-t-ls, 0em);
+    line-height: var(--eca-tr-t-lh, 1.4);
+    text-transform: var(--eca-tr-t-tt, none);
+    color: var(--eca-tr-t-c, var(--eca-text-secondary));
   }
 
   .eca-trusted__logos {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: bottom;
-    gap: 1.5rem 4.5rem;
+    /* Four equal tiles. The row is a share of the page container, the tiles
+       split it evenly, and the logos shrink to fit their tile. */
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: var(--eca-tr-w, 100%);
+    gap: var(--eca-tr-tile-gap, 1rem);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .eca-trusted__logos li {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
     margin: 0;
+    padding: var(--eca-tr-pad-b, 1.1rem) var(--eca-tr-pad-i, 2rem);
+    border-radius: var(--eca-tr-radius, 12px);
+    background: var(--eca-tr-tile-bg, var(--eca-bg-secondary));
   }
 
   .eca-trusted__logos img {
     display: block;
-    height: 34px;
-    width: auto;
-    max-width: 180px;
+    height: var(--eca-tr-logo-h, 34px);
+    width: 100%;
     object-fit: contain;
     /* Flatten every logo to solid black. For white use brightness(0) invert(1). */
     filter: brightness(0);
-    opacity: 0.95;
+    opacity: var(--eca-tr-logo-op, 0.95);
     &[alt="Team Ohana"]{
       opacity: 1;
-      height: 36px;
+      height: calc(var(--eca-tr-logo-h, 34px) * 1.06);
       translate: 0 3px;
     }
     &[alt="Flexiana"] {
-      height: 30px;
+      height: calc(var(--eca-tr-logo-h, 34px) * 0.88);
       translate: 0 3px;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .eca-trusted__logos {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
@@ -1877,10 +1888,21 @@
         </div>
         </div>
       </div>
+
+      <!-- ── Trusted by ── -->
+      <div class="eca-trusted" role="group" aria-label="Trusted by">
+        <h2 class="eca-trusted__title">Trusted by the best</h2>
+        <ul class="eca-trusted__logos">
+        <li><img src="images/org-logos/nu/02_nulogo_black.png" alt="Nubank" loading="lazy"></li>
+        <li><img src="images/org-logos/flexiana/flexiana-logo.avif" alt="Flexiana" loading="lazy"></li>
+        <li><img src="images/org-logos/biolit/Biolit_pos.png" alt="Biolit" loading="lazy"></li>
+        <li><img src="images/org-logos/team-ohana/team-ohana.svg" alt="Team Ohana" loading="lazy"></li>
+        </ul>
+      </div>
     </div>
   </section>
 
-  <!-- ── Why ECA ── -->
+  <!-- ── Why ECA ECA ── -->
   <section class="eca-why">
     <div class="eca-why__inner">
       <h2 class="eca-section-title">A protocol-first approach</h2>
@@ -1890,21 +1912,21 @@
       </p>
       <div class="eca-why__split">
         <div class="eca-why__image-frame">
-          <img src="images/eca-hub-diagram-6-and-6.webp" alt="ECA rationale — LLMs connected to editors via protocol" loading="lazy">
+          <img src="images/eca-hub-diagram-6-and-6.webp" alt="ECA rationale: LLMs connected to editors via protocol" loading="lazy">
         </div>
         <div class="eca-why__advantages">
           <div class="eca-why__item">
             <div class="eca-why__item-icon">{% include ".icons/lucide/file-text.svg" %}</div>
             <div class="eca-why__item-text">
               <span class="eca-why__item-title">Editor-Agnostic Protocol</span>
-              <span class="eca-why__item-desc">Inspired by LSP &mdash; any editor can integrate. One server, many clients.</span>
+              <span class="eca-why__item-desc">Inspired by LSP: any editor can integrate. One server, many clients.</span>
             </div>
           </div>
           <div class="eca-why__item">
             <div class="eca-why__item-icon">{% include ".icons/lucide/settings.svg" %}</div>
             <div class="eca-why__item-text">
               <span class="eca-why__item-title">Single Configuration</span>
-              <span class="eca-why__item-desc">Configure once, same experience everywhere &mdash; global or per-project.</span>
+              <span class="eca-why__item-desc">Configure once, same experience everywhere. Global or per-project.</span>
             </div>
           </div>
           <div class="eca-why__item">
@@ -1969,7 +1991,7 @@
           <span class="eca-feature--hero__icon">{% include ".icons/lucide/zap.svg" %}</span>
           <h3 class="eca-feature--hero__title">Completion</h3>
           <p class="eca-feature--hero__desc">
-            Inline AI-powered code suggestions as you type &mdash;
+            Inline AI-powered code suggestions as you type:
             multi-line, context-aware, similar to Copilot-style predictions.
           </p>
           <span class="eca-feature--hero__link">
@@ -2014,7 +2036,7 @@
             <div class="eca-feature__icon">{% include ".icons/lucide/ruler.svg" %}</div>
             <div class="eca-feature__body">
               <h3 class="eca-feature__title">Rules</h3>
-              <p class="eca-feature__desc">Define coding standards, conventions, and constraints the LLM must follow &mdash; globally or per project.</p>
+              <p class="eca-feature__desc">Define coding standards, conventions, and constraints the LLM must follow, globally or per project.</p>
             </div>
           </a>
           <a href="config/skills" class="eca-feature">
@@ -2042,7 +2064,7 @@
             <div class="eca-feature__icon">{% include ".icons/lucide/shuffle.svg" %}</div>
             <div class="eca-feature__body">
               <h3 class="eca-feature__title">Variants</h3>
-              <p class="eca-feature__desc">Switch between configuration presets on the fly &mdash; different models, reasoning effort, or custom setups.</p>
+              <p class="eca-feature__desc">Switch between configuration presets on the fly: different models, reasoning effort, or custom setups.</p>
             </div>
           </a>
           <a href="config/metrics" class="eca-feature">
@@ -2056,7 +2078,7 @@
             <div class="eca-feature__icon">{% include ".icons/lucide/puzzle.svg" %}</div>
             <div class="eca-feature__body">
               <h3 class="eca-feature__title">Plugins</h3>
-              <p class="eca-feature__desc">Extend ECA with community plugins &mdash; bundles of tools, rules, skills, and more from the marketplace.</p>
+              <p class="eca-feature__desc">Extend ECA with community plugins: bundles of tools, rules, skills, and more from the marketplace.</p>
             </div>
           </a>
           <a href="config/remote" class="eca-feature">
@@ -2113,8 +2135,8 @@
               <h3 class="eca-showcase__slide-title">Use any LLM provider</h3>
               <p class="eca-showcase__slide-desc">
                 Built-in support for OpenAI, Anthropic, Copilot, Gemini, and Ollama.
-                Point to any OpenAI-compatible API &mdash; DeepSeek, LM Studio, OpenRouter,
-                your company&rsquo;s internal endpoint &mdash; with a few lines of config.
+                Point to any OpenAI-compatible API, such as DeepSeek, LM Studio, OpenRouter,
+                or your company&rsquo;s internal endpoint, with a few lines of config.
               </p>
               <a href="config/models" class="eca-showcase__slide-link">
                 Explore models config
@@ -2146,8 +2168,8 @@
               <h3 class="eca-showcase__slide-title">Teach the LLM new abilities</h3>
               <p class="eca-showcase__slide-desc">
                 Skills are structured knowledge units the agent loads on demand.
-                Bundle instructions, scripts, and assets into a folder &mdash;
-                the LLM learns to use them when the task matches.
+                Bundle instructions, scripts, and assets into a folder.
+                The LLM learns to use them when the task matches.
                 Follows the <a href="https://agentskills.io" target="_blank" class="eca-showcase__inline-link">agentskills.io</a> spec.
               </p>
               <a href="config/skills" class="eca-showcase__slide-link">
@@ -2271,8 +2293,8 @@ confirm no regressions.</pre></div>
               <h3 class="eca-showcase__slide-title">Your own slash commands</h3>
               <p class="eca-showcase__slide-desc">
                 Drop a markdown file in <code>.eca/commands/</code> and it becomes a slash command.
-                Use <code>$ARG1</code>, <code>$ARG2</code> for arguments &mdash;
-                perfect for repeatable prompts, review checklists, or team workflows.
+                Use <code>$ARG1</code>, <code>$ARG2</code> for arguments.
+                Perfect for repeatable prompts, review checklists, or team workflows.
               </p>
               <a href="config/commands" class="eca-showcase__slide-link">
                 Explore commands config
@@ -2303,8 +2325,8 @@ git changes.</pre></div>
               <h3 class="eca-showcase__slide-title">Give the LLM any CLI tool</h3>
               <p class="eca-showcase__slide-desc">
                 Wrap any command-line program as a tool the agent can call.
-                Define the schema, the command template, and ECA handles the rest &mdash;
-                the LLM learns to use it automatically.
+                Define the schema, the command template, and ECA handles the rest.
+                The LLM learns to use it automatically.
               </p>
               <a href="config/tools" class="eca-showcase__slide-link">
                 Explore tools config
@@ -2335,7 +2357,7 @@ git changes.</pre></div>
               <span class="eca-showcase__badge">Plugins</span>
               <h3 class="eca-showcase__slide-title">Install plugins from the marketplace</h3>
               <p class="eca-showcase__slide-desc">
-                Browse <a href="https://plugins.eca.dev" target="_blank" class="eca-showcase__inline-link">plugins.eca.dev</a> for community plugins &mdash;
+                Browse <a href="https://plugins.eca.dev" target="_blank" class="eca-showcase__inline-link">plugins.eca.dev</a> for community plugins:
                 bundles of skills, agents, commands, rules, hooks, and more.
                 Install with a single line of config, or add your own plugin sources.
               </p>
@@ -2365,17 +2387,6 @@ git changes.</pre></div>
         </div>
       </div>
     </div>
-  </section>
-
-  <!-- ── Trusted by ── -->
-  <section class="eca-trusted" aria-label="Trusted by">
-    <h2 class="eca-trusted__title">Trusted by the best</h2>
-    <ul class="eca-trusted__logos">
-      <li><img src="images/org-logos/nu/02_nulogo_black.png" alt="Nubank" loading="lazy"></li>
-      <li><img src="images/org-logos/flexiana/flexiana-logo.avif" alt="Flexiana" loading="lazy"></li>
-      <li><img src="images/org-logos/biolit/Biolit_pos.png" alt="Biolit" loading="lazy"></li>
-      <li><img src="images/org-logos/team-ohana/team-ohana.svg" alt="Team Ohana" loading="lazy"></li>
-    </ul>
   </section>
 
   <!-- ── Community ── -->
