@@ -609,6 +609,16 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   opacity: 0.6;
 }
 
+/* The up-and-right arrow after the links that leave the site (Plugins,
+   Support Us). Material's icon set, sized to the link text */
+.eca-header__link-icon svg {
+  fill: currentcolor;
+  height: 0.9em;
+  margin-left: 0.1em;
+  vertical-align: -0.12em;
+  width: 0.9em;
+}
+
 .eca-header__link--active {
   opacity: 1;
 }
