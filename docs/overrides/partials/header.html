@@ -14,12 +14,6 @@
 <header class="md-header md-header--shadow eca-header" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="{{ lang.t('header') }}">
     <div class="eca-header__left">
-      {#- The menu button opens the sidebar drawer below 76.25em. It comes first, and the logo stays beside it
-          at every width -#}
-      <label class="md-header__button md-icon eca-header__menu" for="__drawer">
-        {% set icon = config.theme.icon.menu or "material/menu" %}
-        {% include ".icons/" ~ icon ~ ".svg" %}
-      </label>
       <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" title="{{ config.site_name | e }}" class="md-header__button md-logo" aria-label="{{ config.site_name }}" data-md-component="logo">
         {% include "partials/logo.html" %}
       </a>
@@ -112,6 +106,11 @@
         <span class="eca-theme__moon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span>
         <span class="eca-theme__sun"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span>
       </button>
+      {#- The menu button opens the sidebar drawer below 76.25em. It is the last item of the bar -#}
+      <label class="md-header__button md-icon eca-header__menu" for="__drawer">
+        {#- Two lines that turn into an X while the drawer is open. Styles: "Menu button" in layout.css -#}
+        <svg class="eca-burger" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path class="eca-burger__a" d="M4 9h16"/><path class="eca-burger__b" d="M4 15h16"/></svg>
+      </label>
     </div>
     </div>
 

@@ -48,6 +48,18 @@ body {
   --eca-footer-border-c: #e5e5e5;
 }
 
+/* The side gutter of the header and the landing page sections. One value, so
+   they line up: 2rem, and 1rem under 640px */
+:root {
+  --eca-gutter: 2rem;
+}
+
+@media screen and (max-width: 39.984375em) {
+  :root {
+    --eca-gutter: 1rem;
+  }
+}
+
 /* Fixed root size. Material raises it to 137.5% at 100em (1600px) and
    150% at 125em (2000px), which scales every rem on the site. This rule
    has the same specificity and loads later, so the site stops growing
@@ -771,8 +783,8 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
      logo and the last icon sit on the container's edges, and at narrow ones
      they keep the gutter instead of touching the viewport */
   box-sizing: border-box;
-  padding-inline: var(--eca-header-px, 2rem);
-  max-width: calc(var(--eca-container) + 2 * var(--eca-header-px, 2rem));
+  padding-inline: var(--eca-header-px, var(--eca-gutter, 2rem));
+  max-width: calc(var(--eca-container) + 2 * var(--eca-header-px, var(--eca-gutter, 2rem)));
 }
 
 /* Material hides the logo below 76.25em to make room for the menu button.
@@ -783,13 +795,112 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 }
 
 .eca-header__menu {
-  margin-left: -0.4rem;
+  margin-inline-end: -0.4rem;
 }
 
 /* The moon is the last item. Its box has space around the glyph, so a
    negative margin puts the glyph itself on the right edge of the content */
 .eca-header .eca-theme {
   margin-inline-end: -0.65rem;
+}
+
+/* Below 76.25em the menu button is the last item, so the moon keeps its
+   place beside it */
+@media screen and (max-width: 76.234375em) {
+  .eca-header .eca-theme {
+    margin-inline-end: 0;
+  }
+
+  /* The drawer opens from the right, as wide as the screen, under the bar so
+     the menu button stays in reach to close it. Its title bar repeats the
+     logo, so it is hidden */
+  [dir=ltr] .md-sidebar--primary {
+    left: 100%;
+  }
+
+  /* Two classes, to win over the plain .md-sidebar top further down */
+  .md-sidebar.md-sidebar--primary {
+    height: calc(100% - 5.2rem);
+    top: 5.2rem;
+    width: 100%;
+  }
+
+  [data-md-toggle=drawer]:checked ~ .md-container .md-sidebar--primary {
+    box-shadow: none;
+    transform: translateX(-100%);
+  }
+
+  /* While the search is open the drawer fades out of the way, so the results
+     show. It comes back when the search closes */
+  .md-sidebar.md-sidebar--primary {
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s, visibility 0s;
+  }
+
+  /* The drawer's scrim goes too: it sits over the search results. The search has its own */
+  [data-md-toggle=search]:checked ~ .md-overlay {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  [data-md-toggle=search]:checked ~ .md-container .md-sidebar--primary {
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s, visibility 0s 0.15s;
+    visibility: hidden;
+  }
+
+  .md-nav--primary > .md-nav__title[for=__drawer] {
+    display: none;
+  }
+
+  /* No GitHub bar and no Home row in the drawer: the logo in the bar goes
+     home */
+  .md-nav--primary .md-nav__source,
+  .md-nav--primary > .md-nav__list > .md-nav__item:first-child {
+    display: none;
+  }
+
+  /* Rows and panel titles start and end on the header's gutter, so the text lines up with the logo at
+     every width (2rem, and 1rem under 640px) */
+  .md-nav--primary .md-nav__link,
+  .md-nav--primary .md-nav__title {
+    padding-inline: var(--eca-gutter);
+  }
+
+  [dir=ltr] .md-nav--primary .md-nav__title .md-nav__icon {
+    left: calc(var(--eca-gutter) - 0.35rem);
+  }
+
+  /* The scrim starts under the bar, so the whole header stays clear while the
+     drawer is open */
+  .md-overlay {
+    top: 5.2rem;
+  }
+
+  [data-md-toggle=drawer]:checked ~ .md-overlay {
+    height: calc(100% - 5.2rem);
+  }
+}
+
+/* Menu button: two lines that animate into an X while the drawer is open */
+.eca-burger {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.eca-burger path {
+  transform-origin: 12px 12px;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-md-toggle=drawer]:checked ~ .md-header .eca-burger__a {
+  transform: rotate(45deg) translateY(3px);
+}
+
+[data-md-toggle=drawer]:checked ~ .md-header .eca-burger__b {
+  transform: rotate(-45deg) translateY(-3px);
 }
 
 .md-sidebar {
@@ -957,7 +1068,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 /* Search below 60em is Material's icon button: icon, divider, "Search".
    The display is set only here because Material hides the button from
    60em up. */
-@media screen and (max-width: 39.984375em) {
+@media screen and (max-width: 59.984375em) {
   .md-header__button[for=__search] {
     align-items: center;
     display: inline-flex;
@@ -1004,7 +1115,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
    focuses the input, Material then checks the search toggle and the box
    grows to its normal width, leftward. The collapsed width is fixed so
    the grow animates. */
-@media screen and (min-width: 40em) {
+@media screen and (min-width: 60em) {
   .eca-header .md-search {
     height: 28px;
     padding: 0;
@@ -1251,6 +1362,30 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   width: 0.5em;
 }
 
+/* Under 640px the star counter becomes the bare GitHub icon, a plain link
+   like the Slack and theme icons: no "Star", no count, no outline */
+@media screen and (max-width: 39.984375em) {
+  .eca-gh {
+    justify-content: center;
+    width: var(--eca-bare-box);
+  }
+
+  .eca-gh__tag,
+  .eca-gh__label > span {
+    display: none;
+  }
+
+  .eca-gh__label {
+    border: 0;
+    padding: 0;
+  }
+
+  .eca-gh svg {
+    height: var(--eca-gh-icon);
+    width: var(--eca-gh-icon);
+  }
+}
+
 /* A keyboard shortcut chip, like the one in the search field: a small
    rounded tab a shade off the surface it sits on, in a lighter text. Any
    element can take the eca-kbd class */
@@ -1327,7 +1462,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   display: inline-flex;
 }
 
-/* Search below 40em: no border, no words, icon only */
+/* Search below 60em: no border, no words, icon only */
 .eca-header__right--bare .md-header__button[for=__search] {
   border: 0;
   height: var(--eca-bare-box);
@@ -1338,7 +1473,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   display: none;
 }
 
-@media screen and (max-width: 39.984375em) {
+@media screen and (max-width: 59.984375em) {
   .eca-header__right--bare .md-header__button[for=__search] {
     justify-content: center;
   }
@@ -1355,16 +1490,8 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
    --eca-search-* padding and gap. The input is stretched over it,
    invisible, so a click anywhere opens the search. Open, Material's box
    and the rules above apply */
-@media screen and (min-width: 40em) {
-  /* Material hides its search box and shows the icon button below 60em. Keep the field down to 40em */
-  .eca-header__right--bare .md-search {
-    display: block;
-  }
-
-  .eca-header__right--bare .md-header__button[for=__search] {
-    display: none;
-  }
-
+@media screen and (min-width: 60em) {
+  /* Material shows the full search box from 60em and the icon button below it */
   .eca-header__right--bare .md-search {
     height: auto;
     width: auto;
@@ -1471,7 +1598,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 
 /* Search open, from 60em: the field and the results panel under it share
    the corner radius of the closed field and the star counter */
-@media screen and (min-width: 40em) {
+@media screen and (min-width: 60em) {
   [data-md-toggle=search]:checked ~ .md-header .eca-header__right--bare .md-search__form {
     border-radius: var(--eca-search-open-radius) var(--eca-search-open-radius) 0 0;
   }
@@ -1529,4 +1656,179 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 
 .eca-toc-toggle[aria-expanded="true"] .eca-toc-toggle__icon {
   transform: rotate(90deg);
+}
+
+/* Tuned values from the dev panel (Copy CSS), so the site no longer needs the
+   panel's saved settings to look right. Generated 2026-12-01. The values are
+   the panel's, so change one in the panel and copy the CSS again. */
+:root{--eca-content-width:675px}
+body:has(.eca-hero){--eca-container:60rem}
+.md-header.eca-header{--eca-search-pad-s:0.2rem}
+.md-header.eca-header{--eca-search-pad-e:0.15rem}
+.md-header.eca-header{--eca-search-pad-y:0.15rem}
+.md-header.eca-header{--eca-search-gap:0.25rem}
+.md-header.eca-header{--eca-search-kbd-gap:2rem}
+.md-header.eca-header{--eca-star-icon:1em}
+.md-header.eca-header{--eca-star-gap:0.25em}
+.md-header.eca-header{--eca-header-group-gap:0.7rem}
+.md-header.eca-header{--eca-header-tools-gap:0.55rem}
+:root{--eca-header-link-icon-gap:2.5px}
+*{scrollbar-width:auto!important;scrollbar-color:auto!important}
+html::-webkit-scrollbar,body::-webkit-scrollbar{width:14px!important;height:14px!important;background:transparent!important}
+html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{background:transparent!important}
+html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb{border:3px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important}
+body *::-webkit-scrollbar{width:6px!important;height:6px!important;background:transparent!important}
+body *::-webkit-scrollbar-track{background:transparent!important}
+body *::-webkit-scrollbar-thumb{border:0px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important}
+html[data-eca-scheme="light"]::-webkit-scrollbar-thumb,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb{background-color:#e8e8e8!important}
+html[data-eca-scheme="light"]::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="light"]::-webkit-scrollbar-thumb:active,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb:active{background-color:#cacaca!important}
+html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb{background-color:#2f323b!important}
+html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb:active,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb:active{background-color:#464a53!important}
+.md-header.eca-header{box-shadow:0 0.2rem 0.4rem rgba(0,0,0,0)!important}
+body:has(.eca-hero) .md-header.eca-header{border-bottom-width:0!important}
+body:not([data-md-color-scheme="slate"]) .md-header.eca-header{border-bottom:1px solid #e5e5e5!important}
+body[data-md-color-scheme="slate"] .md-header.eca-header{border-bottom:1px solid #3a3f55!important}
+body:not([data-md-color-scheme="slate"]){--eca-footer-arrow-color:#5d5d5d}
+body[data-md-color-scheme="slate"]{--eca-footer-arrow-color:#afb3be}
+body:not([data-md-color-scheme="slate"]) .eca-header{--eca-gh-border-color:#d7d7d7}
+body[data-md-color-scheme="slate"] .eca-header{--eca-gh-border-color:#3e9fba}
+body:not([data-md-color-scheme="slate"]) .eca-header{--eca-search-border-c:#d7d7d7}
+body[data-md-color-scheme="slate"] .eca-header{--eca-search-border-c:#3e9fba}
+body:not([data-md-color-scheme="slate"]) .eca-header{--eca-search-text-c:#777777}
+body[data-md-color-scheme="slate"] .eca-header{--eca-search-text-c:#a6ffff}
+body:not([data-md-color-scheme="slate"]) .eca-header{--eca-search-icon-c:#7a7a7a}
+body[data-md-color-scheme="slate"] .eca-header{--eca-search-icon-c:#a3ffff}
+:root{--eca-hero-mt:4.8rem}
+:root{--eca-hero-eb-ls:0.15em}
+:root{--eca-hero-t-size:64px}
+:root{--eca-hero-t-weight:510}
+:root{--eca-hero-t-ls:-0.04em}
+body:not([data-md-color-scheme="slate"]) .eca-hero{--eca-hero-eb-c:#868686}
+body[data-md-color-scheme="slate"] .eca-hero{--eca-hero-eb-c:#868686}
+:root{--eca-demo-w:68.5rem}
+:root{--eca-dl-pad-b:0.51em}
+:root{--eca-dl-pad-is:1.2em}
+:root{--eca-dl-pad-ie:1.13em}
+:root{--eca-dl-fs:14px}
+:root{--eca-dl-logo:19px}
+body:not([data-md-color-scheme="slate"]){--eca-dl-bg:#f5f5f5;--eca-dl-bd-c:#ebebeb;--eca-dl-hover-bg:#eeeeee;--eca-dl-active-bg:#e8e8e8;--eca-dl-active-bd-c:#c4c4c4}
+body[data-md-color-scheme="slate"]{--eca-dl-bg:#f5f5f5;--eca-dl-bd-c:#ebebeb;--eca-dl-hover-bg:#eeeeee;--eca-dl-active-bg:#e8e8e8;--eca-dl-active-bd-c:#c4c4c4}
+:root{--eca-stage-radius:9px}
+:root{--eca-fx-op:0.3}
+:root{--eca-fx-blur:26px}
+:root{--eca-fx-t:0.8}
+img.eca-editors__img--vscode{--rec-saturate:0.15;--rec-hue:-180deg;--rec-brightness:1.16;--rec-contrast:0.99}
+img.eca-editors__img--intellij{--rec-saturate:0.2;--rec-hue:190deg;--rec-brightness:1.18;--rec-contrast:0.91}
+img.eca-editors__img--neovim{--rec-saturate:0;--rec-hue:0deg;--rec-brightness:1.16;--rec-contrast:1}
+img.eca-editors__img--desktop{--rec-saturate:0.5;--rec-hue:0deg;--rec-brightness:0.99;--rec-contrast:1.03}
+img.eca-editors__img--cli{--rec-saturate:0.25;--rec-hue:-180deg;--rec-brightness:1.09;--rec-contrast:1}
+:root{--eca-stage-gap:1.8rem}
+:root{--eca-stage-pad-bs:70px}
+:root{--eca-stage-pad-be:64px}
+:root{--eca-fx-play:paused}
+:root{--eca-grain-op:0.95;--eca-grain-boost:1}
+:root{--eca-grain-size:290px}
+:root{--eca-grain-blur:2px}
+:root{--eca-sec-gap-x:3rem}
+:root{--eca-why-img:1.3fr}
+:root{--eca-why-gap:0rem}
+:root{--eca-why-scale:1.03}
+:root{--eca-why-adv-ty:0.4rem}
+:root{--eca-why-img-ty:-0.9rem}
+:root{--eca-tr-w:70%}
+:root{--eca-tr-mt:3.5rem}
+:root{--eca-tr-pad-b:2.7rem}
+:root{--eca-tr-pad-i:1.85rem}
+:root{--eca-tr-logo-op:0.66}
+:root{--eca-tr-t-size:14px}
+:root{--eca-h2-size:2rem}
+:root{--eca-h2-weight:510}
+:root{--eca-h2-ls:-0.03em}
+:root{--eca-cfg-pad-i:44px}
+:root{--eca-cfg-pad-b:57px}
+:root{--eca-fc-gap:1.55rem}
+:root{--eca-cta-pad-b:0rem}
+:root{--eca-cta-pad-s:0rem}
+:root{--eca-cta-pad-e:0rem}
+:root{--eca-cta-fw:500}
+body:not([data-md-color-scheme="slate"]){--eca-cta-bg:transparent}
+body[data-md-color-scheme="slate"]{--eca-cta-bg:transparent}
+body:not([data-md-color-scheme="slate"]){--eca-cta-hover-bg:transparent}
+body[data-md-color-scheme="slate"]{--eca-cta-hover-bg:transparent}
+body:not([data-md-color-scheme="slate"]){--eca-cta-c:#3d3d3d}
+body[data-md-color-scheme="slate"]{--eca-cta-c:#d6dae5}
+body:not([data-md-color-scheme="slate"]){--eca-cta-hover-c:#000000}
+body[data-md-color-scheme="slate"]{--eca-cta-hover-c:#fbffff}
+:root{--eca-fc-shadow:none}
+:root{--eca-fc-title-mt:0.55rem}
+:root{--eca-fc-icon-op:0.07}
+:root{--eca-feat-sum-gap:0.55rem}
+:root{--eca-feat-lbl-mb:1.5rem}
+body:not([data-md-color-scheme="slate"]){--eca-tile-hover-bg:#f2f2f2}
+body[data-md-color-scheme="slate"]{--eca-tile-hover-bg:#f2f2f2}
+:root{--eca-fc-pbs:1.2rem}
+:root{--eca-fc-pis:1.65rem}
+:root{--eca-fc-bd-w:0px}
+body:not([data-md-color-scheme="slate"]){--eca-fc-hbd-c:#ababab}
+body[data-md-color-scheme="slate"]{--eca-fc-hbd-c:#666784}
+:root{--eca-arr-size:36px}
+:root{--eca-arr-top:14px}
+:root{--eca-arr-right:16px}
+:root{--eca-arr-gap:12px}
+:root{--eca-feat-gap:3rem}
+:root{--eca-dot-sel-w:2px}
+body:not([data-md-color-scheme="slate"]){--eca-dot-sel-c:#606060}
+body[data-md-color-scheme="slate"]{--eca-dot-sel-c:#acb0bb}
+:root{--eca-cfg-ai:flex-start}
+:root{--eca-cfg-code-w:29.5rem}
+:root{--eca-card-op:0.78}
+:root{--eca-eb-ls:0.13em}
+:root{--eca-eb-mb:1.15rem}
+body:not([data-md-color-scheme="slate"]){--eca-eb-c:#747474}
+body[data-md-color-scheme="slate"]{--eca-eb-c:#979ba5}
+:root{--eca-h4-ls:-0.02em}
+:root{--eca-fc-t-size:1.05rem}
+:root{--eca-fc-t-weight:510}
+:root{--eca-sub-size:1rem}
+:root{--eca-sub-mt:0.7rem}
+:root{--eca-sub-mb:2.3rem}
+:root{--eca-cm-b-size:1.1rem}
+:root{--eca-cm-b-ls:-0.04em}
+:root{--eca-cm-gap:5.9rem}
+:root{--eca-cm-c-gap:1.4rem}
+:root{--eca-cm-l-size:0.8rem}
+:root{--eca-cm-l-lh:1.26}
+:root{--eca-card-pad-e:121px}
+:root{--eca-h3-size:1.3rem}
+:root{--eca-h3-weight:510}
+:root{--eca-h3-ls:-0.025em}
+:root{--eca-stage-pad-s:30px}
+:root{--eca-stage-pad-e:38px}
+:root{--eca-pick-bd-w:0px}
+:root{--eca-stage-pad:67px}
+:root{--eca-tab-fs:16px}
+:root{--eca-pick-pad-s:0.55rem}
+:root{--eca-pick-pad-e:0.25rem}
+:root{--eca-pick-gap:0.8rem}
+:root{--eca-frame-shadow:0 12px 28px 0px rgba(0,0,0,0.35)}
+:root{--eca-fade:0.95s}
+:root{--eca-nav-active-weight:700}
+:root{--eca-footer-icon-size:0.9rem}
+:root{--eca-footer-nav-gap:0.55rem}
+:root{--eca-footer-arrow-size:1.4rem}
+:root{--eca-footer-nav-mt:1.25rem}
+:root{--eca-footer-nav-mb:1.7rem}
+:root{--eca-footer-arrow-y:9px}
+:root{--eca-footer-cta-gap:0.25rem}
+:root{--eca-footer-label-size:0.7rem}
+:root{--eca-footer-title-size:1.02rem}
+:root{--eca-footer-title-weight:500}
+:root{--eca-footer-pad-y:0.55rem}
+:root{--eca-footer-pad-x:0.35rem}
+.md-content__inner.md-typeset{font-size:0.81rem!important}
+body:not([data-md-color-scheme="slate"]){--eca-footer-bg:#f6f8fa;--eca-stage-bg:#7db0ba;--eca-arr-bg:#ffffffb5;--eca-pick-bg:#ffffffb0}
+
+/* No shadow under the open search field */
+[data-md-toggle=search]:checked ~ .md-header .md-search__form {
+  box-shadow: none;
 }

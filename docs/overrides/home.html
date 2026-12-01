@@ -219,7 +219,7 @@
 
   /* ── 3. Hero Section ── */
   .eca-hero {
-    padding: 4rem 2rem calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2);
+    padding: 4rem var(--eca-gutter, 2rem) calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2);
     background: var(--eca-hero-bg, #fff);
     color: #22221f;
   }
@@ -889,7 +889,7 @@
 
   /* ── 7. Why ECA ── */
   .eca-why {
-    padding: calc(var(--eca-why-pt, 3.5rem) + var(--eca-sec-gap-x, 0rem) / 2) 2rem calc(var(--eca-why-pb, 3.5rem) + var(--eca-sec-gap-x, 0rem) / 2);
+    padding: calc(var(--eca-why-pt, 3.5rem) + var(--eca-sec-gap-x, 0rem) / 2) var(--eca-gutter, 2rem) calc(var(--eca-why-pb, 3.5rem) + var(--eca-sec-gap-x, 0rem) / 2);
     background: var(--eca-bg-primary);
   }
 
@@ -968,7 +968,7 @@
 
   /* ── 8. Major Features (bento layout) ── */
   .eca-features {
-    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) 2rem calc(4rem + var(--eca-sec-gap-x, 0rem) / 2);
+    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) var(--eca-gutter, 2rem) calc(4rem + var(--eca-sec-gap-x, 0rem) / 2);
   }
 
   .eca-features__inner {
@@ -1127,7 +1127,7 @@
 
   /* ── 9. Config Showcase (CSS-only carousel) ── */
   .eca-showcase {
-    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) 2rem calc(4rem + var(--eca-sec-gap-x, 0rem) / 2);
+    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) var(--eca-gutter, 2rem) calc(4rem + var(--eca-sec-gap-x, 0rem) / 2);
     background: var(--eca-bg-primary);
   }
 
@@ -1465,7 +1465,7 @@
 
   /* ── 10. Community / Sponsor ── */
   .eca-community {
-    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) 2rem 4rem;
+    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) var(--eca-gutter, 2rem) 4rem;
     background: var(--eca-bg-primary);
     text-align: center;
   }
@@ -1646,7 +1646,7 @@
 
   @media (max-width: 39.984375em) {
     .eca-hero {
-      padding: 2rem 1rem 2.5rem;
+      padding: 2rem var(--eca-gutter, 1rem) 2.5rem;
     }
 
     /* Headline 38px */
@@ -1853,7 +1853,7 @@
   <section class="eca-hero">
     <div class="eca-hero__inner">
       <p class="eca-hero__eyebrow"><span class="eca-hero__initial">E</span>ditor <span class="eca-hero__initial">C</span>ode <span class="eca-hero__initial">A</span>ssistant</p>
-      <h1 class="eca-hero__title">Pair programming with AI,<br>in your existing editor.</h1>
+      <h1 class="eca-hero__title">Agentic pair programming<br>in your favorite editor</h1>
 
       <div class="eca-hero__showcase" data-showcase>
         <div class="eca-editors__pills">
@@ -1865,7 +1865,7 @@
         <a href="install/#cli" class="eca-editors__pill" style="--i: 5" data-i="5"><img class="eca-editors__logo" src="images/misc-logos/cli-terminal.svg" alt="" width="18" height="18">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         </div>
 
-        <div class="eca-frame eca-editors__stage" data-fx="none">
+        <div class="eca-frame eca-editors__stage" data-fx="aurora-2">
           <div class="eca-frame__scrim" aria-hidden="true"></div>
           <div class="eca-editors__picker" data-picker>
             <button type="button" class="eca-editors__pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose a demo">
@@ -2156,7 +2156,7 @@
           </span>
         </div>
 
-        <div class="eca-showcase__slides eca-frame" data-fx="none">
+        <div class="eca-showcase__slides eca-frame" data-fx="aurora-2">
           <div class="eca-frame__scrim" aria-hidden="true"></div>
           <div class="eca-showcase__arrows">
             <button type="button" class="eca-showcase__arrow" data-dir="-1" aria-label="Previous config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
