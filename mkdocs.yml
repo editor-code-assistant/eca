@@ -90,12 +90,10 @@ extra:
       link: https://github.com/sponsors/editor-code-assistant
 
 extra_css:
-  # Material loads Inter as separate 300/400/700 files. The site also
-  # uses 500 (sidebar items) and 600 (headings). Inter's variable file
-  # covers 300 to 700 in one face. It is declared after Material's, so
-  # every weight renders from it and none is swapped for a nearby weight
-  # while files load
-  - https://fonts.googleapis.com/css2?family=Inter:wght@300..700&display=fallback
+  # Inter variable from Google Fonts with the weight (100 to 900) and optical
+  # size axes. It is declared after Material's static Inter, so every weight
+  # renders from it
+  - https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&display=fallback
   - stylesheets/layout.css
 
 extra_javascript:

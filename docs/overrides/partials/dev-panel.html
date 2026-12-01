@@ -14,7 +14,7 @@
 #eca-dev {
   --d-panel: #1b1e24; --d-line: #2f333c; --d-dim: #7d828d; --d-track: #5a5e68;
   --d-track-active: #8d919b; --d-label: #b4b8c1; --d-strong: #fff; --d-fg: #c9ccd3;
-  --d-btn: #262a32; --d-btn-hover: #2f343e; --d-border: #3a3f4a; --d-focus: #0a84ff;
+  --d-btn: #262a32; --d-btn-hover: #2f343e; --d-border: #3a3f4a; --d-focus: #0a84ff; --d-dirty: #e8710a;
   --d-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --d-thumb: 9px;
   font: 16px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -25,7 +25,7 @@
 body:not([data-md-color-scheme="slate"]) #eca-dev {
   --d-panel: #f1f1f3; --d-line: #d5d7dc; --d-dim: #80848c; --d-track: #a3a7af;
   --d-track-active: #6d717a; --d-label: #4a4e56; --d-strong: #0d0e10; --d-fg: #30333a;
-  --d-btn: #fff; --d-btn-hover: #e8e8eb; --d-border: #cfd1d6;
+  --d-btn: #fff; --d-btn-hover: #e8e8eb; --d-border: #cfd1d6; --d-dirty: #a8400a;
 }
 
 /* Trigger */
@@ -54,7 +54,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   flex: none; display: flex; align-items: center; justify-content: space-between;
   gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--d-line);
 }
-#eca-dev .d-title { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-dim); }
+#eca-dev .d-title { font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-dim); }
 #eca-dev .d-head-right { display: flex; align-items: center; gap: 6px; }
 #eca-dev .d-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 20px 8px; }
 #eca-dev .d-foot { flex: none; display: flex; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--d-line); }
@@ -78,10 +78,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
 #eca-dev .d-tab:hover, #eca-dev .d-sub:hover,
 #eca-dev .d-tab[aria-selected=true], #eca-dev .d-sub[aria-selected=true] { color: var(--d-strong); background: var(--d-btn); }
 #eca-dev .d-tab:focus-visible, #eca-dev .d-sub:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
-#eca-dev .d-pane[hidden], #eca-dev .d-subpane[hidden] { display: none; }
+#eca-dev .d-pane[hidden], #eca-dev .d-subpane[hidden], #eca-dev .d-gpane[hidden] { display: none; }
 /* Nested tabs inside a tab: the same pills, centered like the main row, with a rule under them */
 #eca-dev .d-subtabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; padding: 4px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--d-line); }
 #eca-dev .d-subpane > .d-group:first-child { display: none; }
+/* The space between settings, 18px, also goes under the last row of nested tabs. A pane that opens with another
+   row of nested tabs has none, so stacked rows stay close */
+#eca-dev .d-subpane, #eca-dev .d-gpane { padding-top: 14px; }
+#eca-dev .d-gpane:has(> .d-subtabs:first-child) { padding-top: 0; }
 
 /* Buttons */
 #eca-dev .d-btn {
@@ -101,17 +105,30 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   display: grid; grid-template-columns: 1fr auto; grid-template-areas: "label out" "input input";
   gap: 6px 8px; align-items: center; margin: 0 0 18px;
 }
-#eca-dev .d-row > label { grid-area: label; line-height: 1.15; color: var(--d-label); }
+#eca-dev .d-lbl { grid-area: label; display: flex; align-items: center; gap: .5em; min-width: 0; }
+#eca-dev .d-lbl > label { line-height: 1.15; color: var(--d-label); }
 #eca-dev .d-row > output {
   grid-area: out; text-align: right; font-family: var(--d-mono);
   font-variant-numeric: tabular-nums; color: var(--d-label);
 }
 #eca-dev .d-row > input[type=range] { grid-area: input; }
-#eca-dev .d-row:hover > label, #eca-dev .d-row:hover > output,
-#eca-dev .d-row:has(input:focus-visible) > label,
+#eca-dev .d-px { color: var(--d-dim); }
+#eca-dev .d-row:hover .d-lbl > label, #eca-dev .d-row:hover > output,
+#eca-dev .d-row:has(input:focus-visible) .d-lbl > label,
 #eca-dev .d-row:has(input:focus-visible) > output { color: var(--d-strong); }
-#eca-dev .d-row.dirty > label::after { content: ""; display: inline-block; width: 5px; height: 5px;
-  margin-left: 6px; border-radius: 50%; background: #ffb000; vertical-align: 1px; }
+/* A changed setting: its name turns orange and ends with an asterisk */
+#eca-dev .d-row.dirty .d-lbl > label, #eca-dev .d-row.dirty:hover .d-lbl > label,
+#eca-dev .d-row.dirty:has(input:focus-visible) .d-lbl > label { color: var(--d-dirty); }
+#eca-dev .d-row.dirty .d-lbl > label::after { content: "*"; }
+/* Info icon after a name, with a description that shows on hover or focus */
+#eca-dev .d-info { flex: none; width: 12px; height: 12px; padding: 0; border: 0; background: transparent;
+  color: var(--d-label); opacity: .45; line-height: 0; cursor: help; }
+#eca-dev .d-info:is(:hover, :focus-visible) { opacity: 1; outline: none; }
+#eca-dev .d-info svg { width: 100%; height: 100%; stroke-width: 1.4; }
+#eca-dev .d-info-pop { position: fixed; z-index: 1100; max-width: 450px; padding: 9px 12px; pointer-events: none;
+  font-size: 18px; line-height: 1.35; color: var(--d-strong); background: var(--d-panel);
+  border: 1px solid var(--d-border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+#eca-dev .d-info-pop[hidden] { display: none; }
 
 /* Color row: name, then a swatch on the right. The native color input sits over it */
 #eca-dev .d-row.color { grid-template-areas: "label out"; }
@@ -162,6 +179,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--d-strong) 25%, transparent), 0 0 8px color-mix(in srgb, var(--d-strong) 45%, transparent);
 }
 #eca-dev input[type=range]:focus { outline: none; }
+#eca-dev .d-sect { padding-inline-start: 2ch; }
+#eca-dev .d-subpane > .d-sect { padding-inline-start: 0; }
 #eca-dev .d-group {
   display: flex; align-items: center; gap: 2ch; margin: 30px 0 14px; padding-block: 6px;
   font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-strong);
@@ -193,15 +212,13 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
 #eca-dev .d-switch[aria-checked=true]::after { transform: translateX(14px); background: var(--d-strong); }
 #eca-dev .d-switch:hover { border-color: var(--d-track-active); }
 #eca-dev .d-switch:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
-/* Screenshots tab: the panel takes the whole viewport, a grid of 3 columns by 2 rows. Each cell has the sliders at
+/* Screenshots tab: a grid that fits as many columns as the panel width allows. Each cell has the sliders at
    the left and the screenshot at the right, filtered as the light theme filters it */
-#eca-dev.full .d-panel { width: 100vw !important; border-left: 0; }
-#eca-dev.full .d-resize { display: none; }
-#eca-dev .d-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 28px; }
+#eca-dev .d-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 24px 28px; }
 #eca-dev .d-shot-cell { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: start;
   padding-bottom: 20px; border-bottom: 1px solid var(--d-line); }
 #eca-dev .d-shot-ctl .d-row { margin-bottom: 14px; }
-#eca-dev .d-shot-name { font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-strong); margin: 0 0 14px; }
+#eca-dev .d-shot-name { font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: capitalize; color: var(--d-strong); margin: 0 0 14px; }
 #eca-dev .d-shot-view { background: #fff; border: 1px solid var(--d-border); border-radius: 6px; overflow: hidden; line-height: 0; }
 #eca-dev .d-shot-view img { width: 100%; height: auto; display: block; }
 body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
@@ -210,22 +227,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
 }
 #eca-dev .d-shot-view img { filter: url(#eca-sharpen); }
 #eca-dev .d-shot-note { grid-column: 1 / -1; color: var(--d-dim); margin: 0 0 4px; }
-@media (max-width: 1500px) { #eca-dev .d-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1000px) { #eca-dev .d-shots { grid-template-columns: minmax(0, 1fr); } }
-#eca-dev .d-more { margin: 2px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--d-line); }
-#eca-dev .d-more > summary {
-  display: flex; align-items: center; gap: 6px; width: max-content; cursor: pointer; list-style: none; padding-block: 8px;
-  font-size: 75%; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--d-dim);
-}
-#eca-dev .d-more > summary::-webkit-details-marker { display: none; }
-#eca-dev .d-more > summary::before {
-  content: ""; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
-  transform: rotate(-45deg); transition: transform .15s;
-}
-#eca-dev .d-more[open] > summary::before { transform: rotate(45deg); }
-#eca-dev .d-more > summary:hover { color: var(--d-strong); }
-#eca-dev .d-more > summary:focus-visible { outline: 2px solid var(--d-focus); outline-offset: 2px; }
-#eca-dev .d-hint { margin: 8px 0 0; color: var(--d-dim); line-height: 1.3; }
 </style>
 
 <div id="eca-dev" aria-live="off">
@@ -280,12 +281,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     heroEbText: { name: 'Text',          text: true, sel: '.eca-hero__eyebrow' },
     heroTText: { name: 'Text',           text: true, sel: '.eca-hero__title' },
     heroEbSize: { name: 'Font size',     min: 8,   max: 40,  step: 1,    def: 16,   unit: 'px' },
-    heroEbWt:  { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 700,  unit: '' },
+    heroEbWt:  { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 700,  unit: '' },
     heroEbLs:  { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0.2, unit: 'em' },
     heroEbTt:  { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'uppercase' },
     heroEbC:   { name: 'Contrast',       min: 0,   max: 1,   step: 0.01, def: 0.32, unit: '' },
     heroTSize: { name: 'Font size',      min: 16,  max: 96,  step: 1,    def: 40,   unit: 'px' },
-    heroTWt:   { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 500,  unit: '' },
+    heroTWt:   { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 500,  unit: '' },
     heroTLs:   { name: 'Letter spacing', min: -0.1, max: 0.2, step: 0.005, def: -0.02, unit: 'em' },
     heroTLh:   { name: 'Line height',    min: 0.8, max: 2,   step: 0.01, def: 1.15, unit: '' },
     heroTTt:   { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
@@ -298,13 +299,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     toolsGap:  { name: 'Tools gap',      min: 0,   max: 3,   step: 0.05, def: 0.7,  unit: 'rem' },
     ghC:       { name: 'Star border contrast', min: 0, max: 0.6, step: 0.01, def: 0.25, unit: '' },
     hlGap:     { name: 'Link arrow gap', min: 0,   max: 16,  step: 0.5,  def: 5,    unit: 'px' },
-    headerPadX:{ name: 'Padding inline', min: 0,   max: 3,   step: 0.05, def: 0.2,  unit: 'rem' },
+    hdrGutter:{ name: 'Gutter inline', min: 0,   max: 6,   step: 0.05, def: 2,    unit: 'rem' },
     shY:       { name: 'Shadow offset',  min: 0,   max: 1.5, step: 0.05, def: 0.2,  unit: 'rem' },
     shBlur:    { name: 'Shadow blur',    min: 0,   max: 3,   step: 0.05, def: 0.4,  unit: 'rem' },
     shA:       { name: 'Shadow opacity', min: 0,   max: 60,  step: 1,    def: 20,   unit: '%' },
     bdW:       { name: 'Border bottom',  min: 0,   max: 4,   step: 0.5,  def: 0,    unit: 'px' },
     bodyFs:    { name: 'Font size',      min: 0.5, max: 1.2, step: 0.01, def: 0.85, unit: 'rem' },
-    container: { name: 'Page width',     min: 40,  max: 100, step: 0.5,  def: 67.5, unit: 'rem' },
+    container: { name: 'Landing page width', min: 40, max: 120, step: 0.5, def: 67.5, unit: 'rem' },
+    docsW:     { name: 'Docs page width',    min: 40, max: 120, step: 0.5, def: 67.5, unit: 'rem' },
     article:   { name: 'Article width',  min: 400, max: 1000, step: 5,   def: 625,  unit: 'px' },
     scrollC:   { name: 'Contrast',       min: 0,   max: 0.6, step: 0.01, def: 0.3,  unit: '' },
     scrollHC:  { name: 'Hover contrast', min: 0,   max: 0.8, step: 0.01, def: 0.4,  unit: '' },
@@ -314,7 +316,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     pageW:     { name: 'Page width',     min: 4,   max: 24,  step: 1,    def: 14,   unit: 'px' },
     pageGap:   { name: 'Page gap',       min: 0,   max: 8,   step: 0.5,  def: 3,    unit: 'px' },
     navAc:     { name: 'Active item contrast', min: 0, max: 100, step: 1, def: 100, unit: '%' },
-    navAw:     { name: 'Active item weight', min: 100, max: 900, step: 100, def: 800, unit: '' },
+    navAw:     { name: 'Active item weight', min: 100, max: 900, step: 10, def: 800, unit: '' },
     ftIcon:    { name: 'Icon size',      min: 0.6, max: 2.2, step: 0.05, def: 1.1,  unit: 'rem' },
     ftGap:     { name: 'Arrow gap',      min: 0,   max: 3,   step: 0.05, def: 0.8,  unit: 'rem' },
     ftBdW:     { name: 'Border top',     min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
@@ -327,14 +329,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     ftArrowY:  { name: 'Arrow offset',   min: -12, max: 12,  step: 1,    def: 0,    unit: 'px' },
     ftCta:     { name: 'CTA gap',        min: 0,   max: 2,   step: 0.05, def: 0,    unit: 'rem' },
     ftLblSize: { name: 'Label size',     min: 0.4, max: 1.6, step: 0.02, def: 0.64, unit: 'rem' },
-    ftLblWt:   { name: 'Label weight',   min: 100, max: 900, step: 100,  def: 400,  unit: '' },
+    ftLblWt:   { name: 'Label weight',   min: 100, max: 900, step: 10,  def: 400,  unit: '' },
     ftTtlSize: { name: 'Title size',     min: 0.5, max: 2,   step: 0.02, def: 0.9,  unit: 'rem' },
-    ftTtlWt:   { name: 'Title weight',   min: 100, max: 900, step: 100,  def: 400,  unit: '' },
+    ftTtlWt:   { name: 'Title weight',   min: 100, max: 900, step: 10,  def: 400,  unit: '' },
     stPad:     { name: 'Frame padding',  min: 0,   max: 120, step: 1,    def: 50,   unit: 'px' },
     stRad:     { name: 'Border radius',  min: 0,   max: 48,  step: 1,    def: 14,   unit: 'px' },
     stBdW:     { name: 'Border width',   min: 0,   max: 6,   step: 0.5,  def: 1,    unit: 'px' },
     stBdC:     { name: 'Border contrast', min: 0,  max: 0.6, step: 0.01, def: 0.08, unit: '' },
-    stFx:      { name: 'Effect',         opts: ['none', 'aurora', 'lava', 'mist', 'swirl'], def: 'none' },
+    stFx:      { name: 'Effect',         opts: ['none', 'aurora', 'aurora-2', 'lava', 'mist', 'swirl'], def: 'none' },
     stFxOp:    { name: 'Effect opacity', min: 0,   max: 1,   step: 0.01, def: 0.5,  unit: '' },
     stFxBlur:  { name: 'Effect blur',    min: 0,   max: 120, step: 1,    def: 40,   unit: 'px' },
     stFxT:     { name: 'Effect duration', min: 0.2, max: 4,  step: 0.05, def: 1,    unit: '\u00d7' },
@@ -345,43 +347,174 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     stFxRun:   { name: 'Enable effect duration', bool: true, def: true },
     stGrain:   { name: 'Grain amount',   min: 0,   max: 3,   step: 0.01, def: 0,    unit: '' },
     stGrainSz: { name: 'Grain size',     min: 40,  max: 600, step: 5,    def: 160,  unit: 'px' },
+    stScrim:   { name: 'Overlay opacity', min: 0,   max: 1,   step: 0.01, def: 0,    unit: '' },
+    stGrainBlur: { name: 'Grain blur',   min: 0,   max: 5,   step: 0.05,  def: 0,    unit: 'px' },
     stGrainBl: { name: 'Grain blend',    opts: ['overlay', 'soft-light', 'normal', 'multiply', 'screen'], def: 'overlay' },
     stPadS:    { name: 'Frame padding inline start', min: 0, max: 120, step: 1, def: 50, unit: 'px' },
     stPadE:    { name: 'Frame padding inline end',   min: 0, max: 120, step: 1, def: 50, unit: 'px' },
     pkBdW:     { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
     pkBdC:     { name: 'Border contrast', min: 0,  max: 0.6, step: 0.01, def: 0.15, unit: '' },
-    pkLblText: { name: 'Text',          text: true, sel: '.eca-editors__pick-lbl' },
-    pkLblPb:   { name: 'Padding bottom', min: 0,  max: 3,   step: 0.05, def: 0.4,  unit: 'rem' },
-    pkLblFs:   { name: 'Font size',      min: 8,   max: 32,  step: 1,    def: 11,   unit: 'px' },
-    pkLblFw:   { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 400,  unit: '' },
-    pkLblSt:   { name: 'Font style',     opts: ['italic', 'normal', 'oblique'], def: 'italic' },
-    pkLblC:    { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.5,  unit: '' },
+    pkPt:      { name: 'Column padding block start', min: 0, max: 20, step: 0.1, def: 0, unit: 'rem' },
     trMt:      { name: 'Margin top',     min: 0,   max: 10,  step: 0.1,  def: 3,    unit: 'rem' },
     trMb:      { name: 'Margin bottom',  min: 0,   max: 10,  step: 0.1,  def: 0,    unit: 'rem' },
     trGap:     { name: 'Eyebrow to tiles gap', min: 0, max: 5, step: 0.05, def: 1.25, unit: 'rem' },
     trW:       { name: 'Width of the row', min: 20, max: 100, step: 1, def: 100, unit: '%' },
     trLogoH:   { name: 'Logo height',    min: 10,  max: 80,  step: 1,    def: 34,   unit: 'px' },
-    trTGap:    { name: 'Tile gap',       min: 0,   max: 6,   step: 0.05, def: 1,    unit: 'rem' },
     trPadB:    { name: 'Padding block',  min: 0,   max: 4,   step: 0.05, def: 1.1,  unit: 'rem' },
     trPadI:    { name: 'Padding inline', min: 0,   max: 6,   step: 0.05, def: 2,    unit: 'rem' },
-    trRad:     { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 12,   unit: 'px' },
-    trBg:      { name: 'Background contrast', min: 0, max: 0.3, step: 0.005, def: 0.04, unit: '' },
     trLogoOp:  { name: 'Logo opacity',   min: 0,   max: 1,   step: 0.01, def: 0.95, unit: '' },
     trText:    { name: 'Text',           text: true, sel: '.eca-trusted__title' },
     trFs:      { name: 'Font size',      min: 8,   max: 40,  step: 1,    def: 12,   unit: 'px' },
-    trFw:      { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 600,  unit: '' },
+    trFw:      { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 600,  unit: '' },
     trSt:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
     trLs:      { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0,   unit: 'em' },
     trLh:      { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.4,  unit: '' },
     trTt:      { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
     trC:       { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.55, unit: '' },
+    whPt:      { name: 'Padding top',    min: 0,   max: 10,  step: 0.1,  def: 3.5,  unit: 'rem' },
+    whPb:      { name: 'Padding bottom', min: 0,   max: 10,  step: 0.1,  def: 3.5,  unit: 'rem' },
+    whImg:     { name: 'Image column',   min: 0.2, max: 4,   step: 0.05, def: 1,    unit: 'fr' },
+    whTxt:     { name: 'Text column',    min: 0.2, max: 4,   step: 0.05, def: 1,    unit: 'fr' },
+    whGap:     { name: 'Column gap',     min: 0,   max: 8,   step: 0.1,  def: 3,    unit: 'rem' },
+    whAi:      { name: 'Align items',    opts: ['flex-start', 'center', 'flex-end', 'stretch'], def: 'center' },
+    whScale:   { name: 'Image scale',    min: 0.5, max: 1.3, step: 0.01, def: 0.95, unit: '' },
+    whItemGap: { name: 'Gap between items', min: 0, max: 4,  step: 0.05, def: 1.25, unit: 'rem' },
+    whPis:     { name: 'Padding inline start', min: 0, max: 10, step: 0.1, def: 0,   unit: 'rem' },
+    whTy:      { name: 'Translate Y',    min: -10, max: 10, step: 0.1,  def: 0,    unit: 'rem' },
+    whImgTy:   { name: 'Translate Y',    min: -10, max: 10, step: 0.1,  def: 0,    unit: 'rem' },
+    secGap:    { name: 'Gap between sections', min: -3, max: 8, step: 0.1, def: 0, unit: 'rem' },
+    btnPb:     { name: 'Padding block',  min: 0,   max: 2,   step: 0.01, def: 0.79, unit: 'em' },
+    btnPis:    { name: 'Padding inline start', min: 0, max: 4, step: 0.01, def: 1.35, unit: 'em' },
+    btnPie:    { name: 'Padding inline end',   min: 0, max: 4, step: 0.01, def: 1.35, unit: 'em' },
+    btnRad:    { name: 'Border radius',  min: 0,   max: 60,  step: 1,    def: 60,   unit: 'px' },
+    cmBFs:     { name: 'Font size',      min: 0.6, max: 2,   step: 0.01, def: 0.95, unit: 'rem' },
+    cmBFw:     { name: 'Font weight',    min: 100, max: 900, step: 10,   def: 400,  unit: '' },
+    cmBSt:     { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    cmBLs:     { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0,   unit: 'em' },
+    cmBLh:     { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.6,  unit: '' },
+    cmBTt:     { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    cmBC:      { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.6,  unit: '' },
+    cmBW:      { name: 'Max width',      min: 12,  max: 60,  step: 0.5,  def: 36,   unit: 'rem' },
+    cmBMb:     { name: 'Space below',    min: 0,   max: 6,   step: 0.05, def: 2,    unit: 'rem' },
+    cmBtnGap:  { name: 'Gap between buttons', min: 0, max: 4, step: 0.05, def: 0.75, unit: 'rem' },
+    cmGap:     { name: 'Gap between subsections', min: 0, max: 10, step: 0.1, def: 2.5, unit: 'rem' },
+    cmAv:      { name: 'Avatar size',    min: 16,  max: 160, step: 1,    def: 56,   unit: 'px' },
+    cmAvGap:   { name: 'Avatar gap',     min: 0,   max: 6,   step: 0.05, def: 1,    unit: 'rem' },
+    cmAvDur:   { name: 'Scroll duration', min: 5,  max: 200, step: 1,    def: 35,   unit: 's' },
+    cmCGap:    { name: 'Margin bottom', min: 0, max: 8, step: 0.1, def: 2, unit: 'rem' },
+    cmLFs:     { name: 'Font size',      min: 0.5, max: 1.6, step: 0.01, def: 0.78, unit: 'rem' },
+    cmLFw:     { name: 'Font weight',    min: 100, max: 900, step: 10,   def: 400,  unit: '' },
+    cmLSt:     { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    cmLLs:     { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0,   unit: 'em' },
+    cmLLh:     { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.4,  unit: '' },
+    cmLTt:     { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    cmLC:      { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.6,  unit: '' },
+    fcTitleMt: { name: 'Title margin block start', min: 0, max: 3, step: 0.05, def: 0.5, unit: 'rem' },
+    fcTitleMb: { name: 'Title margin block end',   min: 0, max: 3, step: 0.05, def: 0.5, unit: 'rem' },
+    fcBg:      { name: 'Background',     bool: true, def: true },
+    fcShadow:  { name: 'Hover shadow',   bool: true, def: true },
+    fcIcon:    { name: 'Icon size',      min: 12,  max: 56,  step: 1,    def: 24,   unit: 'px' },
+    fcIconOp:  { name: 'Icon background opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    featSumGap: { name: 'Heading to summary gap', min: 0, max: 3, step: 0.05, def: 0.35, unit: 'rem' },
+    featLblMb: { name: 'Summary to cards gap', min: 0, max: 4, step: 0.05, def: 0.65, unit: 'rem' },
+    tileGap:   { name: 'Tile gap',       min: 0,   max: 80,  step: 1,    def: 24,   unit: 'px' },
+    tileRad:   { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 12,   unit: 'px' },
+    tileBg:    { name: 'Background contrast', min: 0, max: 0.4, step: 0.005, def: 0.04, unit: '' },
+    tileHBg:   { name: 'Hover background contrast', min: 0, max: 0.4, step: 0.005, def: 0.08, unit: '' },
+    h4Fs:      { name: 'Font size',      min: 0.7, max: 2.5, step: 0.01, def: 1.1,  unit: 'rem' },
+    h4Fw:      { name: 'Font weight',    min: 100, max: 900, step: 10,   def: 700,  unit: '' },
+    h4St:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    h4Ls:      { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0,   unit: 'em' },
+    h4Lh:      { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.25, unit: '' },
+    h4Tt:      { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    h4C:       { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 1,    unit: '' },
+    fcTFs:     { name: 'Title font size',      min: 0.7, max: 2.5, step: 0.01, def: 1.1,  unit: 'rem' },
+    fcTFw:     { name: 'Title font weight',    min: 100, max: 900, step: 10,   def: 700,  unit: '' },
+    fcTSt:     { name: 'Title font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    fcTLs:     { name: 'Title letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0,   unit: 'em' },
+    fcTLh:     { name: 'Title line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.25, unit: '' },
+    fcTTt:     { name: 'Title text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    fcTC:      { name: 'Title font contrast',  min: 0,   max: 1,   step: 0.01, def: 1,    unit: '' },
+    fcMinH:    { name: 'Minimum height', min: 0,   max: 600, step: 5,    def: 260,  unit: 'px' },
+    h2Fs:      { name: 'Font size',      min: 0.8, max: 3.5, step: 0.05, def: 1.1,  unit: 'rem' },
+    h2Fw:      { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 500,  unit: '' },
+    h2St:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    h2Ls:      { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.005, def: 0,  unit: 'em' },
+    h2Lh:      { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.25, unit: '' },
+    h2Tt:      { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    h2C:       { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 1,    unit: '' },
+    ebFs:      { name: 'Font size',      min: 8,   max: 32,  step: 1,    def: 11,   unit: 'px' },
+    ebFw:      { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 700,  unit: '' },
+    ebSt:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    ebLs:      { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.005, def: 0.08, unit: 'em' },
+    ebLh:      { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.4,  unit: '' },
+    ebTt:      { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'uppercase' },
+    ebC:       { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.55, unit: '' },
+    ebMb:      { name: 'Space below',    min: 0,   max: 3,   step: 0.05, def: 0.5,  unit: 'rem' },
+    fcPbs:     { name: 'Padding block start',  min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
+    fcPbe:     { name: 'Padding block end',    min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
+    fcPis:     { name: 'Padding inline start', min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
+    fcPie:     { name: 'Padding inline end',   min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
+    fcBdW:     { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
+    fcHBdC:    { name: 'Hover border contrast', min: 0, max: 1, step: 0.01, def: 0.5, unit: '' },
+    ctaHC:     { name: 'Hover text contrast', min: 0, max: 1, step: 0.01, def: 0.85, unit: '' },
+    featCta:   { name: 'Show Learn more', bool: true, def: true },
+    arrSize:   { name: 'Size',           min: 12,  max: 48,  step: 1,    def: 24,   unit: 'px' },
+    arrTop:    { name: 'Offset from top', min: 0,  max: 120, step: 1,    def: 12,   unit: 'px' },
+    arrRight:  { name: 'Offset from right', min: 0, max: 160, step: 1,   def: 12,   unit: 'px' },
+    arrGap:    { name: 'Gap between',    min: 0,   max: 32,  step: 1,    def: 4,    unit: 'px' },
+    arrRad:    { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 40,   unit: 'px' },
+    arrBdW:    { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
+    arrBdC:    { name: 'Border contrast', min: 0,  max: 0.6, step: 0.01, def: 0.15, unit: '' },
+    arrC:      { name: 'Icon contrast',  min: 0,   max: 1,   step: 0.01, def: 0.7,  unit: '' },
+    fcGap:     { name: 'Copy to link gap', min: 0, max: 3, step: 0.05, def: 0.5, unit: 'rem' },
+    ctaPadB:   { name: 'Padding block',  min: 0,   max: 1.5, step: 0.05, def: 0.3,  unit: 'rem' },
+    ctaPadS:   { name: 'Padding inline start', min: 0, max: 3, step: 0.05, def: 0.7, unit: 'rem' },
+    ctaPadE:   { name: 'Padding inline end',   min: 0, max: 3, step: 0.05, def: 0.7, unit: 'rem' },
+    ctaC:      { name: 'Text contrast',  min: 0,   max: 1,   step: 0.01, def: 0.7,  unit: '' },
+    ctaFs:     { name: 'Font size',      min: 0.5, max: 1.4, step: 0.01, def: 0.78, unit: 'rem' },
+    ctaFw:     { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 600,  unit: '' },
+    ctaGap:    { name: 'Label to arrow gap', min: 0, max: 1.5, step: 0.05, def: 0.3, unit: 'rem' },
+    ctaRad:    { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 40,   unit: 'px' },
+    ctaBg:     { name: 'Background contrast', min: 0, max: 0.4, step: 0.005, def: 0.04, unit: '' },
+    ctaHBg:    { name: 'Hover background contrast', min: 0, max: 0.4, step: 0.005, def: 0.08, unit: '' },
+    featGap:   { name: 'Gap between sections', min: 0, max: 6, step: 0.05, def: 1.25, unit: 'rem' },
+    cbSelW:    { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
+    cbSelC:    { name: 'Border contrast', min: 0,  max: 1,   step: 0.01, def: 0.35, unit: '' },
+    cbCustW:   { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
+    cbCustC:   { name: 'Border contrast', min: 0,  max: 0.6, step: 0.01, def: 0.15, unit: '' },
+    cfAi:      { name: 'Align items',    opts: ['center', 'flex-start'], def: 'center' },
+    cfCardOp:  { name: 'Background opacity', min: 0, max: 1, step: 0.01, def: 0, unit: '' },
+    cfCodeW:   { name: 'Max width',      min: 12,  max: 60,  step: 0.5,  def: 60,   unit: 'rem' },
+    subFs:     { name: 'Font size',      min: 0.7, max: 2.5, step: 0.01, def: 1.1,  unit: 'rem' },
+    subFw:     { name: 'Font weight',    min: 100, max: 900, step: 10,   def: 400,  unit: '' },
+    subSt:     { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    subLs:     { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.005, def: -0.015, unit: 'em' },
+    subLh:     { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.4,  unit: '' },
+    subTt:     { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    subC:      { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.6,  unit: '' },
+    subW:      { name: 'Max width',      min: 12,  max: 70,  step: 0.5,  def: 30,   unit: 'rem' },
+    subMt:     { name: 'Space above',    min: 0,   max: 6,   step: 0.05, def: 0,    unit: 'rem' },
+    subMb:     { name: 'Space below',    min: 0,   max: 6,   step: 0.05, def: 2.25, unit: 'rem' },
+    h3Fs:      { name: 'Font size',      min: 0.7, max: 2.5, step: 0.05, def: 0.95, unit: 'rem' },
+    h3Fw:      { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 600,  unit: '' },
+    h3St:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    h3Ls:      { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.005, def: 0,  unit: 'em' },
+    h3Lh:      { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.25, unit: '' },
+    h3Tt:      { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
+    h3C:       { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 1,    unit: '' },
+    cfCardPadE: { name: 'Padding inline end', min: 0, max: 200, step: 1, def: 50, unit: 'px' },
+    cfCodeFs:  { name: 'Font size',      min: 0.5, max: 1.5, step: 0.01, def: 0.78, unit: 'rem' },
+    cfPadI:    { name: 'Cell padding inline', min: 0,   max: 120, step: 1,    def: 50,   unit: 'px' },
+    cfPadB:    { name: 'Cell padding block',  min: 0,   max: 120, step: 1,    def: 50,   unit: 'px' },
     stGap:     { name: 'Picker to demo gap', min: 0, max: 8, step: 0.1, def: 2, unit: 'rem' },
     tbFs:      { name: 'Font size',      min: 8,   max: 32,  step: 1,    def: 11,   unit: 'px' },
-    tbFw:      { name: 'Other options font weight', min: 100, max: 900, step: 100, def: 400, unit: '' },
-    tbSFw:     { name: 'Selected font weight', min: 100, max: 900, step: 100, def: 400, unit: '' },
+    tbFw:      { name: 'Other options font weight', min: 100, max: 900, step: 10, def: 400, unit: '' },
+    tbSFw:     { name: 'Selected font weight', min: 100, max: 900, step: 10, def: 400, unit: '' },
     pkPadS:    { name: 'Padding inline start', min: 0, max: 2, step: 0.05, def: 0.65, unit: 'rem' },
     pkPadE:    { name: 'Padding inline end',   min: 0, max: 2, step: 0.05, def: 0.65, unit: 'rem' },
     pkGap:     { name: 'Label to chevron gap', min: 0, max: 3, step: 0.05, def: 0.6,  unit: 'rem' },
+    demW:      { name: 'Demo width',     min: 20,  max: 90,  step: 0.5,  def: 45,   unit: 'rem' },
     pfRad:     { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 12,   unit: 'px' },
     pfY:       { name: 'Shadow offset',  min: 0,   max: 60,  step: 1,    def: 12,   unit: 'px' },
     pfBlur:    { name: 'Shadow blur',    min: 0,   max: 120, step: 1,    def: 28,   unit: 'px' },
@@ -392,7 +525,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     tbSlide:   { name: 'Slide duration', min: 1, max: 20, step: 0.5, def: 4, unit: 's' },
     tbFade:    { name: 'Crossfade',      min: 0,   max: 2,   step: 0.05, def: 0.6,  unit: 's' },
     dlFs:      { name: 'Font size',      min: 10,  max: 32,  step: 1,    def: 16,   unit: 'px' },
-    dlFw:      { name: 'Font weight',    min: 100, max: 900, step: 100,  def: 500,  unit: '' },
+    dlFw:      { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 500,  unit: '' },
     dlGap:     { name: 'Gap',            min: 0,   max: 1.5, step: 0.05, def: 0.45, unit: 'rem' },
     dlLogo:    { name: 'Logo size',      min: 10,  max: 32,  step: 1,    def: 18,   unit: 'px' },
     dlBg:      { name: 'Background contrast', min: 0, max: 0.5, step: 0.01, def: 0.09, unit: '' },
@@ -433,44 +566,351 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     ftBg:    { name: 'Background',   v: '--eca-footer-bg' },
     ftFg:    { name: 'Text',         v: '--eca-footer-fg' },
     stBg:    { name: 'Background',   v: '--eca-bg-secondary' },
+    arrBg:   { name: 'Background',  v: '--eca-bg-card', alpha: true },
+    cfCardBg: { name: 'Background',  v: '--eca-bg-primary', alpha: true },
     pkBg:    { name: 'Background',   def: { light: '#ffffff00', dark: '#00000000' }, alpha: true },
     ftBdC:   { name: 'Border color', def: { light: '#e5e5e5', dark: '#3a3f55' } }
   };
   var LAYOUT = [
-    ['Header', ['headerPad', 'headerPadX', 'shY', 'shBlur', 'shA', 'bdHome', 'bdW', 'bdC', 'hlGap', 'hdrFs', 'grpGap', 'toolsGap']],
-    ['Search', ['srIcon', 'srPadS', 'srPadE', 'srPadY', 'srGap', 'srKbd', 'srBdW', 'srBdC', 'srTxC', 'srIcC']],
-    ['Star counter', ['ghC', 'ghIcon', 'ghGap']],
-    ['Body', ['bodyFs', 'article', 'container']],
-    ['Sidebar Navigation', ['navAc', 'navAw']],
-    ['Scrollbar', ['scrollC', 'scrollHC', 'scrollW', 'scrollGap', 'pageW', 'pageGap']],
-    ['Colors', ['polVar', 'bg', 'fg', 'heading', 'nav']],
-    ['Next / Previous', ['ftBdW', 'ftBdC', 'ftNavMt', 'ftNavMb', 'ftArrow', 'ftArrowW', 'ftArrowC', 'ftArrowY', 'ftGap', 'ftCta', 'ftLblSize', 'ftLblWt', 'ftTtlSize', 'ftTtlWt']],
-    ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt', 'heroEbC',
+    ['General', [
+      ['Body', ['bodyFs', 'article']],
+      ['Scrollbar', ['scrollC', 'scrollHC', 'scrollW', 'scrollGap', 'pageW', 'pageGap']],
+      ['Colors', ['polVar', 'bg', 'fg', 'heading', 'nav']]
+    ], 'group'],
+    ['Header', [
+      ['Header', ['headerPad', 'hdrGutter', 'shY', 'shBlur', 'shA', 'bdHome', 'bdW', 'bdC', 'hlGap', 'hdrFs', 'grpGap', 'toolsGap']],
+      ['Search', ['srIcon', 'srPadS', 'srPadE', 'srPadY', 'srGap', 'srKbd', 'srBdW', 'srBdC', 'srTxC', 'srIcC']],
+      ['Star counter', ['ghC', 'ghIcon', 'ghGap']]
+    ], 'group'],
+    ['Footer', ['ftBg', 'ftFg', 'ftIcon', 'ftPadX', 'ftPadY']],
+    ['Landing page', [
+        ['Page sections', [
+          ['Gap', ['secGap']],
+          ['Secondary eyebrow', ['ebFs', 'ebFw', 'ebSt', 'ebLs', 'ebLh', 'ebTt', 'ebC', 'ebMb']],
+          ['CTA buttons', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', 'btnPb', 'btnPis', 'btnPie', 'btnRad', '#Resting', 'dlBg', 'dlBdW', 'dlBdC', '#Hover', 'dlHBg', 'dlHBdC', '#Active (pressed)', 'dlABg', 'dlABdC']]
+        ], 'group'],
+        ['Page width', ['container']],
+        ['Tiles', ['tileGap', 'tileRad', 'tileBg', 'tileHBg']],
+        ['Hero', [
+          ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt', 'heroEbC',
                    '#Headline: Pair programming with AI', 'heroTText', 'heroTSize', 'heroTWt', 'heroTLs', 'heroTLh', 'heroTTt', 'heroTC']],
-    ['Showcase', ['#Frame', 'stBg', 'stPad', 'stPadS', 'stPadE', 'stPadBS', 'stPadBE', 'stJc', 'stAi', 'stGap', 'stRad', 'stBdW', 'stBdC', '#Background effect', 'stFx', 'stFxOp', 'stFxBlur', 'stFxRun', 'stFxT', 'stGrain', 'stGrainSz', 'stGrainBl', '#Dropdown label', 'pkLblText', 'pkLblPb', 'pkLblFs', 'pkLblFw', 'pkLblSt', 'pkLblC', '#Dropdown', 'pkBg', 'pkBdW', 'pkBdC', 'pkPadS', 'pkPadE', 'pkGap', '#Dropdown text', 'tbFs', 'tbFw', 'tbSFw', 'tbC', 'tbAC', '#Demo window', 'pfRad', 'pfY', 'pfBlur', 'pfSp', 'pfA', '#Transition', 'tbSlide', 'tbFade'], 'sub'],
-    ['Trusted by', ['#Section', 'trMt', 'trMb', 'trGap', '#Tiles', 'trW', 'trTGap', 'trLogoH', 'trPadB', 'trPadI', 'trRad', 'trBg', 'trLogoOp',
+          ['Showcase', ['#Frame', 'stBg', 'stPad', 'stPadS', 'stPadE', 'stPadBS', 'stPadBE', 'stJc', 'stAi', 'stGap', 'stRad', 'stBdW', 'stBdC', '#Background effect', 'stFx', 'stFxOp', 'stFxBlur', 'stFxRun', 'stFxT', 'stScrim', 'stGrain', 'stGrainSz', 'stGrainBlur', 'stGrainBl', '#Dropdown', 'pkPt', 'pkBg', 'pkBdW', 'pkBdC', 'pkPadS', 'pkPadE', 'pkGap', '#Dropdown text', 'tbFs', 'tbFw', 'tbSFw', 'tbC', 'tbAC', '#Demo window', 'demW', 'pfRad', 'pfY', 'pfBlur', 'pfSp', 'pfA', '#Transition', 'tbSlide', 'tbFade'], 'sub'],
+          ['Screenshots', ['#Sharpen', 'shAmt', 'shRad', '#Color filters', '@shots']]
+        ], 'group'],
+        ['Major features', [
+          ['Layout', ['featGap', 'featSumGap', 'featLblMb']],
+          ['Feature cards', ['#Card', 'fcBg', 'fcMinH', 'fcPbs', 'fcPbe', 'fcPis', 'fcPie', 'fcGap', '#Title', 'fcTFs', 'fcTFw', 'fcTSt', 'fcTLs', 'fcTLh', 'fcTTt', 'fcTC', 'fcTitleMt', 'fcTitleMb', '#Icon', 'fcIcon', 'fcIconOp', '#Border and shadow', 'fcBdW', 'fcHBdC', 'fcShadow']],
+          ['Learn more', ['#Learn more', 'featCta', 'ctaPadB', 'ctaPadS', 'ctaPadE', 'ctaFs', 'ctaFw', 'ctaC', 'ctaHC', 'ctaGap', 'ctaRad', 'ctaBg', 'ctaHBg']]
+        ], 'group'],
+        ['One config', [
+          ['Config buttons', ['#Selected button', 'cbSelW', 'cbSelC', '#Custom group', 'cbCustW', 'cbCustC'], 'sub'],
+          ['Config frame', ['#Frame', 'cfPadI', 'cfPadB', 'cfAi', '#Card', 'cfCardBg', 'cfCardOp', 'cfCardPadE', '#Arrows', 'arrSize', 'arrTop', 'arrRight', 'arrGap', 'arrRad', 'arrBg', 'arrBdW', 'arrBdC', 'arrC', '#Config window', 'cfCodeW', 'cfCodeFs'], 'sub']
+        ], 'group'],
+        ['Section titles', ['#H2', 'h2Fs', 'h2Fw', 'h2St', 'h2Ls', 'h2Lh', 'h2Tt', 'h2C', '#H3', 'h3Fs', 'h3Fw', 'h3St', 'h3Ls', 'h3Lh', 'h3Tt', 'h3C', '#H4', 'h4Fs', 'h4Fw', 'h4St', 'h4Ls', 'h4Lh', 'h4Tt', 'h4C', '#Subtitle', 'subFs', 'subFw', 'subSt', 'subLs', 'subLh', 'subTt', 'subC', 'subW', 'subMt', 'subMb'], 'sub'],
+        ['Protocol section', ['#Section', 'whPt', 'whPb', '#Split', 'whImg', 'whTxt', 'whGap', 'whAi', '#Image', 'whScale', 'whImgTy', '#Items', 'whItemGap', 'whPis', 'whTy']],
+        ['Trusted by', ['#Section', 'trMt', 'trMb', 'trGap', '#Tiles', 'trW', 'trLogoH', 'trPadB', 'trPadI', 'trLogoOp',
                     '#Eyebrow', 'trText', 'trFs', 'trFw', 'trSt', 'trLs', 'trLh', 'trTt', 'trC'], 'sub'],
-    ['Downloads', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', '#Resting', 'dlBg', 'dlBdW', 'dlBdC', '#Hover', 'dlHBg', 'dlHBdC', '#Active (pressed)', 'dlABg', 'dlABdC']],
-    ['Screenshots', ['#Sharpen', 'shAmt', 'shRad', '#Color filters', '@shots']],
-    ['Footer', ['ftBg', 'ftFg', 'ftIcon', 'ftPadX', 'ftPadY']]
+        ['Community', ['#Join', 'cmBFs', 'cmBFw', 'cmBSt', 'cmBLs', 'cmBLh', 'cmBTt', 'cmBC', 'cmBW', 'cmBMb', 'cmBtnGap',
+                       '#Contributors', 'cmAv', 'cmAvGap', 'cmAvDur', 'cmCGap', 'cmLFs', 'cmLFw', 'cmLSt', 'cmLLs', 'cmLLh', 'cmLTt', 'cmLC',
+                       '#Layout', 'cmGap'], 'sub']
+    ], 'group'],
+    ['Doc pages', [
+      ['Page width', ['docsW']],
+      ['Sidebar Navigation', ['navAc', 'navAw']],
+      ['Next / Previous', ['ftBdW', 'ftBdC', 'ftNavMt', 'ftNavMb', 'ftArrow', 'ftArrowW', 'ftArrowC', 'ftArrowY', 'ftGap', 'ftCta', 'ftLblSize', 'ftLblWt', 'ftTtlSize', 'ftTtlWt']]
+    ], 'group']
   ];
-  var HINTS = {
-    Header: 'Group gap is between the links and the tools (search, star counter, Slack, theme). Tools gap is between the tools. Link font size drives the links, the search text and the star counter.',
-    'Sidebar Navigation': 'The active item is the current page in the left sidebar and the current heading in the right one. Contrast is a lightness shift from the page background, so 100% is black in light and white in dark. Polarity variance (Colors tab) multiplies it in dark.',
-    Scrollbar: 'Contrast and hover contrast color the page scrollbar and the ones inside the page. Inner width and gap are for the scrollbars inside the page. Page width and gap are for the scrollbar of the page itself. Contrast is a lightness shift from the background: lighter in dark, darker in light. Polarity variance (Colors tab) multiplies both in dark. Chrome and Safari only.',
-    'Next / Previous': 'The previous and next row has no background, so the page shows through. Border is on its top edge. Margin top and bottom replace the 1rem and .4rem Material puts on each link. Arrow gap is between an arrow and its text, CTA gap between the Previous or Next label and the page title. Arrow weight is a stroke around the arrow shape. Arrow contrast is a lightness shift from the page background, darker in light and lighter in dark, and polarity variance multiplies it in dark. Label is the Previous or Next word, title is the page name.',
-    Search: 'The closed search field from 60em wide. Its text takes the Link font size from the Header tab, as the links, the star counter and its box do. Border and placeholder contrast are lightness shifts from the header background: lighter in dark, darker in light, and polarity variance (Colors tab) multiplies them in dark. Border contrast falls back to the border of the star counter until it is moved. Icon contrast follows the placeholder contrast until it is moved itself, and double-click returns it to following.',
-    'Star counter': 'Border contrast is a lightness shift from the header background, with polarity variance (Colors tab) applied in dark. Icon size and the gap between the icon and the word Star are in em, so they scale with the Link font size.',
-    'Hero text': 'The splash page only. Section margin top is the space above the eyebrow, which pushes the whole hero down from the header. Contrast is a lightness shift from the hero background, darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. The headline keeps its smaller phone size. Text replaces the words for as long as the page is open or the panel remembers it, nothing is written to the template, and a new line in the headline is a line break. Copy CSS does not include it.',
-    Screenshots: 'Filters for the six demo recordings in the light theme, which inverts each one and then corrects its colors. The dark theme applies none. Each cell shows its recording with the filter, and the page behind uses the same values. Double-click a slider to put it back. Switch to the light theme to see the result. Sharpen is an unsharp mask on every recording in both themes: amount is how strongly the blurred copy is subtracted, and radius is the blur size. It is set on the page only, and Copy CSS does not include it.',
-    'Trusted by': 'The row of logo tiles under the demos, on the splash page only. Margin top pushes the whole row away from the demos. Width of the row is a share of the page container, the four tiles split it evenly, and the logos shrink to fit them. Logo height is the most a logo can take. Tiles have no border: Background contrast is a lightness shift from the hero background, darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. Font contrast shifts the same way. Text replaces the eyebrow words while the page is open or the panel remembers it, and Copy CSS does not include it.',
-    Showcase: 'The demo recordings under the download buttons, on the splash page only. The label above the dropdown says Preview until you type other words in its Text box. Frame padding is the space between the gray frame and the demos. Padding inline start and end, and block start and end, follow it until moved. The dropdown border contrast is a lightness shift from the frame background, and 0 width removes the border. The dropdown at the left switches the demo: Justify content places it and the demo across the frame, and Picker to demo gap is the space between them. Font size and weight, gap and contrasts below style the dropdown text. Contrasts are lightness shifts from the frame background: darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. Slide duration is how long each demo stays up before the next one fades in, and applies from the next slide. Crossfade is the time one demo takes to replace another. The frame background is saved separately for light and dark. Border contrast is a lightness shift from the frame background. The effect is a slow gradient cloud behind the demos. Its choice is set on the page only, and Copy CSS does not include it. Duration scales every effect time, so larger is slower. Enable effect duration off pauses the effect in place, and the duration slider still moves it to another point of its loop, so it finds a starting look. Grain is a still noise layer over the effect and under the demos, at 0 until you raise it. Past 1 it stays fully opaque and the extra raises its contrast. Blend is how it mixes with what is behind it.',
-    Downloads: 'The editor buttons under the hero text, on the splash page only. Font size and weight set the label and the download arrow, which is 1em. Logo size is separate. Gap separates the logo, the label and the download arrow. Contrasts are lightness shifts from the hero background: darker on a light one and lighter on a dark one, with polarity variance (Colors tab) on a dark one. Hover and active fall back to the resting border until moved.',
-    Footer: 'The copyright row below the previous and next row. Heights follow the content.',
-    Colors: 'Colors are saved separately for light and dark. Opacity of the original color is not kept. Polarity variance scales the contrast settings in dark mode.'
-  };
+  // What each setting does, shown by its info icon. Recordings share four filter descriptions
+  var INFO = {
+ "headerPad": "Space above and below the header content, which sets the header height. The sidebars and the scroll offset follow it.",
+ "hdrGutter": "Space between the viewport edge and the header content at narrow widths, the same gutter the splash sections have. The bar is as wide as the page container plus this on each side, so at wide screens the logo and the last icon line up with the page edges.",
+ "shY": "How far the header shadow sits below the header.",
+ "shBlur": "How soft the header shadow is.",
+ "shA": "Opacity of the header shadow. 0 removes it.",
+ "bdHome": "Shows the header border on the splash page too. Off keeps the splash header borderless.",
+ "bdW": "Width of the border under the header. 0 removes it.",
+ "bdC": "Color of the border under the header, set separately for light and dark.",
+ "hlGap": "Space between a header link and its small arrow.",
+ "hdrFs": "Font size of the header links. The search text and the star counter use it too.",
+ "grpGap": "Space between the links and the tools (search, star counter, Slack, theme).",
+ "toolsGap": "Space between the tools: search, star counter, Slack and theme.",
+ "srIcon": "Size of the magnifier in the closed search field.",
+ "srPadS": "Space inside the search field before the icon.",
+ "srPadE": "Space inside the search field after the shortcut hint.",
+ "srPadY": "Space above and below the content of the search field, which sets its height.",
+ "srGap": "Space between the magnifier and the placeholder text.",
+ "srKbd": "Space between the placeholder and the shortcut hint at the right.",
+ "srBdW": "Width of the search field border. 0 removes it.",
+ "srBdC": "Border color of the search field. A lightness shift from the header background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Follows the star counter border until moved.",
+ "srTxC": "Color of the placeholder text. A lightness shift from the header background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "srIcC": "Color of the magnifier. A lightness shift from the header background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. It follows the placeholder contrast until moved. Double-click to make it follow again.",
+ "ghC": "Border color of the star counter. A lightness shift from the header background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "ghIcon": "Size of the star icon, in em, so it scales with the link font size.",
+ "ghGap": "Space between the star icon and the word Star, in em.",
+ "bodyFs": "Base font size of the docs text.",
+ "container": "Maximum width of the splash page. The header, the footer and every splash section use it so their left edges line up. The docs pages have their own width, in Doc pages, Page width.",
+ "article": "Width of the article column on docs pages.",
+ "scrollC": "Scrollbar thumb color. A lightness shift from the background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Chrome and Safari only.",
+ "scrollHC": "Scrollbar thumb color while hovered. A lightness shift from the background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Chrome and Safari only.",
+ "polVar": "Multiplies every contrast setting in dark mode, so the same slider values can read stronger or weaker there. 1 keeps them equal.",
+ "scrollW": "Width of the scrollbars inside the page, such as code blocks.",
+ "scrollGap": "Space around the thumb of the scrollbars inside the page.",
+ "pageW": "Width of the scrollbar of the page itself.",
+ "pageGap": "Space around the thumb of the page scrollbar.",
+ "bg": "Background color of every page, the docs pages and the splash page. Saved separately for light and dark.",
+ "fg": "Text color of the docs. Saved separately for light and dark.",
+ "heading": "Color of the headings. Saved separately for light and dark.",
+ "nav": "Color of the navigation links. Saved separately for light and dark.",
+ "navAc": "Color of the active item, the current page in the left sidebar and the current heading in the right one. 100% is black in light and white in dark. Polarity variance (Colors tab) multiplies it in dark.",
+ "navAw": "Font weight of the active sidebar item.",
+ "ftBdW": "Width of the border on the top edge of the Previous and Next row.",
+ "ftBdC": "Color of the border on top of the Previous and Next row. Saved separately for light and dark.",
+ "ftNavMt": "Space above the Previous and Next links. Replaces the 1rem Material puts there.",
+ "ftNavMb": "Space below the Previous and Next links. Replaces the .4rem Material puts there.",
+ "ftArrow": "Size of the arrows beside Previous and Next.",
+ "ftArrowW": "Stroke drawn around the arrow shape, which makes the arrow heavier.",
+ "ftArrowC": "Color of the arrows. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "ftArrowY": "Moves the arrows up (negative) or down.",
+ "ftGap": "Space between an arrow and its text.",
+ "ftCta": "Space between the word Previous or Next and the page title.",
+ "ftLblSize": "Font size of the word Previous or Next.",
+ "ftLblWt": "Font weight of the word Previous or Next.",
+ "ftTtlSize": "Font size of the page title.",
+ "ftTtlWt": "Font weight of the page title.",
+ "ftBg": "Background of the copyright row. Saved separately for light and dark.",
+ "ftFg": "Text color of the copyright row. Saved separately for light and dark.",
+ "ftIcon": "Size of the icons in the footer.",
+ "ftPadX": "Space at the left and right ends of the footer row.",
+ "ftPadY": "Space above and below the footer content, which sets its height.",
+ "secGap": "Adds to the space between the five main blocks of the splash page, or takes from it when negative, half above and half below each block. 0 keeps the current spacing, about 7 to 7.5rem. The Protocol section padding adds to it.",
+ "heroMt": "Space above the eyebrow, which pushes the whole hero down from the header.",
+ "heroEbText": "Replaces the eyebrow words while the page is open or the panel remembers it. Nothing is written to the template, and Copy CSS does not include it.",
+ "heroEbSize": "Font size of the eyebrow.",
+ "heroEbWt": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
+ "heroEbLs": "Space added between letters, in em, so it scales with the font size.",
+ "heroEbTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
+ "heroEbC": "Color of the eyebrow. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "heroTText": "Replaces the headline words while the page is open or the panel remembers it. A new line becomes a line break. Nothing is written to the template, and Copy CSS does not include it.",
+ "heroTSize": "Font size of the headline. It keeps its smaller phone size.",
+ "heroTWt": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
+ "heroTLs": "Space added between letters, in em, so it scales with the font size.",
+ "heroTLh": "Line height as a multiple of the font size.",
+ "heroTTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
+ "heroTC": "Color of the headline. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "stBg": "Background of the frame, saved separately for light and dark. Shared with the Major Features and config frames.",
+ "stPad": "Space between the frame edge and its content. The four side paddings follow it until moved.",
+ "stPadS": "Space between the left edge of the frame and its content. Follows Frame padding until moved.",
+ "stPadE": "Space between the right edge of the frame and its content. Follows Frame padding until moved.",
+ "stPadBS": "Space between the top edge of the frame and its content. Follows Frame padding until moved.",
+ "stPadBE": "Space between the bottom edge of the frame and its content. Follows Frame padding until moved.",
+ "stJc": "Places the dropdown and the demo across the demos frame.",
+ "stAi": "Aligns the dropdown and the demo vertically in the demos frame.",
+ "stGap": "Space between the dropdown and the demo.",
+ "stRad": "Corner radius of the frame. Shared with the Major Features and config frames.",
+ "stBdW": "Border width of the frame. 0 removes it. Shared with the Major Features and config frames.",
+ "stBdC": "Border color of the frame. A lightness shift from the frame background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Shared with the Major Features and config frames.",
+ "stFx": "The slow gradient cloud behind the content: none, aurora, aurora-2, lava, mist or swirl. The choice is set on the page only, and Copy CSS does not include it.",
+ "stFxOp": "Opacity of the effect.",
+ "stFxBlur": "Blur of the effect, so its shapes read as soft color.",
+ "stFxRun": "Off pauses the effect in place. The duration slider still moves it to another point of its loop, which helps you find a starting look.",
+ "stFxT": "Scales every effect time, so larger is slower.",
+ "stScrim": "Puts the page background color over the frame background, the effect and the grain together, under the content. 0 shows none of it, and a low value is usually enough to mute all three.",
+ "stGrain": "A still noise layer over the effect and under the content. 0 is off. Past 1 it stays fully opaque and the extra raises its contrast.",
+ "stGrainSz": "Size of the noise tile. Larger is coarser grain.",
+ "stGrainBlur": "Blurs the grain after its amount and size are applied.",
+ "stGrainBl": "How the grain mixes with what is behind it.",
+ "pkBg": "Background of the dropdown button and of the menu that opens under it, saved separately for light and dark, with an opacity slider.",
+ "pkBdW": "Border width of the dropdown button. 0 removes it.",
+ "pkBdC": "Border color of the dropdown button. A lightness shift from the frame background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "pkPadS": "Space inside the dropdown button before its label.",
+ "pkPadE": "Space inside the dropdown button after its chevron. With the start padding it sets the button width.",
+ "pkGap": "Space between the label and the chevron.",
+ "tbFs": "Font size of the dropdown text.",
+ "tbFw": "Font weight of the options that are not selected.",
+ "tbSFw": "Font weight of the selected option.",
+ "tbC": "Color of the options that are not selected. A lightness shift from the frame background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "tbAC": "Color of the selected option. A lightness shift from the frame background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "pfRad": "Corner radius of the demo window.",
+ "pfY": "How far the demo shadow sits below the demo.",
+ "pfBlur": "How soft the demo shadow is.",
+ "pfSp": "How far the demo shadow grows past the demo, or shrinks when negative.",
+ "pfA": "Opacity of the demo shadow.",
+ "tbSlide": "How long each demo stays up before the next one fades in. Applies from the next slide.",
+ "tbFade": "How long one demo takes to fade into the next.",
+ "shAmt": "Strength of the unsharp mask on every recording in both themes: how much of the blurred copy is subtracted. Set on the page only, and Copy CSS does not include it.",
+ "shRad": "Blur size of the unsharp mask. Set on the page only, and Copy CSS does not include it.",
+ "dlFs": "Font size of the label and the download arrow, which is 1em. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "dlFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "dlGap": "Space between the logo or icon, the label and the download arrow. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "dlLogo": "Size of the editor logo or the icon, separate from the font size. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "dlBg": "Background of a resting button. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "dlBdW": "Border width of a resting button. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "dlBdC": "Border color of a resting button. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "dlHBg": "Background while the pointer is over a button. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "dlHBdC": "Border color while the pointer is over a button. Falls back to the resting border until moved.",
+ "dlABg": "Background while a button is pressed. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "dlABdC": "Border color while a button is pressed. Falls back to the resting border until moved.",
+ "featGap": "Space between the three groups: Core Interactions, Agents and Intelligence, and Customization and Extensibility.",
+ "fcPbs": "Space inside every card above its content, for the big and the small cards alike.",
+ "fcPbe": "Space inside every card below its content.",
+ "fcPis": "Space inside every card before its content.",
+ "fcPie": "Space inside every card after its content.",
+ "fcBdW": "Border width of a card, always, not only on hover. 0 removes the border, including the hover border.",
+ "fcHBdC": "Border color of a card while the pointer is over it. A lightness shift from the card color: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Until moved, it is the brand color.",
+ "featCta": "Off hides the Learn more link on every card.",
+ "ctaPadB": "Space above and below the Learn more label inside its pill.",
+ "ctaPadS": "Space before the Learn more label inside its pill.",
+ "ctaPadE": "Space after the Learn more arrow inside its pill.",
+ "ctaFs": "Font size of the Learn more link.",
+ "ctaFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
+ "ctaC": "Text color of Learn more. A lightness shift from the card color: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Replaces the brand color once moved.",
+ "ctaHC": "Text color of Learn more while its card is hovered. A lightness shift from the card color: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "ctaGap": "Space between the Learn more label and its arrow.",
+ "ctaRad": "Corner radius of the Learn more pill.",
+ "ctaBg": "Background of the Learn more pill. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. 0 makes it transparent. Until moved, it is the brand tint.",
+ "ctaHBg": "Background of the Learn more pill while its card is hovered. A lightness shift from the page background, as above. 0 makes it transparent. Until moved, it is the brand tint.",
+ "cbSelW": "Border width of the selected config button. This is the only setting the config buttons keep for themselves: the rest is in Page sections, CTA buttons.",
+ "cbSelC": "Border color of the selected config button. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "cbCustW": "Border width of the dashed outline around Agents, Commands, Tools and Plugins.",
+ "cbCustC": "Border color of that dashed outline. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "cfPadI": "Space at the left and right of each of the two cells, the text and the config window.",
+ "cfPadB": "Space above and below each of the two cells.",
+ "cfAi": "Places the config window across the row and the text inside its cell: center, or flex-start for the top.",
+ "cfCardBg": "Background of the text cell, a full-height half of the frame with no corner radius of its own. Saved separately for light and dark, with an opacity slider.",
+ "cfCardOp": "Opacity of the text cell background. 0 means no card.",
+ "cfCardPadE": "Space on the end side of the text cell, so its text can run shorter. Follows Cell padding inline until moved.",
+ "ebFs": "Font size of the secondary eyebrow: the line above each config slide title, Free and Open Source, and Made possible by our contributors.",
+ "ebFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works. Applies to every secondary eyebrow.",
+ "ebSt": "Normal, italic or oblique. Applies to every secondary eyebrow.",
+ "ebLs": "Space added between letters, in em, so it scales with the font size. Applies to every secondary eyebrow.",
+ "ebLh": "Line height as a multiple of the font size. Applies to every secondary eyebrow.",
+ "ebTt": "How the text is capitalized: none, uppercase, lowercase or capitalize. Applies to every secondary eyebrow.",
+ "ebC": "Color of every secondary eyebrow. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Replaces the brand color once moved.",
+ "ebMb": "Space between a secondary eyebrow and what follows it.",
+ "arrSize": "Size of the previous and next buttons at the top right of the text cell.",
+ "arrTop": "Distance of the arrows from the top edge of the cell.",
+ "arrRight": "Distance of the arrows from the right edge of the cell.",
+ "arrGap": "Space between the two arrow buttons.",
+ "arrRad": "Corner radius of the arrow buttons. The default makes them round.",
+ "arrBg": "Background of the arrow buttons, saved separately for light and dark, with alpha.",
+ "arrBdW": "Border width of the arrow buttons.",
+ "arrBdC": "Border color of the arrow buttons. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "arrC": "Color of the arrow icons. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "cfCodeW": "Maximum width of the config window.",
+ "cfCodeFs": "Font size of the code in the config window.",
+ "h2Fs": "Font size of the section headings and Join the Community.",
+ "h2Fw": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
+ "h2St": "Normal, italic or oblique.",
+ "h2Ls": "Space added between letters, in em, so it scales with the font size.",
+ "h2Lh": "Line height as a multiple of the font size.",
+ "h2Tt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
+ "h2C": "Color of the section headings and Join the Community. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "h3Fs": "Font size of the title of each config slide and the group names of Major Features.",
+ "h3Fw": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
+ "h3St": "Normal, italic or oblique.",
+ "h3Ls": "Space added between letters, in em, so it scales with the font size.",
+ "h3Lh": "Line height as a multiple of the font size.",
+ "h3Tt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
+ "h3C": "Color of the title of each config slide and the group names of Major Features. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "whPt": "Space above the whole protocol section.",
+ "whPb": "Space below the whole protocol section.",
+ "whImg": "Width of the diagram column as a share. 1 and 1 is half each, 2 and 1 gives the diagram twice the width. Below 900px the columns stack and shares no longer apply.",
+ "whTxt": "Width of the list column as a share, against the diagram column.",
+ "whGap": "Space between the list and the diagram.",
+ "whAi": "How the list and the diagram line up vertically.",
+ "whScale": "Shrinks or grows the diagram inside its column.",
+ "whImgTy": "Moves the diagram up (negative) or down without changing the layout.",
+ "whItemGap": "Space between the five reasons.",
+ "whPis": "Pushes the whole list away from the left edge, towards the diagram.",
+ "whTy": "Moves the list up (negative) or down without changing the layout.",
+ "trMt": "Space between the demos and the row of logo tiles.",
+ "trMb": "Space below the row of logo tiles.",
+ "trGap": "Space between the eyebrow and the tiles.",
+ "trW": "Width of the row as a share of the page container. The four tiles split it evenly and the logos shrink to fit.",
+ "trLogoH": "The most height a logo can take.",
+ "trPadB": "Space above and below the logo inside its tile.",
+ "trPadI": "Space at the left and right of the logo inside its tile.",
+ "trLogoOp": "Opacity of the logos.",
+ "trText": "Replaces the eyebrow words while the page is open or the panel remembers it. Copy CSS does not include it.",
+ "trFs": "Font size of the eyebrow.",
+ "trFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
+ "trSt": "Normal, italic or oblique.",
+ "trLs": "Space added between letters, in em, so it scales with the font size.",
+ "trLh": "Line height as a multiple of the font size.",
+ "trTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
+ "trC": "Color of the eyebrow. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "cmBFs": "Font size of the paragraph under the Join the Community headline.",
+ "cmBFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
+ "cmBSt": "Normal, italic or oblique.",
+ "cmBLs": "Space added between letters, in em, so it scales with the font size.",
+ "cmBLh": "Line height as a multiple of the font size.",
+ "cmBTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
+ "cmBC": "Color of that paragraph. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Replaces the default gray once moved.",
+ "cmBW": "Maximum width of the paragraph, so its lines wrap sooner or later.",
+ "cmBMb": "Space between the paragraph and the buttons.",
+ "cmBtnGap": "Space between the Star, Sponsor and Slack buttons. How the buttons look is set in Page sections, CTA buttons.",
+ "cmGap": "Space between the two halves of the section: the Free and Open Source eyebrow, headline, paragraph and buttons above, and the contributors and the Built with Clojure line below.",
+ "cmAv": "Size of each contributor avatar.",
+ "cmAvGap": "Space between avatars in the scrolling row.",
+ "cmAvDur": "Time one full pass of the avatar row takes. Larger is slower.",
+ "cmCGap": "Margin below the whole contributors block (its eyebrow and the avatar row), which is the space before the Built with Clojure line.",
+ "cmLFs": "Font size of the Built with Clojure line.",
+ "cmLFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
+ "cmLSt": "Normal, italic or oblique.",
+ "cmLLs": "Space added between letters, in em, so it scales with the font size.",
+ "cmLLh": "Line height as a multiple of the font size.",
+ "cmLTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
+ "cmLC": "Color of that line, not of its links. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Replaces the default gray once moved.",
+ "btnPb": "Space above and below the label inside a button, in em, so it scales with the font size. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "btnPis": "Space before the content inside a button, in em. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "btnPie": "Space after the content inside a button, in em. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "btnRad": "Corner radius. The default makes the buttons fully round. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
+ "demW": "Width of the demo window, the screenshot with its title bar. Its height follows. It is the most the window can take: it shrinks when the frame is narrower, so to go bigger also lower the Frame padding, the dropdown gap, or raise Landing page, Page width.",
+ "subFs": "Font size of the subtitle, the sentence under a section title. Follows the H4 size until moved. Applies to the sentence under A protocol-first approach, Major Features and One Config To LLM Them All.",
+ "subFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works. Applies to the sentence under A protocol-first approach, Major Features and One Config To LLM Them All.",
+ "subSt": "Normal, italic or oblique. Applies to the sentence under A protocol-first approach, Major Features and One Config To LLM Them All.",
+ "subLs": "Space added between letters, in em, so it scales with the font size. Applies to the sentence under A protocol-first approach, Major Features and One Config To LLM Them All.",
+ "subLh": "Line height as a multiple of the font size. Applies to the sentence under A protocol-first approach, Major Features and One Config To LLM Them All.",
+ "subTt": "How the text is capitalized: none, uppercase, lowercase or capitalize. Applies to the sentence under A protocol-first approach, Major Features and One Config To LLM Them All.",
+ "subC": "Color of the subtitle. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Replaces the default gray once moved.",
+ "subW": "Maximum width of the subtitle, so its lines wrap sooner or later. A line break in the text still applies.",
+ "subMb": "Space between the subtitle and the content under it.",
+ "fcGap": "The least space between a card copy and its Learn more link. The copy takes the spare height, so the link stays at the bottom edge of every card whatever the copy length.",
+ "subMt": "Space between the section title and the subtitle, which pushes the subtitle down from the heading. It adds to the 0.5rem margin the heading already has below it.",
+ "pkPt": "Space above the dropdown, which nudges it down. Use it with Align items set to flex-start in the Frame heading to place the dropdown part way down the frame. At 0 its top edge lines up with the top of the demo window.",
+ "tileGap": "Space between tiles, shared by the Trusted by tiles and the Major Features cards, as the column gap and the row gap.",
+ "tileRad": "Corner radius of every tile: the Trusted by tiles and the Major Features cards.",
+ "tileBg": "Background of every tile. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Tiles are the Trusted by logos and the Major Features cards.",
+ "tileHBg": "Background of a tile while the pointer is over it. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Shared by the Trusted by tiles and the Major Features cards.",
+ "fcBg": "Off removes the card background, and the hover background too, so the cards sit straight on the page. On uses the shared tile background (Landing page, Tiles).",
+ "fcShadow": "Off removes the shadow that appears under a card while the pointer is over it.",
+ "fcIcon": "Size of the icon box above each card title. The glyph inside is 60% of it.",
+ "fcIconOp": "Opacity of the tinted background behind each icon. 0 makes it transparent and leaves only the glyph.",
+ "featLblMb": "Space between the summary under a group heading and the row of cards under it.",
+ "fcTitleMb": "Space below the title, which pushes the copy down away from it.",
+ "docsW": "Maximum width of the docs pages. The header, the docs body and the footer use it so their left edges line up. The splash page has its own width, in Landing page, Page width.",
+ "h4Fs": "Font size of H4, the title of a Major Features card. The subtitle size follows it until moved too.",
+ "h4Fw": "Font weight. Inter is a variable font, so any value from 100 to 900 works. The Major Features card titles follow it until their own settings move.",
+ "h4St": "Normal, italic or oblique. The Major Features card titles follow it until their own settings move.",
+ "h4Ls": "Space added between letters, in em, so it scales with the font size. The Major Features card titles follow it until their own settings move.",
+ "h4Lh": "Line height as a multiple of the font size. The Major Features card titles follow it until their own settings move.",
+ "h4Tt": "How the text is capitalized: none, uppercase, lowercase or capitalize. The Major Features card titles follow it until their own settings move.",
+ "h4C": "Color of H4. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. The Major Features card titles follow it until their own settings move.",
+ "fcTFs": "Font size of a card title. Follows the H4 size (Section titles) until moved.",
+ "fcTFw": "Font weight of a card title, for a bolder or lighter title than the H4. Follows the H4 weight until moved.",
+ "fcTSt": "Font style of a card title. Follows the H4 until moved.",
+ "fcTLs": "Letter spacing of a card title. Follows the H4 until moved.",
+ "fcTLh": "Line height of a card title. Follows the H4 until moved.",
+ "fcTTt": "Text transform of a card title. Follows the H4 until moved.",
+ "fcTC": "Color of a card title. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Follows the H4 until moved.",
+ "fcMinH": "Least height of a card, so every card has about the same shape. A card with more copy grows past it.",
+ "featSumGap": "Space between a group heading (Core Interactions and so on) and the one-sentence summary under it.",
+ "fcTitleMt": "Space above the title, which pushes the icon up away from it."
+};
+  var SHOT_INFO = {"sat": "Saturation of this recording in the light theme, after the invert. The dark theme applies no filter.", "hue": "Hue rotation of this recording in the light theme. Moves its colors back after the invert.", "br": "Brightness of this recording in the light theme.", "ct": "Contrast of this recording in the light theme."};
 
   var state = load();
+  // The header gutter replaced the header padding, whose saved values meant something else, so it has a new key
   var style = document.createElement('style');
   style.id = 'eca-dev-overrides';
   document.head.appendChild(style);
@@ -576,7 +1016,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     captureText();
     Object.keys(NUMS).forEach(function (k) { defaults.num[k] = NUMS[k].text ? (origText[k] || '') : NUMS[k].def; });
     var cont = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eca-container'));
-    if (cont) defaults.num.container = cont;
+    if (cont) { defaults.num.container = cont; defaults.num.docsW = cont; }
     var art = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--eca-content-width'));
     if (art) defaults.num.article = art;
     var inner = document.querySelector('.md-content__inner.md-typeset');
@@ -590,6 +1030,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       });
       var hero = document.querySelector('.eca-hero');
       defaults.color[s].heroBg = hero ? toHex(getComputedStyle(hero).backgroundColor) : '#ffffff';
+      defaults.color[s].cardBg = probe('--eca-bg-card');
       var stg = document.querySelector('.eca-editors__stage');
       defaults.color[s].stageBg = stg ? toHex(getComputedStyle(stg).backgroundColor) : '#ffffff';
       var hd = document.querySelector('.eca-header');
@@ -606,9 +1047,10 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
 
   // The override rules. A group emits nothing until one of its settings changes.
   function css() {
-    var out = [], p = num('headerPad'), px = num('headerPadX');
+    var out = [], p = num('headerPad'), px = num('hdrGutter');
     if (numDirty('article')) out.push(':root{--eca-content-width:' + num('article') + 'px}');
-    if (numDirty('container')) out.push(':root{--eca-container:' + num('container') + 'rem}');
+    if (numDirty('docsW')) out.push(':root{--eca-container:' + num('docsW') + 'rem}');
+    if (numDirty('container')) out.push('body:has(.eca-hero){--eca-container:' + num('container') + 'rem}');
     if (numDirty('headerPad')) {
       var h = 'calc(2.6rem + ' + 2 * p + 'rem)';
       out.push('.eca-header .md-header__inner{padding-block:' + p + 'rem!important;min-height:' + h + '!important}');
@@ -624,7 +1066,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       if (numDirty(m[0])) out.push('.md-header.eca-header{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
     if (numDirty('hlGap')) out.push(':root{--eca-header-link-icon-gap:' + num('hlGap') + 'px}');
-    if (numDirty('headerPadX')) out.push('.eca-header .md-header__inner{padding-inline:' + px + 'rem!important}');
+    if (numDirty('hdrGutter')) out.push(':root{--eca-header-px:' + px + 'rem}');
     if (['scrollC', 'scrollHC', 'polVar', 'scrollW', 'scrollGap', 'pageW', 'pageGap'].some(numDirty)) {
       var W = num('scrollW'), G = num('scrollGap');
       out.push('*{scrollbar-width:auto!important;scrollbar-color:auto!important}');
@@ -690,16 +1132,21 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
     // Hero contrasts: the hero background shifted darker on a light one and lighter on a dark one
-    [['heroEbC', '--eca-hero-eb-c'], ['heroTC', '--eca-hero-t-c'], ['trC', '--eca-tr-t-c'], ['trBg', '--eca-tr-tile-bg']].forEach(function (m) {
+    [['heroEbC', '--eca-hero-eb-c'], ['heroTC', '--eca-hero-t-c'], ['trC', '--eca-tr-t-c']].forEach(function (m) {
       if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
-        var bg = defaults.color[sc].heroBg || '#ffffff';
+        var bg = state.c[sc].bg || defaults.color[sc].heroBg || '#ffffff';
         var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
         var onDark = lum < 0.5;
         var c = num(m[0]) * (onDark ? num('polVar') : 1);
         var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-hero';
         out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * c) + '}');
       });
+    });
+    if (numDirty('pkPt')) out.push(':root{--eca-pick-pt:' + num('pkPt') + 'rem}');
+    if (numDirty('demW')) out.push(':root{--eca-demo-w:' + num('demW') + 'rem}');
+    [['btnPb', '--eca-dl-pad-b', 'em'], ['btnPis', '--eca-dl-pad-is', 'em'], ['btnPie', '--eca-dl-pad-ie', 'em'], ['btnRad', '--eca-dl-rad', 'px']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
     [['dlFs', '--eca-dl-fs', 'px'], ['dlFw', '--eca-dl-fw', ''], ['dlGap', '--eca-dl-gap', 'rem'], ['dlLogo', '--eca-dl-logo', 'px'], ['dlBdW', '--eca-dl-bd-w', 'px']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
@@ -710,13 +1157,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
               ['dlABg', '--eca-dl-active-bg'], ['dlABdC', '--eca-dl-active-bd-c']];
     if (DL.some(function (m) { return numDirty(m[0]); })) {
       ['light', 'dark'].forEach(function (sc) {
-        var bg = defaults.color[sc].heroBg || '#ffffff';
+        var bg = state.c[sc].bg || defaults.color[sc].heroBg || '#ffffff';
         var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
         var onDark = lum < 0.5, d = [];
         DL.forEach(function (m) {
           if (numDirty(m[0])) d.push(m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(m[0]) * (onDark ? num('polVar') : 1)));
         });
-        var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-hero';
+        // On the body, not the hero: the buttons of One Config To LLM Them All use these colors too
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
         if (d.length) out.push(sel + '{' + d.join(';') + '}');
       });
     }
@@ -727,7 +1175,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     if (numDirty('stBdC')) {
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].stBg || defaults.color[sc].stageBg || '#ffffff';
-        var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-editors__stage';
+        var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-frame';
         out.push(sel + '{--eca-stage-bd-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('stBdC') * (sc === 'dark' ? num('polVar') : 1)) + '}');
       });
     }
@@ -739,10 +1187,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     });
     if (numDirty('stJc')) out.push(':root{--eca-stage-jc:' + num('stJc') + '}');
     if (numDirty('stGap')) out.push(':root{--eca-stage-gap:' + num('stGap') + 'rem}');
-    if (numDirty('pkLblPb')) out.push(':root{--eca-pklbl-pb:' + num('pkLblPb') + 'rem}');
-    if (numDirty('pkLblFs')) out.push(':root{--eca-pklbl-fs:' + num('pkLblFs') + 'px}');
-    if (numDirty('pkLblFw')) out.push(':root{--eca-pklbl-fw:' + num('pkLblFw') + '}');
-    if (numDirty('pkLblSt')) out.push(':root{--eca-pklbl-st:' + num('pkLblSt') + '}');
     if (numDirty('stPadBS')) out.push(':root{--eca-stage-pad-bs:' + num('stPadBS') + 'px}');
     if (numDirty('stPadBE')) out.push(':root{--eca-stage-pad-be:' + num('stPadBE') + 'px}');
     // Off pauses the effect where it is. The duration still moves it to another point of its loop
@@ -750,14 +1194,158 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     // Above 1 the layer is fully opaque and the rest raises its contrast
     if (numDirty('stGrain')) out.push(':root{--eca-grain-op:' + Math.min(1, num('stGrain')) + ';--eca-grain-boost:' + Math.max(1, num('stGrain')) + '}');
     if (numDirty('stGrainSz')) out.push(':root{--eca-grain-size:' + num('stGrainSz') + 'px}');
+    if (numDirty('stScrim')) out.push(':root{--eca-fx-scrim:' + num('stScrim') + '}');
+    if (numDirty('stGrainBlur')) out.push(':root{--eca-grain-blur:' + num('stGrainBlur') + 'px}');
     if (numDirty('stGrainBl')) out.push(':root{--eca-grain-blend:' + num('stGrainBl') + '}');
-    [['trW', '--eca-tr-w', '%'], ['trLogoH', '--eca-tr-logo-h', 'px'], ['trMt', '--eca-tr-mt', 'rem'], ['trMb', '--eca-tr-mb', 'rem'], ['trGap', '--eca-tr-gap', 'rem'], ['trTGap', '--eca-tr-tile-gap', 'rem'],
-     ['trPadB', '--eca-tr-pad-b', 'rem'], ['trPadI', '--eca-tr-pad-i', 'rem'], ['trRad', '--eca-tr-radius', 'px'],
+    [['secGap', '--eca-sec-gap-x', 'rem'], ['whPt', '--eca-why-pt', 'rem'], ['whPb', '--eca-why-pb', 'rem'], ['whImg', '--eca-why-img', 'fr'], ['whTxt', '--eca-why-txt', 'fr'],
+     ['whGap', '--eca-why-gap', 'rem'], ['whAi', '--eca-why-ai', ''], ['whScale', '--eca-why-scale', ''],
+     ['whItemGap', '--eca-why-item-gap', 'rem'], ['whPis', '--eca-why-adv-pis', 'rem'], ['whTy', '--eca-why-adv-ty', 'rem'], ['whImgTy', '--eca-why-img-ty', 'rem']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    [['trW', '--eca-tr-w', '%'], ['trLogoH', '--eca-tr-logo-h', 'px'], ['trMt', '--eca-tr-mt', 'rem'], ['trMb', '--eca-tr-mb', 'rem'], ['trGap', '--eca-tr-gap', 'rem'],
+     ['trPadB', '--eca-tr-pad-b', 'rem'], ['trPadI', '--eca-tr-pad-i', 'rem'],
      ['trLogoOp', '--eca-tr-logo-op', ''], ['trFs', '--eca-tr-t-size', 'px'], ['trFw', '--eca-tr-t-weight', ''],
      ['trSt', '--eca-tr-t-style', ''], ['trLs', '--eca-tr-t-ls', 'em'], ['trLh', '--eca-tr-t-lh', ''],
      ['trTt', '--eca-tr-t-tt', '']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
+    [['h2Fs', '--eca-h2-size', 'rem'], ['h2Fw', '--eca-h2-weight', ''], ['h2St', '--eca-h2-style', ''], ['h2Ls', '--eca-h2-ls', 'em'],
+     ['h2Lh', '--eca-h2-lh', ''], ['h2Tt', '--eca-h2-tt', '']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    if (numDirty('h2C')) {
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].bg || defaults.color[sc].bg;
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{--eca-h2-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('h2C') * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    }
+    if (numDirty('cfPadI')) out.push(':root{--eca-cfg-pad-i:' + num('cfPadI') + 'px}');
+    if (numDirty('cfPadB')) out.push(':root{--eca-cfg-pad-b:' + num('cfPadB') + 'px}');
+    [['fcGap', '--eca-fc-gap', 'rem'], ['ctaPadB', '--eca-cta-pad-b', 'rem'], ['ctaPadS', '--eca-cta-pad-s', 'rem'], ['ctaPadE', '--eca-cta-pad-e', 'rem'],
+     ['ctaFs', '--eca-cta-fs', 'rem'], ['ctaFw', '--eca-cta-fw', ''], ['ctaGap', '--eca-cta-gap', 'rem'],
+     ['ctaRad', '--eca-cta-radius', 'px']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    [['ctaBg', '--eca-cta-bg'], ['ctaHBg', '--eca-cta-hover-bg'], ['ctaC', '--eca-cta-c'], ['ctaHC', '--eca-cta-hover-c']].forEach(function (m) {
+      if (!numDirty(m[0])) return;
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].bg || defaults.color[sc].bg || defaults.color[sc].cardBg || '#ffffff';
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        // A background at 0 is no background at all: transparent, not the page color
+        if (m[1].indexOf('bg') > 0 && num(m[0]) === 0) { out.push(sel + '{' + m[1] + ':transparent}'); return; }
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    });
+    if (!num('fcBg')) out.push(':root{--eca-fc-bg:transparent;--eca-fc-hbg:transparent}');
+    if (!num('fcShadow')) out.push(':root{--eca-fc-shadow:none}');
+    if (numDirty('fcTitleMt')) out.push(':root{--eca-fc-title-mt:' + num('fcTitleMt') + 'rem}');
+    if (numDirty('fcTitleMb')) out.push(':root{--eca-fc-title-mb:' + num('fcTitleMb') + 'rem}');
+    if (numDirty('fcIcon')) out.push(':root{--eca-fc-icon:' + num('fcIcon') + 'px}');
+    if (numDirty('fcIconOp')) out.push(':root{--eca-fc-icon-op:' + num('fcIconOp') + '}');
+    if (numDirty('featSumGap')) out.push(':root{--eca-feat-sum-gap:' + num('featSumGap') + 'rem}');
+    if (numDirty('featLblMb')) out.push(':root{--eca-feat-lbl-mb:' + num('featLblMb') + 'rem}');
+    if (numDirty('tileGap')) out.push(':root{--eca-tile-gap:' + num('tileGap') + 'px}');
+    if (numDirty('tileRad')) out.push(':root{--eca-tile-radius:' + num('tileRad') + 'px}');
+    // Tile backgrounds: shifted from the page background, on the body so the feature cards get them too
+    [['tileBg', '--eca-tile-bg'], ['tileHBg', '--eca-tile-hover-bg']].forEach(function (m) {
+      if (!numDirty(m[0])) return;
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].bg || defaults.color[sc].heroBg || '#ffffff';
+        var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
+        var onDark = lum < 0.5;
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(m[0]) * (onDark ? num('polVar') : 1)) + '}');
+      });
+    });
+    [['fcPbs', '--eca-fc-pbs', 'rem'], ['fcPbe', '--eca-fc-pbe', 'rem'], ['fcPis', '--eca-fc-pis', 'rem'], ['fcPie', '--eca-fc-pie', 'rem'],
+     ['fcBdW', '--eca-fc-bd-w', 'px']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    if (numDirty('fcHBdC')) {
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = defaults.color[sc].cardBg || '#ffffff';
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{--eca-fc-hbd-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('fcHBdC') * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    }
+    if (!num('featCta')) out.push('.eca-feature--hero__link,.eca-feature__link{display:none}');
+    [['arrSize', '--eca-arr-size', 'px'], ['arrTop', '--eca-arr-top', 'px'], ['arrRight', '--eca-arr-right', 'px'],
+     ['arrGap', '--eca-arr-gap', 'px'], ['arrRad', '--eca-arr-radius', 'px'], ['arrBdW', '--eca-arr-bd-w', 'px']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    [['arrBdC', '--eca-arr-bd-c'], ['arrC', '--eca-arr-c']].forEach(function (m) {
+      if (!numDirty(m[0])) return;
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].bg || defaults.color[sc].bg;
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    });
+    if (numDirty('featGap')) out.push(':root{--eca-feat-gap:' + num('featGap') + 'rem}');
+    if (numDirty('cbSelW')) out.push(':root{--eca-dot-sel-w:' + num('cbSelW') + 'px}');
+    if (numDirty('cbCustW')) out.push(':root{--eca-cust-bd-w:' + num('cbCustW') + 'px}');
+    [['cbSelC', '--eca-dot-sel-c'], ['cbCustC', '--eca-cust-bd-c']].forEach(function (m) {
+      if (!numDirty(m[0])) return;
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].bg || defaults.color[sc].bg;
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    });
+    if (numDirty('cfAi')) out.push(':root{--eca-cfg-ai:' + num('cfAi') + '}');
+    if (numDirty('cfCodeW')) out.push(':root{--eca-cfg-code-w:' + num('cfCodeW') + 'rem}');
+    if (numDirty('cfCardOp')) out.push(':root{--eca-card-op:' + num('cfCardOp') + '}');
+    [['ebFs', '--eca-eb-size', 'px'], ['ebFw', '--eca-eb-weight', ''], ['ebSt', '--eca-eb-style', ''], ['ebLs', '--eca-eb-ls', 'em'],
+     ['ebLh', '--eca-eb-lh', ''], ['ebTt', '--eca-eb-tt', ''], ['ebMb', '--eca-eb-mb', 'rem']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    if (numDirty('ebC')) {
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].bg || defaults.color[sc].bg;
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{--eca-eb-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('ebC') * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    }
+    [['h4Fs', '--eca-h4-size', 'rem'], ['h4Fw', '--eca-h4-weight', ''], ['h4St', '--eca-h4-style', ''], ['h4Ls', '--eca-h4-ls', 'em'],
+     ['h4Lh', '--eca-h4-lh', ''], ['h4Tt', '--eca-h4-tt', ''],
+     ['fcTFs', '--eca-fc-t-size', 'rem'], ['fcTFw', '--eca-fc-t-weight', ''], ['fcTSt', '--eca-fc-t-style', ''], ['fcTLs', '--eca-fc-t-ls', 'em'],
+     ['fcTLh', '--eca-fc-t-lh', ''], ['fcTTt', '--eca-fc-t-tt', ''], ['fcMinH', '--eca-fc-minh', 'px']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    [['subFs', '--eca-sub-size', 'rem'], ['subFw', '--eca-sub-weight', ''], ['subSt', '--eca-sub-style', ''], ['subLs', '--eca-sub-ls', 'em'],
+     ['subLh', '--eca-sub-lh', ''], ['subTt', '--eca-sub-tt', ''], ['subW', '--eca-sub-w', 'rem'], ['subMt', '--eca-sub-mt', 'rem'], ['subMb', '--eca-sub-mb', 'rem']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    [['cmBFs', '--eca-cm-b-size', 'rem'], ['cmBFw', '--eca-cm-b-weight', ''], ['cmBSt', '--eca-cm-b-style', ''], ['cmBLs', '--eca-cm-b-ls', 'em'],
+     ['cmBLh', '--eca-cm-b-lh', ''], ['cmBTt', '--eca-cm-b-tt', ''], ['cmBW', '--eca-cm-b-w', 'rem'], ['cmBMb', '--eca-cm-b-mb', 'rem'],
+     ['cmBtnGap', '--eca-cm-btn-gap', 'rem'],
+     ['cmGap', '--eca-cm-gap', 'rem'], ['cmAv', '--eca-cm-av', 'px'], ['cmAvGap', '--eca-cm-av-gap', 'rem'], ['cmAvDur', '--eca-cm-av-dur', 's'],
+     ['cmCGap', '--eca-cm-c-gap', 'rem'], ['cmLFs', '--eca-cm-l-size', 'rem'], ['cmLFw', '--eca-cm-l-weight', ''], ['cmLSt', '--eca-cm-l-style', ''],
+     ['cmLLs', '--eca-cm-l-ls', 'em'], ['cmLLh', '--eca-cm-l-lh', ''], ['cmLTt', '--eca-cm-l-tt', '']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    [['cmBC', '--eca-cm-b-c'], ['cmLC', '--eca-cm-l-c'], ['subC', '--eca-sub-c'], ['h4C', '--eca-h4-c'], ['fcTC', '--eca-fc-t-c']].forEach(function (m) {
+      if (!numDirty(m[0])) return;
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].bg || defaults.color[sc].bg;
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    });
+    if (numDirty('cfCardPadE')) out.push(':root{--eca-card-pad-e:' + num('cfCardPadE') + 'px}');
+    if (numDirty('cfCodeFs')) out.push(':root{--eca-cfg-code-fs:' + num('cfCodeFs') + 'rem}');
+    [['h3Fs', '--eca-h3-size', 'rem'], ['h3Fw', '--eca-h3-weight', ''], ['h3St', '--eca-h3-style', ''], ['h3Ls', '--eca-h3-ls', 'em'],
+     ['h3Lh', '--eca-h3-lh', ''], ['h3Tt', '--eca-h3-tt', '']].forEach(function (m) {
+      if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
+    });
+    if (numDirty('h3C')) {
+      ['light', 'dark'].forEach(function (sc) {
+        var bg = state.c[sc].bg || defaults.color[sc].bg;
+        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+        out.push(sel + '{--eca-h3-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('h3C') * (sc === 'dark' ? num('polVar') : 1)) + '}');
+      });
+    }
     if (numDirty('stPadS')) out.push(':root{--eca-stage-pad-s:' + num('stPadS') + 'px}');
     if (numDirty('stPadE')) out.push(':root{--eca-stage-pad-e:' + num('stPadE') + 'px}');
     if (numDirty('pkBdW')) out.push(':root{--eca-pick-bd-w:' + num('pkBdW') + 'px}');
@@ -782,7 +1370,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     }
     if (numDirty('tbSlide')) out.push(':root{--eca-slide:' + num('tbSlide') + 's}');
     if (numDirty('tbFade')) out.push(':root{--eca-fade:' + num('tbFade') + 's}');
-    [['tbC', '--eca-tab-c'], ['tbAC', '--eca-tab-ac'], ['pkLblC', '--eca-pklbl-c']].forEach(function (m) {
+    [['tbC', '--eca-tab-c'], ['tbAC', '--eca-tab-ac']].forEach(function (m) {
       if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
         var bg = defaults.color[sc].stageBg || '#ffffff';
@@ -817,13 +1405,15 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     if (numDirty('bodyFs')) out.push('.md-content__inner.md-typeset{font-size:' + num('bodyFs') + 'rem!important}');
     ['light', 'dark'].forEach(function (s) {
       var c = state.c[s], d = [];
-      if (c.bg) d.push('--md-default-bg-color:' + c.bg);
+      if (c.bg) d.push('--md-default-bg-color:' + c.bg, '--eca-bg-primary:' + c.bg, '--eca-hero-bg:' + c.bg);
       if (c.fg) d.push('--md-default-fg-color:' + c.fg, '--md-typeset-color:' + c.fg);
       if (c.heading) d.push('--eca-heading-fg-color:' + c.heading);
       if (c.nav) d.push('--eca-nav-fg-color:' + c.nav);
       if (c.ftBg) d.push('--eca-footer-bg:' + c.ftBg);
       if (c.ftFg) d.push('--eca-footer-fg:' + c.ftFg);
       if (c.stBg) d.push('--eca-stage-bg:' + c.stBg);
+      if (c.cfCardBg) d.push('--eca-card-bg:' + c.cfCardBg);
+      if (c.arrBg) d.push('--eca-arr-bg:' + c.arrBg);
       if (c.pkBg) d.push('--eca-pick-bg:' + c.pkBg);
       if (c.ftBdC) d.push('--eca-footer-border-c:' + c.ftBdC);
       if (d.length) {
@@ -843,8 +1433,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       sm.setAttribute('k2', 1 + a); sm.setAttribute('k3', -a);
       sb.setAttribute('stdDeviation', num('shRad'));
     }
-    var stage = document.querySelector('.eca-editors__stage');
-    if (stage) stage.setAttribute('data-fx', num('stFx'));
+    Array.prototype.forEach.call(document.querySelectorAll('.eca-frame'), function (f) { f.setAttribute('data-fx', num('stFx')); });
     refresh();
   }
 
@@ -853,9 +1442,146 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     return (+v).toFixed(dec) + NUMS[k].unit;
   }
 
+  // The value beside a slider. A value in rem also shows its pixels, at the page's root font size, in a dimmer color
+  function showOut(out, k, v) {
+    out.textContent = fmt(k, v);
+    if (NUMS[k].unit !== 'rem') return;
+    var px = +v * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+    var sp = document.createElement('span');
+    sp.className = 'd-px';
+    sp.textContent = ' (' + (+px.toFixed(1)) + 'px)';
+    out.appendChild(sp);
+  }
+
+  // Wraps a row's name with an info icon. Its description comes from INFO, or SHOT_INFO for a recording filter
+  function infoText(k) {
+    return k.indexOf('rec_') === 0 ? SHOT_INFO[k.slice(k.lastIndexOf('_') + 1)] : INFO[k];
+  }
+
+  var INFO_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v3.8" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".85" fill="currentColor" stroke="none"/></svg>';
+  var infoPop = null, infoFor = null;
+
+  function closeInfo() {
+    if (infoFor) infoFor.removeAttribute('aria-describedby');
+    infoFor = null;
+    if (infoPop) infoPop.hidden = true;
+  }
+
+  // One popover for every icon: to the right of the name, or to the left when there is no room
+  function openInfo(btn) {
+    if (!infoPop) {
+      infoPop = document.createElement('div');
+      infoPop.className = 'd-info-pop'; infoPop.id = 'd-info-pop'; infoPop.setAttribute('role', 'tooltip'); infoPop.hidden = true;
+      host.appendChild(infoPop);
+    }
+    closeInfo();
+    infoPop.textContent = btn.getAttribute('data-text');
+    infoPop.hidden = false;
+    var lbl = btn.parentNode.getBoundingClientRect(), ic = btn.getBoundingClientRect(), pw = infoPop.offsetWidth, ph = infoPop.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    var x = ic.right + 8;
+    if (x + pw > vw - 4) x = lbl.left - pw - 8;
+    x = Math.max(4, x);
+    var y = Math.max(4, Math.min(vh - ph - 4, ic.top + ic.height / 2 - ph / 2));
+    infoPop.style.left = x + 'px'; infoPop.style.top = y + 'px';
+    btn.setAttribute('aria-describedby', infoPop.id);
+    infoFor = btn;
+  }
+
+  function withInfo(row, k) {
+    var label = row.querySelector('label'), text = infoText(k);
+    var wrap = document.createElement('span');
+    wrap.className = 'd-lbl';
+    label.parentNode.insertBefore(wrap, label);
+    wrap.appendChild(label);
+    if (!text) return row;
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'd-info'; btn.innerHTML = INFO_ICON;
+    btn.setAttribute('data-text', text);
+    btn.setAttribute('aria-label', 'About ' + label.textContent);
+    btn.addEventListener('mouseenter', function () { openInfo(btn); });
+    btn.addEventListener('focus', function () { openInfo(btn); });
+    btn.addEventListener('mouseleave', closeInfo);
+    btn.addEventListener('blur', closeInfo);
+    wrap.appendChild(btn);
+    return row;
+  }
+
+  // Fills one tab or nested tab. A 'sub' tab turns each heading of its settings into a nested tab
+  function fillTab(tab, path, pane) {
+    var target = pane, subsEl = null, body = null;
+    if (tab[2] === 'sub') {
+      subsEl = document.createElement('div');
+      subsEl.className = 'd-subtabs'; subsEl.setAttribute('role', 'tablist');
+      pane.appendChild(subsEl);
+    }
+    tab[1].forEach(function (k) {
+      if (k === '@shots') { (body || target).appendChild(shotsGrid()); return; }
+      if (k.charAt(0) === '#') {
+        if (subsEl) {
+          var name = k.slice(1);
+          body = null;
+          target = document.createElement('div');
+          target.className = 'd-subpane'; target.setAttribute('data-sub', name);
+          var sb = document.createElement('button');
+          sb.type = 'button'; sb.className = 'd-sub'; sb.setAttribute('role', 'tab'); sb.textContent = name;
+          sb.addEventListener('click', function () { state.sub = state.sub || {}; state.sub[path] = name; save(); showTab(); });
+          subsEl.appendChild(sb); pane.appendChild(target);
+          return;
+        }
+        var g = document.createElement('div');
+        g.className = 'd-group'; g.textContent = k.slice(1);
+        target.appendChild(g);
+        // The rows under a heading sit in an indented body so the heading stands out
+        body = document.createElement('div');
+        body.className = 'd-sect';
+        target.appendChild(body);
+        return;
+      }
+      (body || target).appendChild(withInfo(NUMS[k] ? numRow(k) : colorRow(k), k));
+    });
+  }
+
+  // A group tab holds a row of nested tabs, each one a tab of its own
+  function fillGroup(tab, path, pane) {
+    var bar = document.createElement('div');
+    bar.className = 'd-subtabs'; bar.setAttribute('role', 'tablist');
+    pane.appendChild(bar);
+    tab[1].forEach(function (child) {
+      var cpath = path + '/' + child[0];
+      var sb = document.createElement('button');
+      sb.type = 'button'; sb.className = 'd-sub'; sb.setAttribute('role', 'tab'); sb.textContent = child[0];
+      sb.addEventListener('click', function () { state.sub = state.sub || {}; state.sub[path] = child[0]; save(); showTab(); });
+      bar.appendChild(sb);
+      var cp = document.createElement('div');
+      cp.className = 'd-gpane'; cp.setAttribute('data-sub', child[0]);
+      if (child[2] === 'group') fillGroup(child, cpath, cp);
+      else fillTab(child, cpath, cp);
+      pane.appendChild(cp);
+    });
+  }
+
   function build() {
     var bodyEl = host.querySelector('[data-body]'), tabsEl = host.querySelector('[data-tabs]');
-    if (!LAYOUT.some(function (t) { return t[0] === state.tab; })) state.tab = LAYOUT[0][0];
+    state.sub = state.sub || {};
+    // Tabs moved into groups: an old saved selection finds its new place. pathOf gives the names from the top
+    // down, such as Landing page, Hero, Showcase
+    function pathOf(name, items, trail) {
+      for (var i = 0; i < items.length; i++) {
+        var t = items[i], here = trail.concat(t[0]);
+        if (t[0] === name) return here;
+        if (t[2] === 'group') { var r = pathOf(name, t[1], here); if (r) return r; }
+      }
+      return null;
+    }
+    Object.keys(state.sub).forEach(function (k) {
+      if (k.indexOf('/') >= 0) return;
+      var path = pathOf(k, LAYOUT, []);
+      if (path && path.length > 1 && !state.sub[path.join('/')]) state.sub[path.join('/')] = state.sub[k];
+    });
+    var tabPath = pathOf(state.tab, LAYOUT, []) || [LAYOUT[0][0]];
+    for (var i = 1; i < tabPath.length; i++) state.sub[tabPath.slice(0, i).join('/')] = tabPath[i];
+    state.tab = tabPath[0];
     LAYOUT.forEach(function (tab) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'd-tab'; b.setAttribute('role', 'tab'); b.textContent = tab[0];
@@ -863,43 +1589,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       tabsEl.appendChild(b);
       var pane = document.createElement('div');
       pane.className = 'd-pane'; pane.setAttribute('data-pane', tab[0]);
-      if (HINTS[tab[0]]) {
-        var more = document.createElement('details'), sum = document.createElement('summary'), hint = document.createElement('div');
-        more.className = 'd-more'; sum.textContent = 'More info';
-        hint.className = 'd-hint'; hint.textContent = HINTS[tab[0]];
-        more.appendChild(sum); more.appendChild(hint);
-        // With nested tabs it comes after their row, so the tabs stay at the top
-        if (tab[2] !== 'sub') pane.appendChild(more);
-        else pane.pendingMore = more;
-      }
-      // A tab marked 'sub' turns each of its headings into a nested tab with its own settings
-      var target = pane, subsEl = null, subs = [];
-      if (tab[2] === 'sub') {
-        subsEl = document.createElement('div');
-        subsEl.className = 'd-subtabs'; subsEl.setAttribute('role', 'tablist');
-        pane.appendChild(subsEl);
-        if (pane.pendingMore) pane.appendChild(pane.pendingMore);
-      }
-      tab[1].forEach(function (k) {
-        if (k === '@shots') { target.appendChild(shotsGrid()); return; }
-        if (k.charAt(0) === '#') {
-          if (subsEl) {
-            var name = k.slice(1);
-            target = document.createElement('div');
-            target.className = 'd-subpane'; target.setAttribute('data-sub', name);
-            var sb = document.createElement('button');
-            sb.type = 'button'; sb.className = 'd-sub'; sb.setAttribute('role', 'tab'); sb.textContent = name;
-            sb.addEventListener('click', function () { state.sub = state.sub || {}; state.sub[tab[0]] = name; save(); showTab(); });
-            subsEl.appendChild(sb); pane.appendChild(target); subs.push(name);
-            return;
-          }
-          var g = document.createElement('div');
-          g.className = 'd-group'; g.textContent = k.slice(1);
-          target.appendChild(g);
-          return;
-        }
-        target.appendChild(NUMS[k] ? numRow(k) : colorRow(k));
-      });
+      if (tab[2] === 'group') fillGroup(tab, tab[0], pane);
+      else fillTab(tab, tab[0], pane);
       bodyEl.appendChild(pane);
     });
     showTab();
@@ -916,7 +1607,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       var nm = document.createElement('div');
       nm.className = 'd-shot-name'; nm.textContent = s[1];
       ctl.appendChild(nm);
-      ['sat', 'hue', 'br', 'ct'].forEach(function (p) { ctl.appendChild(numRow('rec_' + s[0] + '_' + p)); });
+      ['sat', 'hue', 'br', 'ct'].forEach(function (p) { ctl.appendChild(withInfo(numRow('rec_' + s[0] + '_' + p), 'rec_' + s[0] + '_' + p)); });
       var src = document.querySelector('.eca-editors__img--' + s[0]);
       if (src) {
         var img = document.createElement('img');
@@ -929,20 +1620,31 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     return grid;
   }
 
+  // Shows the chosen nested tab of a pane and hides the others, down through every level
+  function showNested(el, path) {
+    var kids = Array.prototype.filter.call(el.children, function (c) { return c.hasAttribute('data-sub'); });
+    if (!kids.length) return;
+    var want = (state.sub || {})[path];
+    if (!kids.some(function (c) { return c.getAttribute('data-sub') === want; })) want = kids[0].getAttribute('data-sub');
+    kids.forEach(function (c) {
+      var n = c.getAttribute('data-sub');
+      c.hidden = n !== want;
+      showNested(c, path + '/' + n);
+    });
+    Array.prototype.forEach.call(el.children, function (bar) {
+      if (!bar.classList.contains('d-subtabs')) return;
+      Array.prototype.forEach.call(bar.querySelectorAll('.d-sub'), function (b) { b.setAttribute('aria-selected', b.textContent === want ? 'true' : 'false'); });
+    });
+  }
+
   function showTab() {
-    host.classList.toggle('full', state.tab === 'Screenshots');
     Array.prototype.forEach.call(host.querySelectorAll('.d-tab'), function (b) {
       b.setAttribute('aria-selected', b.textContent === state.tab ? 'true' : 'false');
     });
     Array.prototype.forEach.call(host.querySelectorAll('.d-pane'), function (p) {
-      var subs = p.querySelectorAll('.d-subpane');
-      if (subs.length) {
-        var want = (state.sub || {})[p.getAttribute('data-pane')];
-        if (!p.querySelector('.d-subpane[data-sub="' + want + '"]')) want = subs[0].getAttribute('data-sub');
-        Array.prototype.forEach.call(subs, function (sp) { sp.hidden = sp.getAttribute('data-sub') !== want; });
-        Array.prototype.forEach.call(p.querySelectorAll('.d-sub'), function (b) { b.setAttribute('aria-selected', b.textContent === want ? 'true' : 'false'); });
-      }
-      p.hidden = p.getAttribute('data-pane') !== state.tab;
+      var name = p.getAttribute('data-pane');
+      p.hidden = name !== state.tab;
+      showNested(p, name);
     });
   }
 
@@ -1041,6 +1743,10 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     Object.keys(NUMS).forEach(function (k) {
       var e = els[k], n = NUMS[k], v = num(k);
       if (k === 'srIcC' && !numDirty('srIcC')) v = num('srTxC');
+      // Settings that follow the H4 of Section titles until moved
+      var FOLLOW = { fcTFs: 'h4Fs', fcTFw: 'h4Fw', fcTSt: 'h4St', fcTLs: 'h4Ls', fcTLh: 'h4Lh', fcTTt: 'h4Tt', fcTC: 'h4C', subFs: 'h4Fs' };
+      if (FOLLOW[k] && !numDirty(k)) v = num(FOLLOW[k]);
+      if (k === 'cfCardPadE' && !numDirty(k)) v = num('cfPadI');
       if ((k === 'stPadS' || k === 'stPadE' || k === 'stPadBS' || k === 'stPadBE') && !numDirty(k)) v = num('stPad');
       if (n.bool) {
         e.input.setAttribute('aria-checked', v ? 'true' : 'false');
@@ -1055,7 +1761,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       }
       e.input.value = v;
       e.input.style.setProperty('--f', Math.min(1, Math.max(0, (v - n.min) / (n.max - n.min))));
-      e.out.textContent = fmt(k, v);
+      showOut(e.out, k, v);
       e.row.classList.toggle('dirty', numDirty(k));
     });
     Object.keys(COLORS).forEach(function (k) {

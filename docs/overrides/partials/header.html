@@ -14,13 +14,15 @@
 <header class="md-header md-header--shadow eca-header" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="{{ lang.t('header') }}">
     <div class="eca-header__left">
-      <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" title="{{ config.site_name | e }}" class="md-header__button md-logo" aria-label="{{ config.site_name }}" data-md-component="logo">
-        {% include "partials/logo.html" %}
-      </a>
-      <label class="md-header__button md-icon" for="__drawer">
+      {#- The menu button opens the sidebar drawer below 76.25em. It comes first, and the logo stays beside it
+          at every width -#}
+      <label class="md-header__button md-icon eca-header__menu" for="__drawer">
         {% set icon = config.theme.icon.menu or "material/menu" %}
         {% include ".icons/" ~ icon ~ ".svg" %}
       </label>
+      <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" title="{{ config.site_name | e }}" class="md-header__button md-logo" aria-label="{{ config.site_name }}" data-md-component="logo">
+        {% include "partials/logo.html" %}
+      </a>
       <div class="md-header__title" data-md-component="header-title">
         <div class="md-header__ellipsis">
           <div class="md-header__topic">
@@ -89,13 +91,6 @@
           {% include "partials/search.html" %}
         {% endif %}
       {% endif %}
-      {% for social in config.extra.social %}
-        {% if "slack" in social.icon %}
-          <a href="{{ social.link }}" target="_blank" rel="noopener" aria-label="Discuss on Clojurian Slack" data-tip="Discuss on Clojurian Slack" data-tip-pos="below" class="eca-header__icon">
-            {% include ".icons/" ~ social.icon ~ ".svg" %}
-          </a>
-        {% endif %}
-      {% endfor %}
       {% if config.repo_url %}
         <a href="{{ config.repo_url }}" target="_blank" rel="noopener" title="Star {{ config.repo_name }} on GitHub" aria-label="Star {{ config.repo_name }} on GitHub" class="eca-gh" data-eca-stars="{{ config.repo_url | replace('https://github.com/', '') }}">
           <span class="eca-gh__label">
@@ -105,6 +100,13 @@
           <span class="eca-gh__tag" data-eca-stars-count hidden></span>
         </a>
       {% endif %}
+      {% for social in config.extra.social %}
+        {% if "slack" in social.icon %}
+          <a href="{{ social.link }}" target="_blank" rel="noopener" aria-label="Discuss on Clojurian Slack" data-tip="Discuss on Clojurian Slack" data-tip-pos="below" class="eca-header__icon">
+            {% include ".icons/" ~ social.icon ~ ".svg" %}
+          </a>
+        {% endif %}
+      {% endfor %}
       <button type="button" class="eca-header__icon eca-theme" aria-label="Switch to dark mode" data-tip="Switch theme" data-tip-pos="below" data-eca-theme>
         {#- Lucide moon and sun, the ones from the colorway project: stroked outlines, not Material's filled ones -#}
         <span class="eca-theme__moon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span>

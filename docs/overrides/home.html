@@ -133,28 +133,7 @@
     --eca-dot-group-bg: rgba(0,0,0,0.03);
     --eca-dot-group-label: #8a9ab0;
 
-    /* Community buttons */
-    --eca-btn-github-bg: #24292f;
-    --eca-btn-github-color: #fff;
-    --eca-btn-github-hover-bg: #333b44;
-    --eca-btn-github-hover-shadow: rgba(36,41,47,0.25);
-
-    --eca-btn-sponsor-bg: #fff;
-    --eca-btn-sponsor-color: #bf3070;
-    --eca-btn-sponsor-border: #f2d4e2;
-    --eca-btn-sponsor-hover-bg: #fef6f9;
-    --eca-btn-sponsor-hover-border: #e47faa;
-    --eca-btn-sponsor-hover-shadow: rgba(191,48,112,0.12);
-
-    --eca-btn-slack-bg: #fff;
-    --eca-btn-slack-color: #4A154B;
-    --eca-btn-slack-border: #ecdced;
-    --eca-btn-slack-hover-bg: #faf5fb;
-    --eca-btn-slack-hover-border: #9a6e9c;
-    --eca-btn-slack-hover-shadow: rgba(74,21,75,0.1);
-
     --eca-community-bg: linear-gradient(180deg, #f6f8fa 0%, #eef1f4 100%);
-    --eca-community-btn-shadow: rgba(0,0,0,0.06);
     --eca-avatar-shadow: 0 1px 4px rgba(0,0,0,0.1);
     --eca-avatar-hover-shadow: 0 3px 12px rgba(0,0,0,0.25);
   }
@@ -206,27 +185,10 @@
     --eca-dot-group-bg: rgba(255,255,255,0.03);
     --eca-dot-group-label: #5a6a7a;
 
-    --eca-btn-github-bg: #c8cdd4;
-    --eca-btn-github-color: #12121e;
-    --eca-btn-github-hover-bg: #e0e4ea;
-    --eca-btn-github-hover-shadow: rgba(0,0,0,0.3);
 
-    --eca-btn-sponsor-bg: rgba(232,112,154,0.08);
-    --eca-btn-sponsor-color: #e8709a;
-    --eca-btn-sponsor-border: #3e2030;
-    --eca-btn-sponsor-hover-bg: rgba(232,112,154,0.15);
-    --eca-btn-sponsor-hover-border: #e8709a;
-    --eca-btn-sponsor-hover-shadow: rgba(232,112,154,0.12);
 
-    --eca-btn-slack-bg: rgba(192,128,200,0.08);
-    --eca-btn-slack-color: #c080c8;
-    --eca-btn-slack-border: #3a2a3e;
-    --eca-btn-slack-hover-bg: rgba(192,128,200,0.15);
-    --eca-btn-slack-hover-border: #c080c8;
-    --eca-btn-slack-hover-shadow: rgba(192,128,200,0.12);
 
     --eca-community-bg: linear-gradient(180deg, #1a1a2e 0%, #12121e 100%);
-    --eca-community-btn-shadow: rgba(0,0,0,0.2);
     --eca-avatar-shadow: 0 1px 4px rgba(0,0,0,0.3);
     --eca-avatar-hover-shadow: 0 3px 12px rgba(0,0,0,0.4);
   }
@@ -257,8 +219,8 @@
 
   /* ── 3. Hero Section ── */
   .eca-hero {
-    padding: 4rem 2rem 3.5rem;
-    background: #fff;
+    padding: 4rem 2rem calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2);
+    background: var(--eca-hero-bg, #fff);
     color: #22221f;
   }
 
@@ -270,7 +232,7 @@
   /* Hero text. The --eca-hero-* variables are the dev panel's Hero text
      tab, and each falls back to the value this page was built with */
   .eca-hero__eyebrow {
-    font-size: var(--eca-hero-eb-size, 0.8rem);
+    font-size: calc(var(--eca-hero-eb-size, 0.8rem) * var(--eca-hero-ebs, 1));
     font-weight: var(--eca-hero-eb-weight, 700);
     letter-spacing: var(--eca-hero-eb-ls, 0.2em);
     text-transform: var(--eca-hero-eb-tt, uppercase);
@@ -346,22 +308,45 @@
     --eca-step: 4s;
   }
 
+  /* Download buttons: a grid of equal cells, 6 in a row, 3 by 2 under 960px, 2 by 3 under 640px */
   .eca-editors__pills {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(6, 141.5px);
     gap: 0.9rem;
     margin-bottom: 2.5rem;
   }
 
-  /* Download buttons. The --eca-dl-* variables are the dev panel's
-     Downloads tab. Colors are the page text color mixed toward it, so
-     they follow the theme. */
   .eca-editors__pill {
+    justify-content: center;
+    width: 141.5px;
+    box-sizing: border-box;
+  }
+
+  @media (max-width: 59.984375em) {
+    .eca-editors__pills {
+      grid-template-columns: repeat(3, 141.5px);
+    }
+  }
+
+  @media (max-width: 39.984375em) {
+    .eca-editors__pills {
+      grid-template-columns: repeat(2, 141.5px);
+    }
+  }
+
+  /* The call-to-action button: the download buttons, the config buttons and
+     the community buttons. The --eca-dl-* variables are the dev panel's
+     Landing page, Page sections, CTA buttons tab. Colors are the page text
+     color mixed toward it, so they follow the theme. */
+  .eca-editors__pill,
+  .eca-showcase__dot,
+  .eca-community__btn {
     display: inline-flex;
     align-items: center;
     gap: var(--eca-dl-gap, 0.45rem);
-    padding: var(--button-padding-default);
-    border-radius: 999px;
+    padding-block: var(--eca-dl-pad-b, 0.79em);
+    padding-inline: var(--eca-dl-pad-is, 1.35em) var(--eca-dl-pad-ie, 1.35em);
+    border-radius: var(--eca-dl-rad, 999px);
     font-size: var(--eca-dl-fs, 16px);
     font-weight: var(--eca-dl-fw, 500);
     color: #22221f;
@@ -371,13 +356,17 @@
     position: relative;
   }
 
-  .eca-editors__pill:hover {
+  .eca-editors__pill:hover,
+  .eca-showcase__dot:hover,
+  .eca-community__btn:hover {
     color: #22221f;
     background: var(--eca-dl-hover-bg, #dfded7);
     border-color: var(--eca-dl-hover-bd-c, var(--eca-dl-bd-c, #dddbd4));
   }
 
-  .eca-editors__pill:active {
+  .eca-editors__pill:active,
+  .eca-showcase__dot:active,
+  .eca-community__btn:active {
     background: var(--eca-dl-active-bg, var(--eca-dl-hover-bg, #dfded7));
     border-color: var(--eca-dl-active-bd-c, var(--eca-dl-hover-bd-c, var(--eca-dl-bd-c, #dddbd4)));
   }
@@ -448,12 +437,11 @@
   }
   */
 
-  /* Frame around the demos: the page container wide, light gray like the
-     major features section, and padded all round. The panels share one grid
+  /* Frame, used by the demos and by Major Features: the page container wide, light gray, and padded all round. The panels share one grid
      cell, so it is as tall as the tallest demo and the tabs never move.
      --eca-stage-pad, --eca-tab-* and --eca-fade are the dev panel's
      Showcase tab. */
-  .eca-editors__stage {
+  .eca-frame {
     position: relative;
     overflow: hidden;
     isolation: isolate;
@@ -465,13 +453,9 @@
     padding-inline-end: var(--eca-stage-pad-e, var(--eca-stage-pad, 50px));
     padding-block-start: var(--eca-stage-pad-bs, var(--eca-stage-pad, 50px));
     padding-block-end: var(--eca-stage-pad-be, var(--eca-stage-pad, 50px));
-    display: flex;
-    align-items: var(--eca-stage-ai, flex-start);
-    justify-content: var(--eca-stage-jc, flex-start);
-    gap: var(--eca-stage-gap, 2rem);
   }
 
-  .eca-editors__stage > * {
+  .eca-frame > * {
     position: relative;
     z-index: 1;
   }
@@ -479,7 +463,7 @@
   /* Background effects, chosen by data-fx on the stage ("none" by default).
      The layer is larger than the frame and blurred, so no edge shows.
      --eca-fx-op is its opacity and --eca-fx-t scales every duration. */
-  .eca-editors__stage::before {
+  .eca-frame::before {
     content: "";
     position: absolute;
     inset: -25%;
@@ -489,26 +473,38 @@
     filter: blur(var(--eca-fx-blur, 40px));
   }
 
-  .eca-editors__stage[data-fx]:not([data-fx="none"])::before {
+  .eca-frame[data-fx]:not([data-fx="none"])::before {
     opacity: var(--eca-fx-op, 0.5);
+  }
+
+  /* Overlay: the page background color over the frame background, the effect
+     and the grain, under the content. --eca-fx-scrim is its opacity, 0 until
+     the dev panel sets it. */
+  .eca-frame > .eca-frame__scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--eca-bg-primary);
+    opacity: var(--eca-fx-scrim, 0);
   }
 
   /* Grain: a still noise tile over the effect and under the demos. Nothing
      animates here. --eca-grain-op is 0 until the dev panel sets it. */
-  .eca-editors__stage::after {
+  .eca-frame::after {
     content: "";
     position: absolute;
-    inset: 0;
+    /* Wider than the frame by the blur, so the blurred edge stays out of view */
+    inset: calc(var(--eca-grain-blur, 0px) * -3);
     z-index: 0;
     pointer-events: none;
     opacity: var(--eca-grain-op, 0);
     mix-blend-mode: var(--eca-grain-blend, overlay);
-    filter: contrast(var(--eca-grain-boost, 1));
+    filter: blur(var(--eca-grain-blur, 0px)) contrast(var(--eca-grain-boost, 1));
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     background-size: var(--eca-grain-size, 160px);
   }
 
-  .eca-editors__stage[data-fx="aurora"]::before {
+  .eca-frame[data-fx="aurora"]::before {
     background:
       radial-gradient(40% 50% at 20% 30%, #7dd3c0 0, transparent 70%),
       radial-gradient(35% 45% at 80% 20%, #b69cf0 0, transparent 70%),
@@ -516,7 +512,18 @@
     animation: eca-fx-drift calc(30s * var(--eca-fx-t, 1)) ease-in-out infinite alternate;
   }
 
-  .eca-editors__stage[data-fx="lava"]::before {
+  /* Same geometry as aurora: green at the left, a violet-leaning blue at the
+     right, purple with a little pink along the bottom */
+  .eca-frame[data-fx="aurora-2"]::before {
+    background:
+      radial-gradient(40% 50% at 20% 30%, #3fd985 0, transparent 70%),
+      radial-gradient(35% 45% at 80% 20%, #7f8cf7 0, transparent 70%),
+      radial-gradient(40% 48% at 55% 85%, #b58cf1 0, transparent 70%),
+      radial-gradient(20% 24% at 78% 92%, rgba(245, 163, 199, 0.5) 0, transparent 70%);
+    animation: eca-fx-drift calc(30s * var(--eca-fx-t, 1)) ease-in-out infinite alternate;
+  }
+
+  .eca-frame[data-fx="lava"]::before {
     background:
       radial-gradient(30% 35% at 25% 70%, #ffb36b 0, transparent 70%),
       radial-gradient(28% 32% at 70% 30%, #ff7eb6 0, transparent 70%),
@@ -525,19 +532,19 @@
     animation: eca-fx-drift calc(18s * var(--eca-fx-t, 1)) ease-in-out infinite alternate-reverse;
   }
 
-  .eca-editors__stage[data-fx="mist"]::before {
+  .eca-frame[data-fx="mist"]::before {
     background: linear-gradient(120deg, #bfd8ff, #e0c9ff, #ffd9c2, #c9f0e4, #bfd8ff);
     background-size: 300% 300%;
     animation: eca-fx-sweep calc(40s * var(--eca-fx-t, 1)) linear infinite;
   }
 
-  .eca-editors__stage[data-fx="swirl"]::before {
+  .eca-frame[data-fx="swirl"]::before {
     background: conic-gradient(from var(--eca-angle), #ffb3d1, #b8a4ff, #8fd8ff, #a7f0c8, #ffe29a, #ffb3d1);
     animation: eca-fx-spin calc(36s * var(--eca-fx-t, 1)) linear infinite;
   }
 
   /* Off in the dev panel pauses the effect in place */
-  .eca-editors__stage[data-fx]::before {
+  .eca-frame[data-fx]::before {
     animation-play-state: var(--eca-fx-play, running);
   }
 
@@ -558,7 +565,15 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .eca-editors__stage::before { animation: none !important; }
+    .eca-frame::before { animation: none !important; }
+  }
+
+  /* The demos frame lays the dropdown and the demos out in a row */
+  .eca-editors__stage {
+    display: flex;
+    align-items: var(--eca-stage-ai, flex-start);
+    justify-content: var(--eca-stage-jc, flex-start);
+    gap: var(--eca-stage-gap, 2rem);
   }
 
   /* Demo picker: a dropdown at the left of the demos, with the search
@@ -566,17 +581,7 @@
   .eca-editors__picker {
     position: relative;
     flex: none;
-  }
-
-  /* The label above the dropdown. The --eca-pklbl-* variables are the dev
-     panel's Dropdown label tab. */
-  .eca-editors__pick-lbl {
-    display: block;
-    padding-bottom: var(--eca-pklbl-pb, 0.4rem);
-    font-size: var(--eca-pklbl-fs, 0.7rem);
-    font-weight: var(--eca-pklbl-fw, 400);
-    font-style: var(--eca-pklbl-st, italic);
-    color: var(--eca-pklbl-c, #77776f);
+    padding-block-start: var(--eca-pick-pt, 0rem);
   }
 
   .eca-editors__pick-btn {
@@ -638,14 +643,14 @@
   .eca-editors__pop {
     position: absolute;
     z-index: 5;
-    top: calc(100% + 4px);
+    top: calc(100% + 1px);
     left: 0;
     min-width: 100%;
     margin: 0;
     padding: 4px;
     list-style: none;
     box-sizing: border-box;
-    background: var(--md-default-bg-color);
+    background: var(--eca-pick-bg, var(--md-default-bg-color));
     border: 1px solid var(--eca-search-border-c, #c9c9c4);
     border-radius: 3px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
@@ -681,7 +686,7 @@
 
   .eca-editors__panels {
     display: grid;
-    flex: 0 1 45rem;
+    flex: 0 1 var(--eca-demo-w, 45rem);
     min-width: 0;
   }
 
@@ -742,18 +747,28 @@
   /* ── 6. Shared Section Styles ── */
   .eca-section-title {
     text-align: center;
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--eca-text);
     margin: 0 0 0.5rem;
   }
 
   .eca-section-title {
       text-align: left;
-      font-size: 1.1rem;
-      font-weight: 500;
-      color: #000000;
       margin: 0 0 0.2rem;
+  }
+
+  /* --eca-hs scales H2, H3, the card titles and the community text together. 1 on desktop, set in the
+     responsive rules below. */
+  /* Section titles: the section headings, the titles of the config slides and
+     the community heading share one style. The --eca-h2-* variables are the
+     dev panel's Section titles tab. */
+  .eca-section-title,
+  .eca-community__title {
+    font-size: calc(var(--eca-h2-size, 1.1rem) * var(--eca-hs, 1));
+    font-weight: var(--eca-h2-weight, 500);
+    font-style: var(--eca-h2-style, normal);
+    letter-spacing: var(--eca-h2-ls, normal);
+    line-height: var(--eca-h2-lh, 1.25);
+    text-transform: var(--eca-h2-tt, none);
+    color: var(--eca-h2-c, var(--eca-text));
   }
 
   .eca-section-desc {
@@ -765,15 +780,21 @@
     line-height: 1.6;
   }
 
+  /* The sentence under a section title. The --eca-sub-* variables are the
+     dev panel's Section titles tab, Subtitle. */
   .eca-section-desc {
-    color: #6b7b8c;
-    letter-spacing: -0.015em;
     text-align: left;
-    font-size: 1.1rem;
-    color: var(--eca-text-secondary);
-    max-width: 26rem;
-    margin: 0 0 2.25rem;
-    line-height: 1.4;
+    font-size: var(--eca-sub-size, var(--eca-h4-size, 1.1rem));
+    font-weight: var(--eca-sub-weight, inherit);
+    font-style: var(--eca-sub-style, normal);
+    letter-spacing: var(--eca-sub-ls, -0.015em);
+    line-height: var(--eca-sub-lh, 1.4);
+    text-transform: var(--eca-sub-tt, none);
+    color: var(--eca-sub-c, var(--eca-text-secondary));
+    max-width: var(--eca-sub-w, 30rem);
+    margin: 0 0 var(--eca-sub-mb, 2.25rem);
+    /* Padding, not margin, so it adds to the title's margin instead of collapsing with it */
+    padding-block-start: var(--eca-sub-mt, 0rem);
   }
 
   /* ── 6b. Trusted By (a row of logo tiles under the showcase) ── */
@@ -804,7 +825,7 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     width: var(--eca-tr-w, 100%);
-    gap: var(--eca-tr-tile-gap, 1rem);
+    gap: var(--eca-tile-gap, 24px);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -816,9 +837,25 @@
     justify-content: center;
     min-width: 0;
     margin: 0;
+  }
+
+  /* The tile is the link: it opens the company site in a new tab and gets a
+     darker background on hover (--eca-tile-hover-bg, shared with the feature cards). */
+  .eca-trusted__logos li > a {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
     padding: var(--eca-tr-pad-b, 1.1rem) var(--eca-tr-pad-i, 2rem);
-    border-radius: var(--eca-tr-radius, 12px);
-    background: var(--eca-tr-tile-bg, var(--eca-bg-secondary));
+    border-radius: var(--eca-tile-radius, 12px);
+    background: var(--eca-tile-bg, var(--eca-bg-secondary));
+    text-decoration: none;
+    transition: background-color 0.2s ease;
+  }
+
+  .eca-trusted__logos li > a:hover {
+    background: var(--eca-tile-hover-bg, color-mix(in srgb, var(--eca-tile-bg, var(--eca-bg-secondary)), black 6%));
   }
 
   .eca-trusted__logos img {
@@ -840,7 +877,7 @@
     }
   }
 
-  @media (max-width: 700px) {
+  @media (max-width: 39.984375em) {
     .eca-trusted__logos {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -852,7 +889,7 @@
 
   /* ── 7. Why ECA ── */
   .eca-why {
-    padding: 3.5rem 2rem;
+    padding: calc(var(--eca-why-pt, 3.5rem) + var(--eca-sec-gap-x, 0rem) / 2) 2rem calc(var(--eca-why-pb, 3.5rem) + var(--eca-sec-gap-x, 0rem) / 2);
     background: var(--eca-bg-primary);
   }
 
@@ -863,28 +900,32 @@
 
   .eca-why__split {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3rem;
-    align-items: center;
+    grid-template-columns: var(--eca-why-txt, 1fr) var(--eca-why-img, 1fr);
+    gap: var(--eca-why-gap, 3rem);
+    align-items: var(--eca-why-ai, center);
   }
 
   .eca-why__image-frame {
     border-radius: 14px;
     overflow: hidden;
+    order: 2;
+    translate: 0 var(--eca-why-img-ty, 0rem);
   }
 
   .eca-why__image-frame img {
     display: block;
     width: 100%;
     height: auto;
-    scale: 0.95;
-    transform-origin: left
+    scale: var(--eca-why-scale, 0.95);
+    transform-origin: right;
   }
 
   .eca-why__advantages {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: var(--eca-why-item-gap, 1.25rem);
+    padding-inline-start: var(--eca-why-adv-pis, 0rem);
+    transform: translateY(var(--eca-why-adv-ty, 0rem));
   }
 
   .eca-why__item {
@@ -927,10 +968,7 @@
 
   /* ── 8. Major Features (bento layout) ── */
   .eca-features {
-    padding: 3.5rem 2rem 4rem;
-    background: var(--eca-bg-secondary);
-    border-top: 1px solid var(--eca-border);
-    border-bottom: 1px solid var(--eca-border);
+    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) 2rem calc(4rem + var(--eca-sec-gap-x, 0rem) / 2);
   }
 
   .eca-features__inner {
@@ -938,188 +976,159 @@
     margin: 0 auto;
   }
 
+  /* The cards sit straight on the page, flush with its edges. --eca-feat-gap
+     is the space between the three sections, and the gap between cards is the
+     shared tile gap. These are the dev panel's Landing page tabs, Major
+     features and Tiles. */
+
   .eca-features__hero {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 1.25rem;
-    margin-bottom: 1.25rem;
+    gap: var(--eca-tile-gap, 24px);
   }
 
-  .eca-feature--hero {
+  /* One card for every feature card: the icon, the title and the copy in the
+     body, then the Learn more link. The --eca-fc-* variables are the dev
+     panel's Landing page, Major features, Feature cards tab. */
+  .eca-feature {
     position: relative;
-    padding: 1.5rem;
-    border-radius: 14px;
-    border: 1px solid var(--eca-border);
-    background: var(--eca-bg-card);
+    min-height: var(--eca-fc-minh, 260px);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding-block-start: var(--eca-fc-pbs, 1.25rem);
+    padding-block-end: var(--eca-fc-pbe, 1.25rem);
+    padding-inline-start: var(--eca-fc-pis, 1.25rem);
+    padding-inline-end: var(--eca-fc-pie, 1.25rem);
+    border-radius: var(--eca-tile-radius, 12px);
+    border: var(--eca-fc-bd-w, 1px) solid var(--eca-border);
+    background: var(--eca-fc-bg, var(--eca-tile-bg, var(--eca-bg-secondary)));
     transition: all 0.25s ease;
     text-decoration: none;
-    /* Same layout as .eca-feature: icon alone in the first column */
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 0.75rem;
-    align-content: start;
     overflow: hidden;
   }
 
-  .eca-feature--hero > * {
-    grid-column: 2;
+  /* Hover: the border color, the background and the shadow, with no shift */
+  .eca-feature:hover {
+    background: var(--eca-fc-hbg, var(--eca-tile-hover-bg, color-mix(in srgb, var(--eca-tile-bg, var(--eca-bg-secondary)), black 6%)));
+    border-color: var(--eca-fc-hbd-c, var(--eca-brand));
+    box-shadow: var(--eca-fc-shadow, 0 8px 24px var(--eca-brand-shadow-md));
   }
 
-  .eca-feature--hero::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: var(--eca-brand-gradient);
-    opacity: 0;
-    transition: opacity 0.25s ease;
-  }
-
-  .eca-feature--hero:hover {
-    border-color: var(--eca-brand);
-    box-shadow: 0 8px 24px var(--eca-brand-shadow-md);
-    transform: translateY(-2px);
-  }
-
-  .eca-feature--hero:hover::before {
-    opacity: 1;
-  }
-
-  .eca-feature--hero__icon {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: var(--eca-brand-bg);
+  /* The icon above the title, at the left. Its glyph is 60% of its box. */
+  .eca-feature__icon {
+    align-self: flex-start;
+    flex-shrink: 0;
+    width: var(--eca-fc-icon, 24px);
+    height: var(--eca-fc-icon, 24px);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--eca-brand-bg) calc(var(--eca-fc-icon-op, 1) * 100%), transparent);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1rem;
     line-height: 1;
-    margin-top: 1px;
   }
 
-  .eca-feature--hero__title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--eca-text);
-    margin: 0 0 0.35rem;
+  .eca-feature__icon svg {
+    width: 60%;
+    height: 60%;
   }
 
-  .eca-feature--hero__desc {
-    font-size: 0.85rem;
+  /* The body takes the spare height of the card, so the Learn more link is
+     always at the bottom. The title margins set the space under the icon and
+     above the copy, and --eca-fc-gap is the least space above the link. */
+  .eca-feature__body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+
+  /* The title follows the H4 of Section titles until its own settings move */
+  .eca-feature__title {
+    font-size: calc(var(--eca-fc-t-size, var(--eca-h4-size, 1.1rem)) * var(--eca-hs, 1));
+    font-weight: var(--eca-fc-t-weight, var(--eca-h4-weight, 700));
+    font-style: var(--eca-fc-t-style, var(--eca-h4-style, normal));
+    letter-spacing: var(--eca-fc-t-ls, var(--eca-h4-ls, normal));
+    line-height: var(--eca-fc-t-lh, var(--eca-h4-lh, 1.25));
+    text-transform: var(--eca-fc-t-tt, var(--eca-h4-tt, none));
+    color: var(--eca-fc-t-c, var(--eca-h4-c, var(--eca-text)));
+    margin: var(--eca-fc-title-mt, 0.5rem) 0 var(--eca-fc-title-mb, 0.5rem);
+  }
+
+  .eca-feature__desc {
+    flex: 1 1 auto;
+    font-size: 0.8rem;
     color: var(--eca-text-secondary);
-    line-height: 1.45;
-    margin: 0;
+    line-height: 1.4;
+    margin: 0 0 var(--eca-fc-gap, 0.5rem);
   }
 
-  .eca-feature--hero__link {
-    justify-self: start;
+  /* Learn more: a pill on every feature card, at the bottom, one step darker
+     while the card is hovered. The --eca-cta-* variables are the dev panel's
+     Feature cards tab. */
+  .eca-feature__link {
+    align-self: flex-start;
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    margin-top: 0.75rem;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--eca-brand);
+    gap: var(--eca-cta-gap, 0.3rem);
+    padding-block: var(--eca-cta-pad-b, 0.3rem);
+    padding-inline-start: var(--eca-cta-pad-s, 0.7rem);
+    padding-inline-end: var(--eca-cta-pad-e, 0.7rem);
+    border-radius: var(--eca-cta-radius, 999px);
+    background: var(--eca-cta-bg, var(--eca-brand-bg));
+    font-size: var(--eca-cta-fs, 0.78rem);
+    font-weight: var(--eca-cta-fw, 600);
+    color: var(--eca-cta-c, var(--eca-brand));
     text-decoration: none;
-    transition: gap 0.2s ease;
+    transition: background-color 0.2s ease;
   }
 
-  .eca-feature--hero:hover .eca-feature--hero__link {
-    gap: 0.5rem;
+  .eca-feature:hover .eca-feature__link {
+    background: var(--eca-cta-hover-bg, color-mix(in srgb, var(--eca-brand-bg), black 7%));
+    color: var(--eca-cta-hover-c, var(--eca-cta-c, var(--eca-brand)));
   }
 
-  .eca-feature--hero__link svg {
+  .eca-feature__link svg {
     width: 13px;
     height: 13px;
     fill: currentColor;
   }
 
   .eca-features__group {
-    margin-bottom: 1.25rem;
+    margin-bottom: var(--eca-feat-gap, 1.25rem);
   }
 
   .eca-features__group:last-child {
     margin-bottom: 0;
   }
 
+  /* An H3: its font, color and case are the shared H3 rule */
   .eca-features__group-label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--eca-brand);
-    margin: 0 0 0.65rem 0.25rem;
+    margin: 0 0 var(--eca-feat-sum-gap, 0.35rem);
+  }
+
+  /* A one-sentence summary under a group heading, in the type of the card copy.
+     Heading to summary is --eca-feat-sum-gap, summary to cards is
+     --eca-feat-lbl-mb. */
+  .eca-features__group-desc {
+    margin: 0 0 var(--eca-feat-lbl-mb, 0.65rem);
+    max-width: 52rem;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: var(--eca-text-secondary);
   }
 
   .eca-features__grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 1rem;
-  }
-
-  .eca-feature {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1rem 1.15rem;
-    border-radius: 10px;
-    border: 1px solid var(--eca-border);
-    background: var(--eca-bg-card);
-    transition: all 0.2s ease;
-    text-decoration: none;
-  }
-
-  .eca-feature:hover {
-    border-color: var(--eca-brand);
-    box-shadow: 0 4px 16px var(--eca-brand-shadow);
-    transform: translateY(-1px);
-  }
-
-  .eca-feature__icon {
-    flex-shrink: 0;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: var(--eca-brand-bg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1rem;
-    line-height: 1;
-    margin-top: 1px;
-  }
-
-  .eca-feature__body {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-
-  .eca-feature__title {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--eca-text);
-    margin: 0;
-  }
-
-  .eca-feature__desc {
-    font-size: 0.78rem;
-    color: var(--eca-text-secondary);
-    line-height: 1.4;
-    margin: 0;
+    gap: var(--eca-tile-gap, 24px);
   }
 
   /* ── 9. Config Showcase (CSS-only carousel) ── */
   .eca-showcase {
-    padding: 3.5rem 2rem 4rem;
+    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) 2rem calc(4rem + var(--eca-sec-gap-x, 0rem) / 2);
     background: var(--eca-bg-primary);
-    border-top: 1px solid var(--eca-border);
   }
 
   .eca-showcase__inner {
@@ -1136,48 +1145,56 @@
     display: none;
   }
 
+  /* The row is the full width, with the plain dots first and the Custom group
+     after them. Each dot is a download button (.eca-editors__pill rules
+     above), with the border showing only when it is selected. The
+     --eca-dot-sel-* and --eca-cust-* variables are the dev panel's Config
+     buttons tab. */
   .eca-showcase__dots {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
+    align-items: center;
+    width: 100%;
     gap: 0.5rem;
     margin-bottom: 1.5rem;
   }
 
-  .eca-showcase__dot {
+  .eca-showcase__dot-set,
+  .eca-showcase__dot-group {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.4rem 0.9rem;
-    border-radius: 20px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--eca-dot-color);
-    background: var(--eca-dot-bg);
-    border: 1.5px solid transparent;
+    gap: 0.5rem;
+  }
+
+  /* The Custom group: a quiet dashed outline, no background */
+  .eca-showcase__dot-group {
+    padding: 0.25rem 0.3rem 0.25rem 0.9rem;
+    border-radius: 999px;
+    border: var(--eca-cust-bd-w, 1px) dashed var(--eca-cust-bd-c, var(--eca-dot-group-border));
+    background: transparent;
+  }
+
+  .eca-showcase__dot {
+    border-width: var(--eca-dot-sel-w, 1px);
+    border-color: transparent;
     cursor: pointer;
-    transition: all 0.2s ease;
     user-select: none;
     white-space: nowrap;
   }
 
-  .eca-showcase__dot:hover {
-    color: var(--eca-dot-hover-color);
-    background: var(--eca-dot-hover-bg);
-  }
-
   .eca-showcase__dot-emoji {
+    display: inline-flex;
     line-height: 0;
-    font-size: 0.85rem;
   }
 
-  .eca-showcase__dot-group {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.25rem 0.3rem 0.25rem 0.65rem;
-    border-radius: 24px;
-    border: 1.5px dashed var(--eca-dot-group-border);
-    background: var(--eca-dot-group-bg);
+  .eca-showcase__dot-emoji svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .eca-showcase__dot-group-label {
@@ -1198,13 +1215,78 @@
   #eca-sc-6:checked ~ .eca-showcase__dots label[for="eca-sc-6"],
   #eca-sc-7:checked ~ .eca-showcase__dots label[for="eca-sc-7"],
   #eca-sc-8:checked ~ .eca-showcase__dots label[for="eca-sc-8"] {
-    color: var(--eca-dot-active-color);
-    background: var(--eca-dot-active-bg);
-    border-color: var(--eca-dot-active-border);
+    /* Selected: the border only, no hover or pressed background */
+    background: var(--eca-dl-bg, #e8e7e2);
+    border-color: var(--eca-dot-sel-c, var(--eca-dl-bd-c, #dddbd4));
   }
 
   .eca-showcase__slides {
     display: grid;
+  }
+
+  /* The slides sit in a frame like the demos' one. The frame has no padding:
+     the two cells of a slide have it (--eca-cfg-pad-*), the text cell inside
+     and the config window as a margin. --eca-cfg-ai places the cells across
+     the row, --eca-cfg-code-w and --eca-cfg-code-fs size the config window,
+     and the text cell can be a card (--eca-card-*). These are the dev
+     panel's Config frame tab. */
+  .eca-showcase__slides.eca-frame {
+    padding: 0;
+  }
+
+  @media (max-width: 59.984375em) {
+    .eca-showcase__slides {
+      --eca-cfg-pad-i: 1.25rem;
+      --eca-cfg-pad-b: 1.25rem;
+    }
+  }
+
+  /* Previous and next arrows at the top right of the text cell, the left half
+     of the frame. They step through the config buttons, for screens where
+     those are out of reach. The --eca-arr-* variables are the dev panel's
+     Config frame tab, Arrows. */
+  .eca-frame > .eca-showcase__arrows {
+    position: absolute;
+    z-index: 2;
+    top: var(--eca-arr-top, 12px);
+    left: calc(50% - var(--eca-arr-right, 12px) - 2 * var(--eca-arr-size, 24px) - var(--eca-arr-gap, 4px));
+    display: flex;
+    gap: var(--eca-arr-gap, 4px);
+  }
+
+  .eca-showcase__arrow {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    width: var(--eca-arr-size, 24px);
+    height: var(--eca-arr-size, 24px);
+    padding: 0;
+    cursor: pointer;
+    border-radius: var(--eca-arr-radius, 40px);
+    border: var(--eca-arr-bd-w, 1px) solid var(--eca-arr-bd-c, var(--eca-border));
+    background: var(--eca-arr-bg, var(--eca-bg-card));
+    color: var(--eca-arr-c, var(--eca-text-secondary));
+  }
+
+  .eca-showcase__arrow:hover {
+    color: var(--eca-text);
+  }
+
+  .eca-showcase__arrow svg {
+    width: 60%;
+    height: 60%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (max-width: 59.984375em) {
+    .eca-frame > .eca-showcase__arrows {
+      left: auto;
+      right: var(--eca-arr-right, 12px);
+    }
   }
 
   .eca-showcase__slide {
@@ -1214,9 +1296,11 @@
     pointer-events: none;
     transition: opacity 0.3s ease, visibility 0s linear 0.3s;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 2.5rem;
-    align-items: center;
+    /* minmax(0, 1fr) so a long config line cannot widen its column: the two
+       halves are equal, and the cells' padding makes the space between */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0;
+    align-items: var(--eca-cfg-ai, center);
   }
 
   #eca-sc-1:checked ~ .eca-showcase__slides .eca-showcase__slide--1,
@@ -1236,30 +1320,49 @@
   .eca-showcase__text {
     display: flex;
     flex-direction: column;
+    /* The cell fills the whole column, so its background reads as a scrim over
+       half of the frame. The frame's own corners clip it. --eca-cfg-ai places
+       the text inside the cell. */
+    align-self: stretch;
+    justify-content: var(--eca-cfg-ai, center);
+    padding: var(--eca-cfg-pad-b, 50px) var(--eca-cfg-pad-i, 50px);
+    padding-inline-end: var(--eca-card-pad-e, var(--eca-cfg-pad-i, 50px));
+    background: color-mix(in srgb, var(--eca-card-bg, var(--eca-bg-primary)) calc(var(--eca-card-op, 0) * 100%), transparent);
   }
 
-  .eca-showcase__badge {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    gap: 0.35rem;
-    padding: 0.25rem 0.65rem;
-    border-radius: 6px;
-    background: var(--eca-brand-bg);
-    color: var(--eca-brand);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    margin-bottom: 0.75rem;
+  /* The secondary eyebrow: plain capitals above a title, no pill. It is the
+     line above each config slide title, Free & Open Source and Made possible
+     by our contributors. The --eca-eb-* variables are the dev panel's
+     Landing page, Page sections tab. */
+  .eca-showcase__eyebrow,
+  .eca-community__badge,
+  .eca-community__contributors-label {
+    display: block;
+    margin: 0 0 var(--eca-eb-mb, 0.5rem);
+    font-size: calc(var(--eca-eb-size, 0.7rem) * var(--eca-ebs, 1));
+    font-weight: var(--eca-eb-weight, 700);
+    font-style: var(--eca-eb-style, normal);
+    letter-spacing: var(--eca-eb-ls, 0.08em);
+    line-height: var(--eca-eb-lh, 1.4);
+    text-transform: var(--eca-eb-tt, uppercase);
+    color: var(--eca-eb-c, var(--eca-brand));
+  }
+
+  /* Slide titles are H3s: smaller than the section titles. The --eca-h3-*
+     variables are the dev panel's Section titles tab, H3. */
+  .eca-showcase__slide-title,
+  .eca-features__group-label {
+    font-size: calc(var(--eca-h3-size, 0.95rem) * var(--eca-hs, 1));
+    font-weight: var(--eca-h3-weight, 600);
+    font-style: var(--eca-h3-style, normal);
+    letter-spacing: var(--eca-h3-ls, normal);
+    line-height: var(--eca-h3-lh, 1.25);
+    text-transform: var(--eca-h3-tt, none);
+    color: var(--eca-h3-c, var(--eca-text));
   }
 
   .eca-showcase__slide-title {
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--eca-text);
     margin: 0 0 0.5rem;
-    line-height: 1.25;
   }
 
   .eca-showcase__slide-desc {
@@ -1297,6 +1400,8 @@
   }
 
   .eca-showcase__code-wrap {
+    max-width: var(--eca-cfg-code-w, none);
+    margin: var(--eca-cfg-pad-b, 50px) var(--eca-cfg-pad-i, 50px);
     border-radius: 12px;
     overflow: hidden;
     border: 1px solid rgba(0, 0, 0, 0.1);
@@ -1334,12 +1439,18 @@
     padding: 1.1rem 1.25rem;
     background: var(--eca-code-bg);
     overflow-x: auto;
+    /* Long lines are cut off, with no scrollbar */
+    scrollbar-width: none;
+  }
+
+  .eca-showcase__code::-webkit-scrollbar {
+    display: none;
   }
 
   .eca-showcase__code pre {
     margin: 0;
     font-family: var(--eca-font-mono);
-    font-size: 0.78rem;
+    font-size: var(--eca-cfg-code-fs, 0.78rem);
     line-height: 1.65;
     color: #c9d1d9;
     white-space: pre;
@@ -1354,7 +1465,7 @@
 
   /* ── 10. Community / Sponsor ── */
   .eca-community {
-    padding: 3.5rem 2rem 4rem;
+    padding: calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2) 2rem 4rem;
     background: var(--eca-bg-primary);
     text-align: center;
   }
@@ -1364,119 +1475,40 @@
     margin: 0 auto;
   }
 
-  .eca-community__badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem 0.85rem;
-    border-radius: 20px;
-    background: var(--eca-brand-bg);
-    color: var(--eca-brand);
-    font-size: 0.8rem;
-    font-weight: 600;
-    margin-bottom: 1.25rem;
-  }
-
-  .eca-community__badge svg {
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-  }
-
   .eca-community__title {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--eca-text);
     margin: 0 0 0.5rem;
   }
 
+  /* The --eca-cm-* variables are the dev panel's Landing page, Community tab */
   .eca-community__desc {
-    font-size: 0.95rem;
-    color: var(--eca-text-secondary);
-    line-height: 1.6;
-    margin: 0 0 2rem;
-    max-width: 36rem;
-    margin-left: auto;
-    margin-right: auto;
+    font-size: calc(var(--eca-cm-b-size, 0.95rem) * var(--eca-hs, 1));
+    font-weight: var(--eca-cm-b-weight, inherit);
+    font-style: var(--eca-cm-b-style, normal);
+    letter-spacing: var(--eca-cm-b-ls, normal);
+    text-transform: var(--eca-cm-b-tt, none);
+    color: var(--eca-cm-b-c, var(--eca-text-secondary));
+    line-height: var(--eca-cm-b-lh, 1.6);
+    margin: 0 auto var(--eca-cm-b-mb, 2rem);
+    max-width: var(--eca-cm-b-w, 36rem);
   }
 
   .eca-community__links {
     display: flex;
     justify-content: center;
-    gap: 0.75rem;
+    gap: var(--eca-cm-btn-gap, 0.75rem);
     flex-wrap: wrap;
-    margin-bottom: 2.5rem;
+    margin-bottom: var(--eca-cm-gap, 2.5rem);
   }
 
-  .eca-community__links .eca-btn {
-    padding: 0.65rem 1.4rem;
-    border-radius: 10px;
-    font-size: 0.88rem;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-    border: 1.5px solid transparent;
-    box-shadow: 0 1px 3px var(--eca-community-btn-shadow);
-  }
-
-  .eca-community__links .eca-btn svg {
-    width: 16px;
-    height: 16px;
-    opacity: 0.85;
-  }
-
-  .eca-btn--github {
-    background: var(--eca-btn-github-bg);
-    color: var(--eca-btn-github-color);
-  }
-
-  .eca-btn--github:hover {
-    background: var(--eca-btn-github-hover-bg);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px var(--eca-btn-github-hover-shadow);
-    color: var(--eca-btn-github-color);
-  }
-
-  .eca-btn--sponsor {
-    background: var(--eca-btn-sponsor-bg);
-    color: var(--eca-btn-sponsor-color);
-    border-color: var(--eca-btn-sponsor-border);
-  }
-
-  .eca-btn--sponsor:hover {
-    background: var(--eca-btn-sponsor-hover-bg);
-    border-color: var(--eca-btn-sponsor-hover-border);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px var(--eca-btn-sponsor-hover-shadow);
-    color: var(--eca-btn-sponsor-color);
-  }
-
-  .eca-btn--sponsor svg { opacity: 1; }
-
-  .eca-btn--slack {
-    background: var(--eca-btn-slack-bg);
-    color: var(--eca-btn-slack-color);
-    border-color: var(--eca-btn-slack-border);
-  }
-
-  .eca-btn--slack:hover {
-    background: var(--eca-btn-slack-hover-bg);
-    border-color: var(--eca-btn-slack-hover-border);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px var(--eca-btn-slack-hover-shadow);
-    color: var(--eca-btn-slack-color);
+  /* The icon is as big as the editor logos */
+  .eca-community__btn svg {
+    width: var(--eca-dl-logo, 18px);
+    height: var(--eca-dl-logo, 18px);
+    flex: none;
   }
 
   .eca-community__contributors {
-    margin-bottom: 2rem;
-  }
-
-  .eca-community__contributors-label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--eca-text-secondary);
-    margin: 0 0 1rem;
+    margin-bottom: var(--eca-cm-c-gap, 2rem);
   }
 
   .eca-marquee {
@@ -1492,9 +1524,9 @@
 
   .eca-marquee__track {
     display: flex;
-    gap: 1rem;
+    gap: var(--eca-cm-av-gap, 1rem);
     width: max-content;
-    animation: eca-marquee-scroll 35s linear infinite;
+    animation: eca-marquee-scroll var(--eca-cm-av-dur, 35s) linear infinite;
     will-change: transform;
   }
 
@@ -1504,8 +1536,8 @@
 
   .eca-marquee__avatar {
     display: block;
-    width: 56px;
-    height: 56px;
+    width: var(--eca-cm-av, 56px);
+    height: var(--eca-cm-av, 56px);
     border-radius: 50%;
     flex-shrink: 0;
     filter: grayscale(1) brightness(1.1) contrast(1.05);
@@ -1530,8 +1562,13 @@
   }
 
   .eca-community__clojure {
-    font-size: 0.78rem;
-    color: var(--eca-text-secondary);
+    font-size: var(--eca-cm-l-size, 0.78rem);
+    font-weight: var(--eca-cm-l-weight, inherit);
+    font-style: var(--eca-cm-l-style, normal);
+    letter-spacing: var(--eca-cm-l-ls, normal);
+    text-transform: var(--eca-cm-l-tt, none);
+    line-height: var(--eca-cm-l-lh, inherit);
+    color: var(--eca-cm-l-c, var(--eca-text-secondary));
     margin: 0;
   }
 
@@ -1553,7 +1590,7 @@
 
   @keyframes eca-marquee-scroll {
     from { transform: translateX(0); }
-    to { transform: translateX(calc(-50% - 0.5rem)); }
+    to { transform: translateX(calc(-50% - var(--eca-cm-av-gap, 1rem) / 2)); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1563,10 +1600,27 @@
   }
 
   /* ── 12. Responsive ── */
-  @media (max-width: 900px) {
+  @media (max-width: 59.984375em) {
+    /* Headline 56px. The other headings scale gently, see --eca-hs */
+    :root {
+      --eca-hs: 0.95;
+    }
+
+    .eca-hero__title {
+      font-size: 56px;
+    }
+
     .eca-why__split {
       grid-template-columns: 1fr;
       gap: 2rem;
+    }
+
+    .eca-why__image-frame {
+      order: 0;
+    }
+
+    .eca-why__image-frame img {
+      transform-origin: left;
     }
 
     .eca-showcase__slide {
@@ -1578,31 +1632,42 @@
       flex-wrap: wrap;
     }
 
+    /* Stacked cards stay at their desktop width, 384px at most, left-aligned */
     .eca-features__hero {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 384px);
+      justify-content: start;
     }
 
     .eca-features__grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 384px));
+      justify-content: start;
     }
   }
 
-  @media (max-width: 600px) {
+  @media (max-width: 39.984375em) {
     .eca-hero {
       padding: 2rem 1rem 2.5rem;
     }
 
+    /* Headline 38px */
+    :root {
+      --eca-hs: 0.88;
+      /* The hero eyebrow and the section eyebrows scale separately */
+      --eca-hero-ebs: 0.85;
+      --eca-ebs: 0.85;
+    }
+
     .eca-hero__title {
-      font-size: 1.9rem;
+      font-size: 38px;
     }
 
     .eca-editors__pills {
       gap: 0.5rem;
     }
 
-    .eca-editors__pill {
+    .eca-editors__pill,
+    .eca-showcase__dot {
       padding: var(--button-padding-md-sm);
-      font-size: 0.85rem;
     }
 
     .eca-editors__panel-frame {
@@ -1620,11 +1685,11 @@
     }
 
     .eca-features__hero {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 384px);
     }
 
     .eca-features__grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 384px);
     }
 
     .eca-showcase__slide {
@@ -1634,11 +1699,6 @@
 
     .eca-showcase__dots {
       flex-wrap: wrap;
-    }
-
-    .eca-showcase__dot {
-      padding: 0.3rem 0.7rem;
-      font-size: 0.7rem;
     }
 
     .eca-showcase__dot-group {
@@ -1655,14 +1715,10 @@
       align-items: center;
     }
 
-    .eca-community__links .eca-btn {
+    .eca-community__btn {
       width: 100%;
       max-width: 16rem;
       justify-content: center;
-    }
-
-    .eca-section-title {
-      font-size: 1.25rem;
     }
 
     .eca-section-desc {
@@ -1705,47 +1761,6 @@
   body:not([data-md-color-scheme="slate"]) .eca-editors__panel-dot,
   body:not([data-md-color-scheme="slate"]) .eca-showcase__code-bar-dot {
     background: #d8d8d8;
-  }
-
-  /* Community buttons: --eca-bg-secondary with the original geometry,
-     slightly darker on hover. Only the heart and Slack icons keep color. */
-  body:not([data-md-color-scheme="slate"]) .eca-community__links .eca-btn {
-    padding: 0.65rem 1.4rem;
-    padding-inline-start: 1.15rem;
-    border-radius: 10px;
-    font-size: 0.88rem;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-    color: #22221f;
-    background: var(--eca-bg-secondary);
-    border: 1.5px solid #dddbd4;
-    box-shadow: none;
-    transform: none;
-  }
-
-  body:not([data-md-color-scheme="slate"]) .eca-btn--github svg {
-    width: 19px;
-    height: 19px;
-  }
-
-  body:not([data-md-color-scheme="slate"]) .eca-btn--sponsor svg {
-    color: #bf3070;
-  }
-
-  body:not([data-md-color-scheme="slate"]) .eca-btn--slack svg {
-    color: #4a154b;
-  }
-
-  body:not([data-md-color-scheme="slate"]) .eca-community__links .eca-btn:hover {
-    color: #22221f;
-    background: var(--eca-bg-secondary);
-    border-color: #b5b3aa;
-    box-shadow: none;
-    transform: none;
-  }
-
-  body:not([data-md-color-scheme="slate"]) .eca-community__links .eca-btn svg {
-    opacity: 1;
   }
 
   /* The code area keeps its dark styling and is inverted. The bar above it
@@ -1850,9 +1865,9 @@
         <a href="install/#cli" class="eca-editors__pill" style="--i: 5" data-i="5"><img class="eca-editors__logo" src="images/misc-logos/cli-terminal.svg" alt="" width="18" height="18">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         </div>
 
-        <div class="eca-editors__stage" data-fx="none">
+        <div class="eca-frame eca-editors__stage" data-fx="none">
+          <div class="eca-frame__scrim" aria-hidden="true"></div>
           <div class="eca-editors__picker" data-picker>
-            <span class="eca-editors__pick-lbl">Preview</span>
             <button type="button" class="eca-editors__pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose a demo">
               <span class="eca-editors__pick-text"><span class="eca-editors__pick-label">Emacs with ECA</span><span class="eca-editors__pick-sizer" aria-hidden="true"><span>Emacs with ECA</span><span>VS Code with ECA</span><span>IntelliJ with ECA</span><span>NeoVim with ECA</span><span>ECA desktop client</span><span>ECA CLI client</span></span></span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -1893,16 +1908,16 @@
       <div class="eca-trusted" role="group" aria-label="Trusted by">
         <h2 class="eca-trusted__title">Trusted by the best</h2>
         <ul class="eca-trusted__logos">
-        <li><img src="images/org-logos/nu/02_nulogo_black.png" alt="Nubank" loading="lazy"></li>
-        <li><img src="images/org-logos/flexiana/flexiana-logo.avif" alt="Flexiana" loading="lazy"></li>
-        <li><img src="images/org-logos/biolit/Biolit_pos.png" alt="Biolit" loading="lazy"></li>
-        <li><img src="images/org-logos/team-ohana/team-ohana.svg" alt="Team Ohana" loading="lazy"></li>
+        <li><a href="https://nubank.com.br" target="_blank" rel="noopener" aria-label="Nubank"><img src="images/org-logos/nu/02_nulogo_black.png" alt="Nubank" loading="lazy"></a></li>
+        <li><a href="https://flexiana.com" target="_blank" rel="noopener" aria-label="Flexiana"><img src="images/org-logos/flexiana/flexiana-logo.avif" alt="Flexiana" loading="lazy"></a></li>
+        <li><a href="https://www.biotz.io/" target="_blank" rel="noopener" aria-label="Biolit"><img src="images/org-logos/biolit/Biolit_pos.png" alt="Biolit" loading="lazy"></a></li>
+        <li><a href="https://www.teamohana.com" target="_blank" rel="noopener" aria-label="Team Ohana"><img src="images/org-logos/team-ohana/team-ohana.svg" alt="Team Ohana" loading="lazy"></a></li>
         </ul>
       </div>
     </div>
   </section>
 
-  <!-- ── Why ECA ECA ── -->
+  <!-- ── Why ECA ── -->
   <section class="eca-why">
     <div class="eca-why__inner">
       <h2 class="eca-section-title">A protocol-first approach</h2>
@@ -1919,35 +1934,35 @@
             <div class="eca-why__item-icon">{% include ".icons/lucide/file-text.svg" %}</div>
             <div class="eca-why__item-text">
               <span class="eca-why__item-title">Editor-Agnostic Protocol</span>
-              <span class="eca-why__item-desc">Inspired by LSP: any editor can integrate. One server, many clients.</span>
+              <span class="eca-why__item-desc">Inspired by LSP: any editor can integrate.<br>One server, many clients.</span>
             </div>
           </div>
           <div class="eca-why__item">
             <div class="eca-why__item-icon">{% include ".icons/lucide/settings.svg" %}</div>
             <div class="eca-why__item-text">
               <span class="eca-why__item-title">Single Configuration</span>
-              <span class="eca-why__item-desc">Configure once, same experience everywhere. Global or per-project.</span>
+              <span class="eca-why__item-desc">Configure once, same experience everywhere.<br>Global or per-project.</span>
             </div>
           </div>
           <div class="eca-why__item">
             <div class="eca-why__item-icon">{% include ".icons/lucide/rocket.svg" %}</div>
             <div class="eca-why__item-text">
               <span class="eca-why__item-title">Multi-Model Support</span>
-              <span class="eca-why__item-desc">OpenAI, Anthropic, Copilot, Ollama, and many more. Switch freely.</span>
+              <span class="eca-why__item-desc">OpenAI, Anthropic, Copilot, Ollama, and many more.<br>Switch freely between models at any time.</span>
             </div>
           </div>
           <div class="eca-why__item">
             <div class="eca-why__item-icon">{% include ".icons/lucide/git-fork.svg" %}</div>
             <div class="eca-why__item-text">
               <span class="eca-why__item-title">Free &amp; Open Source</span>
-              <span class="eca-why__item-desc">Built with Clojure. Community-driven, transparent, and extensible.</span>
+              <span class="eca-why__item-desc">Built in the open with Clojure.<br>Community-driven, transparent, and extensible.</span>
             </div>
           </div>
           <div class="eca-why__item">
             <div class="eca-why__item-icon">{% include ".icons/lucide/chart-bar.svg" %}</div>
             <div class="eca-why__item-text">
               <span class="eca-why__item-title">OpenTelemetry</span>
-              <span class="eca-why__item-desc">Export metrics of tools, prompts, and server performance.</span>
+              <span class="eca-why__item-desc">Export metrics for your tools and prompts.<br>Track server performance in any OpenTelemetry backend.</span>
             </div>
           </div>
         </div>
@@ -1960,69 +1975,71 @@
     <div class="eca-features__inner">
       <h2 class="eca-section-title">Major Features</h2>
       <p class="eca-section-desc">
-        Three core interactions powered by LLMs, plus a rich ecosystem of configuration and extensibility.
+        Three core interactions powered by LLMs,
+        <br>
+        plus a rich ecosystem of configuration and extensibility.
       </p>
 
-      <!-- Hero row: the 3 core interactions -->
+      <div class="eca-features__body">
+      <!-- Group: Core interactions -->
+      <div class="eca-features__group">
+        <h3 class="eca-features__group-label">Core Interactions</h3>
+        <p class="eca-features__group-desc">Three ways to work with a model without leaving your editor.</p>
       <div class="eca-features__hero">
-        <a href="features" class="eca-feature--hero">
-          <span class="eca-feature--hero__icon">{% include ".icons/lucide/message-square.svg" %}</span>
-          <h3 class="eca-feature--hero__title">Chat</h3>
-          <p class="eca-feature--hero__desc">
-            Pair program with an AI agent that can read, write, and refactor your code.
-            Supports rollback, context injection, and multi-turn conversations.
-          </p>
-          <span class="eca-feature--hero__link">
-            Learn more {{ icon_chevron_right() }}
-          </span>
+        <a href="features" class="eca-feature">
+          <div class="eca-feature__icon">{% include ".icons/lucide/message-square.svg" %}</div>
+          <div class="eca-feature__body">
+            <h4 class="eca-feature__title">Chat</h4>
+            <p class="eca-feature__desc">Pair program with an AI agent that can read, write, and refactor your code. Supports rollback, context injection, and multi-turn conversations.</p>
+            <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
+          </div>
         </a>
-        <a href="config/rewrite" class="eca-feature--hero">
-          <span class="eca-feature--hero__icon">{% include ".icons/lucide/pencil.svg" %}</span>
-          <h3 class="eca-feature--hero__title">Rewrite</h3>
-          <p class="eca-feature--hero__desc">
-            Select code, describe the change, accept or reject the diff.
-            Fast, low-ceremony edits that work great with lightweight models.
-          </p>
-          <span class="eca-feature--hero__link">
-            Learn more {{ icon_chevron_right() }}
-          </span>
+        <a href="config/rewrite" class="eca-feature">
+          <div class="eca-feature__icon">{% include ".icons/lucide/pencil.svg" %}</div>
+          <div class="eca-feature__body">
+            <h4 class="eca-feature__title">Rewrite</h4>
+            <p class="eca-feature__desc">Select code, describe the change, accept or reject the diff. Fast, low-ceremony edits that work great with lightweight models.</p>
+            <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
+          </div>
         </a>
-        <a href="config/completion" class="eca-feature--hero">
-          <span class="eca-feature--hero__icon">{% include ".icons/lucide/zap.svg" %}</span>
-          <h3 class="eca-feature--hero__title">Completion</h3>
-          <p class="eca-feature--hero__desc">
-            Inline AI-powered code suggestions as you type:
-            multi-line, context-aware, similar to Copilot-style predictions.
-          </p>
-          <span class="eca-feature--hero__link">
-            Learn more {{ icon_chevron_right() }}
-          </span>
+        <a href="config/completion" class="eca-feature">
+          <div class="eca-feature__icon">{% include ".icons/lucide/zap.svg" %}</div>
+          <div class="eca-feature__body">
+            <h4 class="eca-feature__title">Completion</h4>
+            <p class="eca-feature__desc">Inline AI-powered code suggestions as you type: multi-line, context-aware, similar to Copilot-style predictions.</p>
+            <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
+          </div>
         </a>
+      </div>
       </div>
 
       <!-- Group: Agents & Intelligence -->
       <div class="eca-features__group">
-        <div class="eca-features__group-label">Agents &amp; Intelligence</div>
+        <h3 class="eca-features__group-label">Agents &amp; Intelligence</h3>
+        <p class="eca-features__group-desc">Agents that plan, call tools and hand work to subagents.</p>
         <div class="eca-features__grid">
           <a href="config/agents" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/bot.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Agents &amp; Subagents</h3>
+              <h4 class="eca-feature__title">Agents &amp; Subagents</h4>
               <p class="eca-feature__desc">Built-in <em>code</em> and <em>plan</em> agents, with subagents for isolated parallel tasks and context window savings.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <a href="config/tools" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/wrench.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Tools &amp; MCP</h3>
+              <h4 class="eca-feature__title">Tools &amp; MCP</h4>
               <p class="eca-feature__desc">Native file/shell/editor tools, MCP server integration, and custom tool definitions with fine-grained approval control.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <div class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/paperclip.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Context</h3>
+              <h4 class="eca-feature__title">Context</h4>
               <p class="eca-feature__desc">Attach files, directories, cursor position, MCP resources, or AGENTS.md auto-context to any prompt.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </div>
         </div>
@@ -2030,67 +2047,77 @@
 
       <!-- Group: Customization & Extensibility -->
       <div class="eca-features__group">
-        <div class="eca-features__group-label">Customization &amp; Extensibility</div>
+        <h3 class="eca-features__group-label">Customization &amp; Extensibility</h3>
+        <p class="eca-features__group-desc">Rules, skills, hooks and plugins that fit ECA to your workflow.</p>
         <div class="eca-features__grid">
           <a href="config/rules" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/ruler.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Rules</h3>
+              <h4 class="eca-feature__title">Rules</h4>
               <p class="eca-feature__desc">Define coding standards, conventions, and constraints the LLM must follow, globally or per project.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <a href="config/skills" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/target.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Skills</h3>
+              <h4 class="eca-feature__title">Skills</h4>
               <p class="eca-feature__desc">Structured knowledge units that teach the LLM how to handle specific tasks. Follows the agentskills.io spec.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <a href="config/commands" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/keyboard.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Commands</h3>
+              <h4 class="eca-feature__title">Commands</h4>
               <p class="eca-feature__desc">Slash commands like <em>/init</em>, <em>/compact</em>, <em>/resume</em>, and custom commands you define yourself.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <a href="config/hooks" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/webhook.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Hooks</h3>
+              <h4 class="eca-feature__title">Hooks</h4>
               <p class="eca-feature__desc">Before/after event callbacks to validate, notify, or trigger side effects on tool calls and prompts.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <a href="config/variants" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/shuffle.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Variants</h3>
+              <h4 class="eca-feature__title">Variants</h4>
               <p class="eca-feature__desc">Switch between configuration presets on the fly: different models, reasoning effort, or custom setups.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <a href="config/metrics" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/chart-bar.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Metrics</h3>
+              <h4 class="eca-feature__title">Metrics</h4>
               <p class="eca-feature__desc">OpenTelemetry integration for exporting tool usage, prompt performance, and server metrics.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <a href="config/plugins" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/puzzle.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Plugins</h3>
+              <h4 class="eca-feature__title">Plugins</h4>
               <p class="eca-feature__desc">Extend ECA with community plugins: bundles of tools, rules, skills, and more from the marketplace.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
           <a href="config/remote" class="eca-feature">
             <div class="eca-feature__icon">{% include ".icons/lucide/globe.svg" %}</div>
             <div class="eca-feature__body">
-              <h3 class="eca-feature__title">Remote</h3>
+              <h4 class="eca-feature__title">Remote</h4>
               <p class="eca-feature__desc">Observe and control your chat session from a browser via an embedded web server and web.eca.dev.</p>
+              <span class="eca-feature__link">Learn more {{ icon_chevron_right() }}</span>
             </div>
           </a>
         </div>
       </div>
 
+      </div>
     </div>
   </section>
 
@@ -2099,7 +2126,8 @@
     <div class="eca-showcase__inner">
       <h2 class="eca-section-title">One Config To LLM Them All</h2>
       <p class="eca-section-desc">
-        Everything is driven by a single JSON config. Here are a few things you can do.
+        Everything is driven by a single JSON config.<br>
+        Here are a few things you can do.
       </p>
 
       <div class="eca-showcase__carousel">
@@ -2113,10 +2141,12 @@
         <input type="radio" name="eca-sc" id="eca-sc-8">
 
         <div class="eca-showcase__dots">
+          <span class="eca-showcase__dot-set">
           <label for="eca-sc-1" class="eca-showcase__dot"><span class="eca-showcase__dot-emoji">{% include ".icons/lucide/globe.svg" %}</span> Any Provider</label>
           <label for="eca-sc-2" class="eca-showcase__dot"><span class="eca-showcase__dot-emoji">{% include ".icons/lucide/target.svg" %}</span> Skills</label>
           <label for="eca-sc-3" class="eca-showcase__dot"><span class="eca-showcase__dot-emoji">{% include ".icons/lucide/webhook.svg" %}</span> Hooks</label>
           <label for="eca-sc-4" class="eca-showcase__dot"><span class="eca-showcase__dot-emoji">{% include ".icons/lucide/link.svg" %}</span> MCP Servers</label>
+          </span>
           <span class="eca-showcase__dot-group">
             <span class="eca-showcase__dot-group-label">Custom</span>
             <label for="eca-sc-5" class="eca-showcase__dot"><span class="eca-showcase__dot-emoji">{% include ".icons/lucide/bot.svg" %}</span> Agents</label>
@@ -2126,12 +2156,17 @@
           </span>
         </div>
 
-        <div class="eca-showcase__slides">
+        <div class="eca-showcase__slides eca-frame" data-fx="none">
+          <div class="eca-frame__scrim" aria-hidden="true"></div>
+          <div class="eca-showcase__arrows">
+            <button type="button" class="eca-showcase__arrow" data-dir="-1" aria-label="Previous config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <button type="button" class="eca-showcase__arrow" data-dir="1" aria-label="Next config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
 
           <!-- 1: Any Provider -->
           <div class="eca-showcase__slide eca-showcase__slide--1">
             <div class="eca-showcase__text">
-              <span class="eca-showcase__badge">Providers</span>
+              <span class="eca-showcase__eyebrow">Providers</span>
               <h3 class="eca-showcase__slide-title">Use any LLM provider</h3>
               <p class="eca-showcase__slide-desc">
                 Built-in support for OpenAI, Anthropic, Copilot, Gemini, and Ollama.
@@ -2164,7 +2199,7 @@
           <!-- 2: Skills -->
           <div class="eca-showcase__slide eca-showcase__slide--2">
             <div class="eca-showcase__text">
-              <span class="eca-showcase__badge">Skills</span>
+              <span class="eca-showcase__eyebrow">Skills</span>
               <h3 class="eca-showcase__slide-title">Teach the LLM new abilities</h3>
               <p class="eca-showcase__slide-desc">
                 Skills are structured knowledge units the agent loads on demand.
@@ -2196,7 +2231,7 @@ confirm no regressions.</pre></div>
           <!-- 3: Hooks -->
           <div class="eca-showcase__slide eca-showcase__slide--3">
             <div class="eca-showcase__text">
-              <span class="eca-showcase__badge">Hooks</span>
+              <span class="eca-showcase__eyebrow">Hooks</span>
               <h3 class="eca-showcase__slide-title">Automate before &amp; after events</h3>
               <p class="eca-showcase__slide-desc">
                 Intercept tool calls to enforce policies, get desktop notifications when prompts finish,
@@ -2227,7 +2262,7 @@ confirm no regressions.</pre></div>
           <!-- 4: MCP Servers -->
           <div class="eca-showcase__slide eca-showcase__slide--4">
             <div class="eca-showcase__text">
-              <span class="eca-showcase__badge">MCP Servers</span>
+              <span class="eca-showcase__eyebrow">MCP Servers</span>
               <h3 class="eca-showcase__slide-title">Plug in any MCP server</h3>
               <p class="eca-showcase__slide-desc">
                 Connect MCP-compatible servers for memory, databases, APIs, or anything else.
@@ -2259,7 +2294,7 @@ confirm no regressions.</pre></div>
           <!-- 5: Custom Agents -->
           <div class="eca-showcase__slide eca-showcase__slide--5">
             <div class="eca-showcase__text">
-              <span class="eca-showcase__badge">Custom Agents</span>
+              <span class="eca-showcase__eyebrow">Custom Agents</span>
               <h3 class="eca-showcase__slide-title">Build specialized AI teammates</h3>
               <p class="eca-showcase__slide-desc">
                 Create agents and subagents with their own system prompts, models, and tool access.
@@ -2289,7 +2324,7 @@ confirm no regressions.</pre></div>
           <!-- 6: Custom Commands -->
           <div class="eca-showcase__slide eca-showcase__slide--6">
             <div class="eca-showcase__text">
-              <span class="eca-showcase__badge">Custom Commands</span>
+              <span class="eca-showcase__eyebrow">Custom Commands</span>
               <h3 class="eca-showcase__slide-title">Your own slash commands</h3>
               <p class="eca-showcase__slide-desc">
                 Drop a markdown file in <code>.eca/commands/</code> and it becomes a slash command.
@@ -2321,7 +2356,7 @@ git changes.</pre></div>
           <!-- 7: Custom Tools -->
           <div class="eca-showcase__slide eca-showcase__slide--7">
             <div class="eca-showcase__text">
-              <span class="eca-showcase__badge">Custom Tools</span>
+              <span class="eca-showcase__eyebrow">Custom Tools</span>
               <h3 class="eca-showcase__slide-title">Give the LLM any CLI tool</h3>
               <p class="eca-showcase__slide-desc">
                 Wrap any command-line program as a tool the agent can call.
@@ -2354,7 +2389,7 @@ git changes.</pre></div>
           <!-- 8: Plugins Marketplace -->
           <div class="eca-showcase__slide eca-showcase__slide--8">
             <div class="eca-showcase__text">
-              <span class="eca-showcase__badge">Plugins</span>
+              <span class="eca-showcase__eyebrow">Plugins</span>
               <h3 class="eca-showcase__slide-title">Install plugins from the marketplace</h3>
               <p class="eca-showcase__slide-desc">
                 Browse <a href="https://plugins.eca.dev" target="_blank" class="eca-showcase__inline-link">plugins.eca.dev</a> for community plugins:
@@ -2392,25 +2427,22 @@ git changes.</pre></div>
   <!-- ── Community ── -->
   <section class="eca-community">
     <div class="eca-community__inner">
-      <div class="eca-community__badge">
-        <svg viewBox="0 0 24 24"><path fill="#3DA639" d="M11.959.447A11.938 11.938 0 000 12.407c0 5.576 3.874 10.097 7.783 11.114.193.05.392-.05.467-.234l2.771-6.822a.396.396 0 00-.246-.528C9.365 15.47 8.53 14.32 8.48 12.4c-.024-1.828 1.5-3.45 3.561-3.447 1.931.003 3.479 1.632 3.479 3.453 0 .966-.203 1.687-.575 2.238-.371.552-.922.951-1.695 1.239a.396.396 0 00-.23.515l2.685 6.903a.396.396 0 00.465.24C20.163 22.534 24 18.062 24 12.406 24 5.804 18.603.447 11.959.447zm0 .791c6.22 0 11.25 4.997 11.25 11.168 0 5.138-3.423 9.208-6.895 10.272L13.9 16.47c.703-.308 1.302-.79 1.702-1.384.477-.708.709-1.602.709-2.68 0-2.266-1.898-4.24-4.27-4.244-2.48-.004-4.382 1.976-4.352 4.25.023 1.995.934 3.492 2.451 4.13L7.648 22.66C4.251 21.592.791 17.458.791 12.406A11.13 11.13 0 0111.959 1.238z"/></svg>
-        Free &amp; Open Source
-      </div>
+      <p class="eca-community__badge">Free &amp; Open Source</p>
       <h2 class="eca-community__title">Join the Community</h2>
       <p class="eca-community__desc">
         ECA is built in the open. Star the repo to show your support,
         sponsor the project to keep it going, or jump in to our Slack channel and share your thoughts.
       </p>
       <div class="eca-community__links">
-        <a href="https://github.com/editor-code-assistant/eca" class="eca-btn eca-btn--github" target="_blank">
+        <a href="https://github.com/editor-code-assistant/eca" class="eca-community__btn" target="_blank">
           <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/></svg>
           Star on GitHub
         </a>
-        <a href="https://github.com/sponsors/ericdallo" class="eca-btn eca-btn--sponsor" target="_blank">
+        <a href="https://github.com/sponsors/ericdallo" class="eca-community__btn" target="_blank">
           <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
           Sponsor ECA
         </a>
-        <a href="https://clojurians.slack.com/archives/C093426FPUG" class="eca-btn eca-btn--slack" target="_blank">
+        <a href="https://clojurians.slack.com/archives/C093426FPUG" class="eca-community__btn" target="_blank">
           <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zm1.271 0a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zm0 1.271a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zm10.122 2.521a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zm-1.268 0a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zm-2.523 10.122a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zm0-1.268a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/></svg>
           Discuss on Slack
         </a>
@@ -2484,6 +2516,22 @@ git changes.</pre></div>
     document.addEventListener('click', close);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) { show(0); start(); }
+  })();
+  </script>
+
+  <script>
+  /* The arrows above the config slides pick the previous or next radio, and
+     the CSS carousel follows it. */
+  (function () {
+    var radios = Array.prototype.slice.call(document.querySelectorAll('input[name="eca-sc"]'));
+    if (!radios.length) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.eca-showcase__arrow'), function (b) {
+      b.addEventListener('click', function () {
+        var cur = radios.findIndex(function (r) { return r.checked; });
+        var next = (cur + parseInt(b.getAttribute('data-dir'), 10) + radios.length) % radios.length;
+        radios[next].checked = true;
+      });
+    });
   })();
   </script>
 
