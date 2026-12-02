@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clarify how the Git tool should avoid index lock conflicts and when to chain commands with `&&`.
+
 ## 0.177.0
 
 - Add voice dictation to the remote web API: `POST /api/v1/transcribe`, as `audio/transcribe`, and the session state's `transcription.providers` for clients connecting later.
