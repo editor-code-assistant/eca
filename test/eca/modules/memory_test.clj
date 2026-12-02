@@ -536,6 +536,41 @@
               (is (= history (get (h/memory-ledger) note)))
               (is (not (contains? (h/memory-ledger) (m.memory.store/abs-path trashed)))))))))))
 
+(deftest memory-consolidate-in-a-new-chat-test
+  (h/with-memory-root
+    (fn [root]
+      (let [workspace-root (fs/file (fs/create-dirs (fs/path root "workspace")))
+            db* (atom (-> (h/memory-db [workspace-root])
+                          (assoc :models {"openai/gpt-5.2" {}})
+                          (assoc-in [:chats "chat-1"] {:id "chat-1" :trust true :model "openai/gpt-4.1"
+                                                       :messages [{:role "user" :content "hi"}]})))
+            prompted (promise)
+            [result prompt-params]
+            (with-redefs [f.chat/prompt (fn [params & _] (deliver prompted params))]
+              [(f.commands/handle-command! "memory-consolidate" ["global" "only docker"]
+                                           {:chat-id "chat-1"
+                                            :db* db*
+                                            :config (assoc consolidate-config :agent {"plan" {}})
+                                            :messenger (h/messenger)
+                                            :metrics (h/metrics)
+                                            :message "/memory-consolidate global only docker"
+                                            :full-model "openai/gpt-5.2"
+                                            :variant "high"
+                                            :agent "plan"})
+               (deref prompted 5000 :timeout)])
+            [new-id new-chat] (first (dissoc (:chats @db*) "chat-1"))]
+        (testing "a chat with history opens a chat with this prompt's model, variant and agent, and the chat's trust"
+          (is (match? {:title "memory - consolidate" :model "openai/gpt-5.2" :variant "high" :agent "plan" :trust true}
+                      new-chat)))
+        (testing "and sends it the command as typed, to run there"
+          (is (= {:chat-id new-id :message "/memory-consolidate global only docker" :agent "plan" :variant "high"
+                  :source :module}
+                 prompt-params)))
+        (testing "the user's chat only says where it runs, out of its history"
+          (is (= "Memory consolidation runs in a new chat: memory - consolidate"
+                 (get-in result [:chats "chat-1" :messages 0 :content 0 :text])))
+          (is (= [{:role "user" :content "hi"}] (get-in @db* [:chats "chat-1" :messages]))))))))
+
 (deftest memory-consolidate-creates-memory-dirs-test
   (h/with-memory-root
     (fn [root]
@@ -895,6 +930,43 @@
             (f.chat/prompt {:message "thanks" :chat-id "chat-1"} (h/db*) (h/messenger) (h/config) (h/metrics))
             (is (= [nil true] (second @flags*)))
             (is (nil? (flag)))))))))
+
+(deftest consolidation-in-its-own-chat-test
+  (h/with-memory-root
+    (fn [root]
+      (write-note! (fs/file root "global" "a.md") "Cache")
+      ;; ECA's config always has the code agent, which new chats check
+      (h/config! (assoc on :env "test" :agent {"code" {}} :prompts {:memoryConsolidate "TEST: consolidate my memories"}))
+      (let [requests* (atom [])
+            consolidated (promise)
+            flag #(get-in (h/db) [:chats % :modules :eca/memory :consolidating?])]
+        (with-redefs [llm-api/sync-or-async-prompt! (fn [{:keys [user-messages on-first-response-received on-message-received]}]
+                                                      (let [text (pr-str (last user-messages))]
+                                                        (swap! requests* conj text)
+                                                        (on-first-response-received {:type :text :text "ok"})
+                                                        (on-message-received {:type :text :text "ok"})
+                                                        (on-message-received {:type :finish})
+                                                        (when (string/includes? text "TEST: consolidate my memories")
+                                                          (deliver consolidated true))))
+                      llm-api/sync-prompt! (constantly nil)
+                      f.tools/all-tools (constantly [])
+                      config/await-plugins-resolved! (constantly true)]
+          (swap! (h/db*) update :models #(merge {"openai/gpt-5.2" {:tools true}} %))
+          (f.chat/prompt {:message "hi" :chat-id "chat-1" :model "openai/gpt-5.2"} (h/db*) (h/messenger) (h/config) (h/metrics))
+          (let [history (get-in (h/db) [:chats "chat-1" :messages])]
+            (f.chat/prompt {:message "/memory-consolidate" :chat-id "chat-1"} (h/db*) (h/messenger) (h/config) (h/metrics))
+            (is (true? (deref consolidated 5000 :timeout)))
+            (let [[new-id new-chat] (first (dissoc (:chats (h/db)) "chat-1"))]
+              (testing "the consolidation runs in a new chat, with the chat's model, as a consolidation"
+                (is (match? {:title "memory - consolidate" :model "openai/gpt-5.2"} new-chat))
+                (is (= 2 (count @requests*)))
+                (is (true? (flag new-id))))
+              (testing "the new chat has the command and the answer; it opened no other chat"
+                (is (= ["user" "assistant"] (mapv :role (get-in (h/db) [:chats new-id :messages]))))
+                (is (= 2 (count (:chats (h/db)))))))
+            (testing "the user's chat keeps its history, and is no consolidation"
+              (is (= history (get-in (h/db) [:chats "chat-1" :messages])))
+              (is (nil? (flag "chat-1"))))))))))
 
 (defn ^:private continued-turn!
   "Prompts `message` in chat-1 with a mocked LLM whose first request is
