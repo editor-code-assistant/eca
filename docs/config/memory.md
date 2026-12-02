@@ -143,7 +143,7 @@ To change or delete a note, edit the file in your editor or ask the agent.
 
 ## Clean up with `/memory-consolidate`
 
-Memory has no background cleanup. Run `/memory-consolidate` when you want the agent to review your notes in the current chat.
+Memory has no background cleanup. Run `/memory-consolidate` when you want the agent to review your notes. In a chat with history, it opens a new chat, "memory - consolidate", and runs there, so your chat stays clean; in an empty chat it runs in that chat.
 
 The snapshot always lists every note's usage, tags and description in the selected tiers, plus any skipped files. ECA aims to use at most one-third of the selected model's context window for the snapshot. It keeps the full list even if that alone exceeds the budget. It adds whole bodies in ranked order when they fit, up to 2,500 characters each after trimming surrounding whitespace. If the context size is unknown, only the per-note limit applies.
 
@@ -164,7 +164,7 @@ The command takes two optional arguments:
 - `scope`: `project` or `global`. The default is both, because a project note often repeats a global one. Only an exact first word counts as a scope; anything else is part of your request. ECA filters the snapshot by scope and skips the ordinary memory index even after automatic compaction.
 - `instructions`: your request for this run. It tells the agent what to inspect, change and report within the selected tiers, without filtering the snapshot itself. For example, `/memory-consolidate project report only duplicate Docker notes, don't edit` or `/memory-consolidate delete everything not read in the last 30 days`. Quote the request only when it starts with `project` or `global` and you don't mean a scope. The rules about secrets, the file format and preferences still apply, and the agent starts with one sentence saying how it understood you.
 
-Every change follows tool approval, as below. The command does not change approval or chat trust, and it does not let the agent turn what you said in the current chat into new lasting preferences.
+Every change follows tool approval, as below, in the chat where the command runs: the new chat has the model, variant, agent and trust of your chat, but not its "approve and remember" choices. The command does not change approval or chat trust, and it does not let the agent turn what you said in the current chat into new lasting preferences.
 
 The prompt is yours to change: set `prompts.memoryConsolidate` in your config (the default is `resources/prompts/memory_consolidate.md`), or copy it into a [custom command](./commands.md).
 

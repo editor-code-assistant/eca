@@ -191,30 +191,53 @@
     "global" {:tier :global :label "global" :request (rest args)}
     {:tier nil :label "project + global" :request args}))
 
-(defn ^:private consolidate-command [{:keys [db* config agent chat-id full-model] :as ctx} {args :argv}]
-  (let [db @db*]
-    (logger/with-chat-context chat-id (db/parent-chat-id db chat-id)
-      (let [{:keys [tier request] scope-label :label} (consolidate-scope args)
-            args-text (string/join " " request)
-            in-scope? #(or (nil? tier) (= tier (:tier %)))
-            ;; this turn gets no memory block, which is what creates the dirs
-            ;; the guidance says exist
-            _ (m.memory.store/pre-create-dirs! db)
-            {:keys [entries skipped]} (m.memory.usage/ranked-scan db)
-            context-limit (get-in (eca/models ctx) [full-model :limit :context])
-            snapshot (m.memory.render/consolidate-snapshot-text
-                      {:dirs (filter in-scope? (m.memory.store/memory-dirs db))
-                       :entries entries
-                       :skipped (filter in-scope? skipped)
-                       :max-tokens (when (and (number? context-limit) (pos? context-limit))
-                                     (quot context-limit 3))})]
-        {:type :send-prompt
-         :prompt (str (f.prompt/get-config-prompt :memoryConsolidate agent config)
-                      "\n\n## Memory directories and usage snapshot\n"
-                      "Scope: " scope-label "\n\n"
-                      snapshot
-                      (when-not (string/blank? args-text)
-                        (str "\n\n## Additional instructions from the user\n" args-text)))}))))
+(def ^:private consolidate-title "memory - consolidate")
+
+(defn ^:private consolidate-in-new-chat!
+  "Opens a chat like the current one, with the model and variant this prompt
+   resolved, as its turn would have used them, and sends it the command:
+   there it runs in an empty chat."
+  [{:keys [full-model variant agent message] :as ctx}]
+  (let [new-ctx (eca/new-chat! ctx {:title consolidate-title
+                                    :model full-model
+                                    :variant variant
+                                    :agent agent
+                                    :trust (:trust (eca/chat ctx))})]
+    (eca/send-prompt! new-ctx message)
+    (str "Memory consolidation runs in a new chat: " consolidate-title)))
+
+(defn ^:private consolidate-prompt [{:keys [db* config agent full-model] :as ctx} args]
+  (let [db @db*
+        {:keys [tier request] scope-label :label} (consolidate-scope args)
+        args-text (string/join " " request)
+        in-scope? #(or (nil? tier) (= tier (:tier %)))
+        ;; this turn gets no memory block, which is what creates the dirs
+        ;; the guidance says exist
+        _ (m.memory.store/pre-create-dirs! db)
+        {:keys [entries skipped]} (m.memory.usage/ranked-scan db)
+        context-limit (get-in (eca/models ctx) [full-model :limit :context])
+        snapshot (m.memory.render/consolidate-snapshot-text
+                  {:dirs (filter in-scope? (m.memory.store/memory-dirs db))
+                   :entries entries
+                   :skipped (filter in-scope? skipped)
+                   :max-tokens (when (and (number? context-limit) (pos? context-limit))
+                                 (quot context-limit 3))})]
+    {:type :send-prompt
+     :prompt (str (f.prompt/get-config-prompt :memoryConsolidate agent config)
+                  "\n\n## Memory directories and usage snapshot\n"
+                  "Scope: " scope-label "\n\n"
+                  snapshot
+                  (when-not (string/blank? args-text)
+                    (str "\n\n## Additional instructions from the user\n" args-text)))}))
+
+(defn ^:private consolidate-command
+  "In a chat with history, opens a chat for the consolidation, so the user's
+   chat stays clean; in an empty one, like that new chat, runs it there."
+  [{:keys [db* chat-id] :as ctx} {args :argv}]
+  (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
+    (if (seq (eca/messages ctx))
+      (consolidate-in-new-chat! ctx)
+      (consolidate-prompt ctx args))))
 
 ;; --- Approval
 
