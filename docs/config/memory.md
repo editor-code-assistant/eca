@@ -139,7 +139,7 @@ To change or delete a note, edit the file in your editor or ask the agent.
 
 ## Clean up with `/memory-consolidate`
 
-Memory has no background cleanup. Run `/memory-consolidate` when you want the agent to review your notes in the current chat. Its snapshot lists every note's usage, tags, and description, plus any broken files. If the body is at most 2,500 characters after trimming surrounding whitespace, the snapshot includes it in full. For longer bodies the agent reads the file. Using the normal file tools, it:
+Memory has no background cleanup. Run `/memory-consolidate` when you want the agent to review your notes. In a chat with history, it opens a new chat, "memory - consolidate", and runs there, so your chat stays clean; in an empty chat it runs in that chat. Its snapshot lists every note's usage, tags, and description, plus any broken files. If the body is at most 2,500 characters after trimming surrounding whitespace, the snapshot includes it in full. For longer bodies the agent reads the file. Using the normal file tools, it:
 
 - merges notes about the same topic, keeping the dates and your quotes of each,
 - checks facts against the repo and removes what is outdated, finished, or already in the repo,
@@ -156,7 +156,7 @@ The command takes two optional arguments:
 - `scope`: `project` or `global`. The default is both, because a project note often repeats a global one. Only an exact first word counts as a scope; anything else is part of your request.
 - `instructions`: your request for this run, for example `/memory-consolidate global only entries changed in the last 14 days` or `/memory-consolidate delete everything not read in the last 30 days`. No quotes are needed. Quote the request only when it starts with `project` or `global` and you don't mean a scope. The request decides which notes the agent looks at and removes, even by age. The rules about secrets, the file format and preferences still apply, and the agent starts with one sentence saying how it understood you.
 
-Every change follows tool approval, as below. The command does not change approval or chat trust, and it does not let the agent turn what you said in the current chat into new lasting preferences.
+Every change follows tool approval, as below, in the chat where the command runs: the new chat has the model, variant, agent and trust of your chat, but not its "approve and remember" choices. The command does not change approval or chat trust, and it does not let the agent turn what you said in the current chat into new lasting preferences.
 
 The prompt is yours to change: set `prompts.memoryConsolidate` in your config (the default is `resources/prompts/memory_consolidate.md`), or copy it into a [custom command](./commands.md).
 
