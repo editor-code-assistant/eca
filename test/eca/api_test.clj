@@ -68,13 +68,17 @@
 
 (deftest chat-test
   (add-chat! {:agent "code" :model "anthropic/claude-sonnet-4-6" :variant "high" :status :running})
-  (is (= {:id "chat-1" :agent "code" :model "anthropic/claude-sonnet-4-6" :variant "high" :status :running
-          :kind nil :subagent? false}
+  (is (= {:id "chat-1" :agent "code" :model "anthropic/claude-sonnet-4-6" :variant "high" :trust false
+          :status :running :kind nil :subagent? false}
          (eca/chat (chat-ctx))))
   (testing "a subagent's chat names its parent"
     (swap! (h/db*) assoc-in [:chats "sub-1"] {:id "sub-1" :subagent true :parent-chat-id "chat-1"})
     (is (match? {:subagent? true :parent-chat-id "chat-1" :status :idle}
                 (eca/chat (assoc (chat-ctx) :chat-id "sub-1")))))
+  (testing "a trusted chat, and its subagent, which has its parent's trust"
+    (swap! (h/db*) assoc-in [:chats "chat-1" :trust] true)
+    (is (match? {:trust true} (eca/chat (chat-ctx))))
+    (is (match? {:trust true} (eca/chat (assoc (chat-ctx) :chat-id "sub-1")))))
   (testing "nil outside of a chat"
     (is (nil? (eca/chat (dissoc (chat-ctx) :chat-id))))))
 
@@ -126,6 +130,50 @@
     (add-chat! {:status :running})
     (eca/send-prompt! (chat-ctx) "Also this.")
     (is (= "Also this." (get-in (h/db) [:chats "chat-1" :steer-message])))))
+
+(deftest new-chat-test
+  (swap! (h/db*) assoc :models {"anthropic/claude-sonnet-4-6" {:variants {"low" {:effort "low"} "high" {:effort "high"}}}})
+  (let [ctx (assoc (chat-ctx) :config {:agent {"code" {} "plan" {}}} :agent "code" :tool-call-id "t1")]
+    (testing "opens a chat with the values given, saved, and returns the module's ctx in it"
+      (let [new-ctx (eca/new-chat! ctx {:title "memory - consolidate" :model "anthropic/claude-sonnet-4-6"
+                                        :variant "high" :agent "plan" :trust true})
+            chat-id (:chat-id new-ctx)]
+        (is (not= "chat-1" chat-id))
+        (is (= {:module-id :acme/x :chat-id chat-id :db* (h/db*) :messenger (h/messenger) :metrics (h/metrics)
+                :config {:agent {"code" {} "plan" {}}}}
+               new-ctx))
+        (is (match? {:id chat-id :agent "plan" :model "anthropic/claude-sonnet-4-6" :variant "high" :trust true
+                     :status :idle :subagent? false}
+                    (eca/chat new-ctx)))
+        (is (= [] (eca/messages new-ctx)))
+        (is (= "memory - consolidate" (get-in (h/db) [:chats chat-id :title])))
+        (is (= [{:chat-id chat-id :title "memory - consolidate"}] (:chat-opened (h/messages))))
+        (testing "the editor gets it with its values selected, which it sends back with each prompt"
+          (is (= [{:chat {:select-model "anthropic/claude-sonnet-4-6" :variants ["high" "low"] :select-variant "high"}
+                   :chat-id chat-id}
+                  {:chat {:select-agent "plan"} :chat-id chat-id}
+                  {:chat {:select-trust true} :chat-id chat-id}]
+                 (:config-updated (h/messages)))))
+        (is (match? {:title "memory - consolidate" :model "anthropic/claude-sonnet-4-6" :trust true}
+                    (#'db.chats/read-chat-file (#'db.io/db-workspaces (h/db)) chat-id (h/metrics))))))
+    (testing "without values, a chat as the user opens one: its first prompt picks the agent and model"
+      (h/reset-messenger!)
+      (let [new-ctx (eca/new-chat! (assoc ctx :messenger (h/messenger)))]
+        (is (match? {:agent nil :model nil :variant nil :trust false} (eca/chat new-ctx)))
+        (is (= [{:chat-id (:chat-id new-ctx)}] (:chat-opened (h/messages))))
+        (is (= [{:chat {:select-trust false} :chat-id (:chat-id new-ctx)}] (:config-updated (h/messages)))
+            "an untrusted chat says so, so the editor can't turn trust on with its first prompt")))
+    (testing "the trust is chat.defaultTrust by default, which an explicit false overrides"
+      (let [trusting (assoc-in ctx [:config :chat :defaultTrust] true)]
+        (is (match? {:trust true} (eca/chat (eca/new-chat! trusting))))
+        (is (match? {:trust false} (eca/chat (eca/new-chat! trusting {:trust false}))))))
+    (testing "an unknown model or agent throws, and no chat opens"
+      (let [chats (count (:chats (h/db)))]
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Unknown model \"openai/nope\""
+                              (eca/new-chat! ctx {:model "openai/nope"})))
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Unknown agent \"nope\""
+                              (eca/new-chat! ctx {:agent "nope"})))
+        (is (= chats (count (:chats (h/db)))))))))
 
 (deftest add-context-test
   (add-chat! {})

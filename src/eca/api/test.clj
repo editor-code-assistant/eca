@@ -4,7 +4,7 @@
 
    The mock ctx holds a chat, `test-chat`, in its own db: `eca.api`'s chat
    state, messages, notifications and dialogs work on it. Functions that need
-   ECA's session, like `complete!` and `send-prompt!`, don't."
+   ECA's session, like `complete!`, `send-prompt!` and `new-chat!`, don't."
   (:require
    [clojure.string :as string]
    [eca.db :as db]

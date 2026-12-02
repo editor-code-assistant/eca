@@ -14,6 +14,8 @@
    [clojure.string :as string]
    [eca.client-http :as client-http]
    [eca.config :as config]
+   [eca.db :as db]
+   [eca.db.chats :as db.chats]
    [eca.logger :as logger]
    [eca.message-sanitize :as message-sanitize]
    [eca.messenger :as messenger]
@@ -99,8 +101,10 @@
 
 (defn chat
   "The chat this ctx runs in, or nil outside of one: `{:id :agent :model
-   :variant :status :kind :subagent?}`, plus `:parent-chat-id` for a
-   subagent's chat. `:status` is `:idle`, `:running` or `:stopping`."
+   :variant :trust :status :kind :subagent?}`, plus `:parent-chat-id` for a
+   subagent's chat. `:trust` is true when the chat, or for a subagent its
+   parent, approves the tool calls that would ask the user. `:status` is
+   `:idle`, `:running` or `:stopping`."
   [ctx]
   (when-let [chat-id (:chat-id ctx)]
     (when-let [c (get-in (db ctx) [:chats chat-id])]
@@ -108,6 +112,7 @@
                :agent (or (:agent c) (:agent ctx))
                :model (:model c)
                :variant (:variant c)
+               :trust (boolean (db/resolve-trust (db ctx) chat-id))
                :status (or (:status c) :idle)
                :kind (:kind c)
                :subagent? (boolean (:subagent c))}
@@ -236,6 +241,56 @@
          {:chat-id chat-id :message text :agent (:agent chat) :variant (:variant chat) :source :module}
          db* messenger config metrics)))
     nil))
+
+(defn new-chat!
+  "Opens a new, empty chat in the editor, with its values selected there,
+   and returns the ctx of the module in it, e.g. for `send-prompt!`. `opts`,
+   each optional, else what a chat the user opens gets:
+   - `:title`: the chat's title; a module that titles chats
+     (`:chat/title`) may rename it later.
+   - `:model`: a full model name, one of `models`.
+   - `:variant`: a variant of the model.
+   - `:agent`: an agent's name, e.g. \"code\".
+   - `:trust`: true to approve the tool calls that would ask the user;
+     `chat.defaultTrust` by default.
+   To open it like the current chat, pass the keys of `chat`, e.g.
+   `(select-keys (chat ctx) [:model :variant :agent :trust])`. An unknown
+   model or agent throws."
+  ([ctx] (new-chat! ctx nil))
+  ([ctx {:keys [title model variant agent trust]}]
+   (let [db* (db*-of ctx)
+         config (config ctx)
+         {:keys [messenger metrics]} ctx]
+     (when (and model (not (contains? (:models @db*) model)))
+       (throw (ex-info (str "Unknown model " (pr-str model)) {:model model})))
+     (when (and agent (not (contains? (:agent config) agent)))
+       (throw (ex-info (str "Unknown agent " (pr-str agent)) {:agent agent})))
+     (let [chat-id (str (random-uuid))
+           now (System/currentTimeMillis)
+           trust (if (some? trust)
+                   (boolean trust)
+                   (when (get-in config [:chat :defaultTrust]) true))]
+       (swap! db* assoc-in [:chats chat-id]
+              (shared/assoc-some {:id chat-id
+                                  :status :idle
+                                  :created-at now
+                                  :updated-at now
+                                  :prompt-finished? true}
+                                 :title (shared/not-blank title)
+                                 :model model
+                                 :variant variant
+                                 :agent agent
+                                 :trust trust))
+       (db.chats/save-chat! @db* chat-id metrics)
+       (when messenger
+         (messenger/chat-opened messenger (shared/assoc-some {:chat-id chat-id} :title (shared/not-blank title)))
+         ;; editors send their selection with each prompt: show them the chat's,
+         ;; or the user's first answer there would switch it
+         (config/notify-selected-model-changed! model db* messenger config variant chat-id)
+         (config/notify-selected-agent-changed! agent db* messenger chat-id)
+         (config/notify-selected-trust-changed! trust db* messenger chat-id))
+       (-> (select-keys ctx [:module-id :db* :messenger :metrics :config :call-method])
+           (assoc :chat-id chat-id))))))
 
 (defn add-context!
   "Adds `text` to the context of the chat's next user request, as a shell

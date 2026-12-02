@@ -11,6 +11,7 @@
 - Tell the user when a response is cut off by the model's output or context limit (openai-chat).
 - Add the `eca/memory` module to keep notes across chats. It's off by default: `/modules enable eca/memory` or `modules.eca/memory.enabled` turns it on.
 - Add `eca/date` to tell the model today's date by default.
+- Add `eca.api/new-chat!` for modules to open a chat with a title, model, variant, agent and trust; `eca/chat` also returns `:trust`.
 
 ## 0.178.0
 
