@@ -17,7 +17,7 @@ Subagents have no memory. Include what they need from a note in their task, mark
 {% endif %}- For a user preference or decision, state first what to do. Then quote the user's exact words it rests on, including any limit or doubt, and keep the date, the scope, and any separate request to remember it.
 - Skip fixed bugs, chat summaries, and pending tasks. Keep identifying errors or paths verbatim, not whole logs. For facts in the repo, git, skills or docs, save nothing or a one-line answer with that source as its check. Never just a pointer.
 - Record observed conditions and evidence, not guesses. When useful, say what would disprove a claim.
-- Default to project memory. Use global memory only for subjects outside this codebase. Never store secrets or commit memory files to git.
+- Default to project memory. Use global memory only for cross-project subjects. Never store secrets or commit memory files to git.
 
 ### Format and upkeep
 

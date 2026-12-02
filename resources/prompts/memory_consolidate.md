@@ -24,7 +24,7 @@ Verify facts only by reading source, docs and git history. Never run recorded ch
 6. Fix file format (broken frontmatter first) and descriptions per the write guidance, preserving unknown fields and types. Align tag spellings toward the most-used form and stop there (single-entry tags are normal; do not prune). Do not edit only to shorten a name: fix misleading or duplicate names (keeping identifying words) and report the rest; a long accurate name beats a short vague one. Fix a description at any length if it has the wrong trigger or scope, misses the key point, or misleads; trim it only over 120 characters, keeping when it applies and its key point.
 7. Remove secrets you encounter. Never quote them.
 8. Suggest moving team rules or procedures to `AGENTS.md`, `.eca/rules/`, or a named active skill; name the memory file, the lines to move, and the target. Do not move them.
-9. Check each entry's tier per the write guidance (project by default; global only outside this codebase). Move misplaced entries with `move_file` to keep read history and change date; if the target directory is outside this run's scope (an excluded tier or another project), list as `worth-asking`.
+9. Check each entry's tier per the write guidance (project by default; global only if cross-project). Move misplaced entries with `move_file` to keep read history and change date; if the target directory is outside this run's scope (an excluded tier or another project), list as `worth-asking`.
 
 ## Execution and report
 
