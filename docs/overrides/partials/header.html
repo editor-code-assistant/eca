@@ -163,7 +163,8 @@
 </header>
 <script>
 /* Light or dark theme: the moon button in the header switches it, the choice is kept in localStorage and
-   applied here, before the page below the header is drawn. Light is the default. window.ecaSetScheme is
+   applied here, before the page below the header is drawn. Without a saved choice the theme follows the
+   operating system's. window.ecaSetScheme is
    also used by the dev panel. */
 (function () {
   var KEY = 'eca-color-scheme', body = document.body, root = document.documentElement;
@@ -181,9 +182,16 @@
     document.dispatchEvent(new CustomEvent('eca-scheme', { detail: scheme }));
   }
   window.ecaSetScheme = set;
-  var saved = null;
+  // No saved choice: follow the operating system, and follow it live when it changes. The moon button saves
+  // a choice, which then wins over the system.
+  var saved = null, system = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   try { saved = localStorage.getItem(KEY); } catch (e) {}
-  set(saved === 'dark' ? 'dark' : 'light', false);
+  function chosen() { try { var v = localStorage.getItem(KEY); return v === 'dark' || v === 'light' ? v : null; } catch (e) { return null; } }
+  function fromSystem() { return system && system.matches ? 'dark' : 'light'; }
+  set(saved === 'dark' || saved === 'light' ? saved : fromSystem(), false);
+  if (system && system.addEventListener) {
+    system.addEventListener('change', function () { if (!chosen()) set(fromSystem(), false); });
+  }
   var toggle = document.querySelector('[data-eca-theme]');
   if (toggle) toggle.addEventListener('click', function () { set(current() === 'dark' ? 'light' : 'dark', true); });
 

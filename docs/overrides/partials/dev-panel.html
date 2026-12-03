@@ -417,10 +417,30 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     fcIconOp:  { name: 'Icon background opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
     featSumGap: { name: 'Heading to summary gap', min: 0, max: 3, step: 0.05, def: 0.35, unit: 'rem' },
     featLblMb: { name: 'Summary to cards gap', min: 0, max: 4, step: 0.05, def: 0.65, unit: 'rem' },
+    tsBdWL:    { name: 'Border width', min: 0, max: 4, step: 0.5, def: 1, unit: 'px' },
+    tsBdWD:    { name: 'Border width', min: 0, max: 4, step: 0.5, def: 1, unit: 'px' },
+    tsBgL:    { name: 'Background contrast', min: 0, max: 0.2, step: 0.001, def: 0.04, unit: '' },
+    tsBgD:    { name: 'Background contrast', min: 0, max: 0.2, step: 0.001, def: 0.04, unit: '' },
+    tsHBgL:   { name: 'Hover background contrast', min: 0, max: 0.2, step: 0.001, def: 0.08, unit: '' },
+    tsHBgD:   { name: 'Hover background contrast', min: 0, max: 0.2, step: 0.001, def: 0.08, unit: '' },
+    tsBdCL:   { name: 'Border contrast', min: 0, max: 1, step: 0.01, def: 0.14, unit: '' },
+    tsBdCD:   { name: 'Border contrast', min: 0, max: 1, step: 0.01, def: 0.14, unit: '' },
+    tsHBdCL:  { name: 'Hover border contrast', min: 0, max: 1, step: 0.01, def: 0.4, unit: '' },
+    tsHBdCD:  { name: 'Hover border contrast', min: 0, max: 1, step: 0.01, def: 0.4, unit: '' },
+    tsBdOL:   { name: 'Border opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    tsBdOD:   { name: 'Border opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    tsHBdOL:  { name: 'Hover border opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    tsHBdOD:  { name: 'Hover border opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    fcBdWL:    { name: 'Light mode border width', min: 0, max: 4, step: 0.5, def: 1, unit: 'px' },
+    fcBdWD:    { name: 'Dark mode border width', min: 0, max: 4, step: 0.5, def: 1, unit: 'px' },
+    fcHBdCL:   { name: 'Light mode hover border contrast', min: 0, max: 1, step: 0.01, def: 0.4, unit: '' },
+    fcHBdCD:   { name: 'Dark mode hover border contrast', min: 0, max: 1, step: 0.01, def: 0.4, unit: '' },
+    fcBdOL:    { name: 'Light mode border opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    fcBdOD:    { name: 'Dark mode border opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    fcHBdOL:   { name: 'Light mode hover border opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    fcHBdOD:   { name: 'Dark mode hover border opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
     tileGap:   { name: 'Tile gap',       min: 0,   max: 80,  step: 1,    def: 24,   unit: 'px' },
     tileRad:   { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 12,   unit: 'px' },
-    tileBg:    { name: 'Background contrast', min: 0, max: 0.4, step: 0.005, def: 0.04, unit: '' },
-    tileHBg:   { name: 'Hover background contrast', min: 0, max: 0.4, step: 0.005, def: 0.08, unit: '' },
     h4Fs:      { name: 'Font size',      min: 0.7, max: 2.5, step: 0.01, def: 1.1,  unit: 'rem' },
     h4Fw:      { name: 'Font weight',    min: 100, max: 900, step: 10,   def: 700,  unit: '' },
     h4St:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
@@ -455,8 +475,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     fcPbe:     { name: 'Padding block end',    min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
     fcPis:     { name: 'Padding inline start', min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
     fcPie:     { name: 'Padding inline end',   min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
-    fcBdW:     { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
-    fcHBdC:    { name: 'Hover border contrast', min: 0, max: 1, step: 0.01, def: 0.5, unit: '' },
     ctaHC:     { name: 'Hover text contrast', min: 0, max: 1, step: 0.01, def: 0.85, unit: '' },
     featCta:   { name: 'Show Learn more', bool: true, def: true },
     arrSize:   { name: 'Size',           min: 12,  max: 48,  step: 1,    def: 24,   unit: 'px' },
@@ -476,8 +494,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     ctaFw:     { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 600,  unit: '' },
     ctaGap:    { name: 'Label to arrow gap', min: 0, max: 1.5, step: 0.05, def: 0.3, unit: 'rem' },
     ctaRad:    { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 40,   unit: 'px' },
-    ctaBg:     { name: 'Background contrast', min: 0, max: 0.4, step: 0.005, def: 0.04, unit: '' },
-    ctaHBg:    { name: 'Hover background contrast', min: 0, max: 0.4, step: 0.005, def: 0.08, unit: '' },
     featGap:   { name: 'Gap between sections', min: 0, max: 6, step: 0.05, def: 1.25, unit: 'rem' },
     cbSelW:    { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
     cbSelC:    { name: 'Border contrast', min: 0,  max: 1,   step: 0.01, def: 0.35, unit: '' },
@@ -528,12 +544,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     dlFw:      { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 500,  unit: '' },
     dlGap:     { name: 'Gap',            min: 0,   max: 1.5, step: 0.05, def: 0.45, unit: 'rem' },
     dlLogo:    { name: 'Logo size',      min: 10,  max: 32,  step: 1,    def: 18,   unit: 'px' },
-    dlBg:      { name: 'Background contrast', min: 0, max: 0.5, step: 0.01, def: 0.09, unit: '' },
-    dlBdW:     { name: 'Border width',   min: 0,   max: 4,   step: 0.5,  def: 1,    unit: 'px' },
-    dlBdC:     { name: 'Border contrast', min: 0,  max: 0.6, step: 0.01, def: 0.14, unit: '' },
-    dlHBg:     { name: 'Background contrast', min: 0, max: 0.5, step: 0.01, def: 0.12, unit: '' },
-    dlHBdC:    { name: 'Border contrast', min: 0,  max: 0.8, step: 0.01, def: 0.14, unit: '' },
-    dlABg:     { name: 'Background contrast', min: 0, max: 0.5, step: 0.01, def: 0.16, unit: '' },
+    dlABgL:     { name: 'Light mode background contrast', min: 0, max: 0.5, step: 0.01, def: 0.16, unit: '' },
+    dlABgD:     { name: 'Dark mode background contrast', min: 0, max: 0.5, step: 0.01, def: 0.16, unit: '' },
     dlABdC:    { name: 'Border contrast', min: 0,  max: 0.8, step: 0.01, def: 0.2,  unit: '' },
     shAmt:     { name: 'Sharpen amount', min: 0,   max: 3,   step: 0.05, def: 0.8,  unit: '' },
     shRad:     { name: 'Sharpen radius', min: 0.1, max: 4,   step: 0.05, def: 0.8,  unit: 'px' },
@@ -587,10 +599,10 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
         ['Page sections', [
           ['Gap', ['secGap']],
           ['Secondary eyebrow', ['ebFs', 'ebFw', 'ebSt', 'ebLs', 'ebLh', 'ebTt', 'ebC', 'ebMb']],
-          ['CTA buttons', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', 'btnPb', 'btnPis', 'btnPie', 'btnRad', '#Resting', 'dlBg', 'dlBdW', 'dlBdC', '#Hover', 'dlHBg', 'dlHBdC', '#Active (pressed)', 'dlABg', 'dlABdC']]
+          ['CTA buttons', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', 'btnPb', 'btnPis', 'btnPie', 'btnRad', '#Active (pressed)', 'dlABgL', 'dlABgD', 'dlABdC']]
         ], 'group'],
         ['Page width', ['container']],
-        ['Tiles', ['tileGap', 'tileRad', 'tileBg', 'tileHBg']],
+        ['Tiles and buttons', ['#Layout', 'tileGap', 'tileRad', '#Light mode', 'tsBdWL', 'tsBgL', 'tsHBgL', 'tsBdCL', 'tsHBdCL', 'tsBdOL', 'tsHBdOL', '#Dark mode', 'tsBdWD', 'tsBgD', 'tsHBgD', 'tsBdCD', 'tsHBdCD', 'tsBdOD', 'tsHBdOD']],
         ['Hero', [
           ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt', 'heroEbC',
                    '#Headline: Pair programming with AI', 'heroTText', 'heroTSize', 'heroTWt', 'heroTLs', 'heroTLh', 'heroTTt', 'heroTC']],
@@ -599,8 +611,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
         ], 'group'],
         ['Major features', [
           ['Layout', ['featGap', 'featSumGap', 'featLblMb']],
-          ['Feature cards', ['#Card', 'fcBg', 'fcMinH', 'fcPbs', 'fcPbe', 'fcPis', 'fcPie', 'fcGap', '#Title', 'fcTFs', 'fcTFw', 'fcTSt', 'fcTLs', 'fcTLh', 'fcTTt', 'fcTC', 'fcTitleMt', 'fcTitleMb', '#Icon', 'fcIcon', 'fcIconOp', '#Border and shadow', 'fcBdW', 'fcHBdC', 'fcShadow']],
-          ['Learn more', ['#Learn more', 'featCta', 'ctaPadB', 'ctaPadS', 'ctaPadE', 'ctaFs', 'ctaFw', 'ctaC', 'ctaHC', 'ctaGap', 'ctaRad', 'ctaBg', 'ctaHBg']]
+          ['Feature cards', ['#Card', 'fcBg', 'fcMinH', 'fcPbs', 'fcPbe', 'fcPis', 'fcPie', 'fcGap', '#Title', 'fcTFs', 'fcTFw', 'fcTSt', 'fcTLs', 'fcTLh', 'fcTTt', 'fcTC', 'fcTitleMt', 'fcTitleMb', '#Icon', 'fcIcon', 'fcIconOp', '#Border, replacing the shared one', 'fcBdWL', 'fcBdWD', 'fcHBdCL', 'fcHBdCD', 'fcBdOL', 'fcBdOD', 'fcHBdOL', 'fcHBdOD', '#Shadow', 'fcShadow']],
+          ['Learn more', ['#Learn more', 'featCta', 'ctaPadB', 'ctaPadS', 'ctaPadE', 'ctaFs', 'ctaFw', 'ctaC', 'ctaHC', 'ctaGap', 'ctaRad']]
         ], 'group'],
         ['One config', [
           ['Config buttons', ['#Selected button', 'cbSelW', 'cbSelC', '#Custom group', 'cbCustW', 'cbCustC'], 'sub'],
@@ -652,7 +664,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "article": "Width of the article column on docs pages.",
  "scrollC": "Scrollbar thumb color. A lightness shift from the background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Chrome and Safari only.",
  "scrollHC": "Scrollbar thumb color while hovered. A lightness shift from the background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Chrome and Safari only.",
- "polVar": "Multiplies every contrast setting in dark mode, so the same slider values can read stronger or weaker there. 1 keeps them equal.",
+ "polVar": "Multiplies every text, border and icon contrast setting in dark mode, so the same slider values can read stronger or weaker there. 1 keeps them equal. Backgrounds have no multiplier. Each background contrast is set on its own.",
  "scrollW": "Width of the scrollbars inside the page, such as code blocks.",
  "scrollGap": "Space around the thumb of the scrollbars inside the page.",
  "pageW": "Width of the scrollbar of the page itself.",
@@ -743,20 +755,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "dlFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
  "dlGap": "Space between the logo or icon, the label and the download arrow. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
  "dlLogo": "Size of the editor logo or the icon, separate from the font size. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
- "dlBg": "Background of a resting button. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
- "dlBdW": "Border width of a resting button. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
- "dlBdC": "Border color of a resting button. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
- "dlHBg": "Background while the pointer is over a button. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons.",
- "dlHBdC": "Border color while the pointer is over a button. Falls back to the resting border until moved.",
- "dlABg": "Background while a button is pressed. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
+ "dlABgL": "Background of the button in light mode. A lightness shift from the hero background, darker. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons. Dark mode has its own setting.",
+ "dlABgD": "Background of the button in dark mode. A lightness shift from the hero background, lighter. Applies to every call-to-action button: the download buttons, the config buttons and the community buttons. Light mode has its own setting.",
  "dlABdC": "Border color while a button is pressed. Falls back to the resting border until moved.",
  "featGap": "Space between the three groups: Core Interactions, Agents and Intelligence, and Customization and Extensibility.",
  "fcPbs": "Space inside every card above its content, for the big and the small cards alike.",
  "fcPbe": "Space inside every card below its content.",
  "fcPis": "Space inside every card before its content.",
  "fcPie": "Space inside every card after its content.",
- "fcBdW": "Border width of a card, always, not only on hover. 0 removes the border, including the hover border.",
- "fcHBdC": "Border color of a card while the pointer is over it. A lightness shift from the card color: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Until moved, it is the brand color.",
  "featCta": "Off hides the Learn more link on every card.",
  "ctaPadB": "Space above and below the Learn more label inside its pill.",
  "ctaPadS": "Space before the Learn more label inside its pill.",
@@ -767,8 +773,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "ctaHC": "Text color of Learn more while its card is hovered. A lightness shift from the card color: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
  "ctaGap": "Space between the Learn more label and its arrow.",
  "ctaRad": "Corner radius of the Learn more pill.",
- "ctaBg": "Background of the Learn more pill. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. 0 makes it transparent. Until moved, it is the brand tint.",
- "ctaHBg": "Background of the Learn more pill while its card is hovered. A lightness shift from the page background, as above. 0 makes it transparent. Until moved, it is the brand tint.",
  "cbSelW": "Border width of the selected config button. This is the only setting the config buttons keep for themselves: the rest is in Page sections, CTA buttons.",
  "cbSelC": "Border color of the selected config button. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
  "cbCustW": "Border width of the dashed outline around Agents, Commands, Tools and Plugins.",
@@ -878,10 +882,30 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "fcGap": "The least space between a card copy and its Learn more link. The copy takes the spare height, so the link stays at the bottom edge of every card whatever the copy length.",
  "subMt": "Space between the section title and the subtitle, which pushes the subtitle down from the heading. It adds to the 0.5rem margin the heading already has below it.",
  "pkPt": "Space above the dropdown, which nudges it down. Use it with Align items set to flex-start in the Frame heading to place the dropdown part way down the frame. At 0 its top edge lines up with the top of the demo window.",
+ "tsBdWL": "Border width of every tile and button in light mode, at rest and on hover. 0 removes the border. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Dark mode has its own setting.",
+ "tsBdWD": "Border width of every tile and button in dark mode, at rest and on hover. 0 removes the border. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Light mode has its own setting.",
+ "tsBgL": "Background of a tile or button in light mode. A lightness shift from the page background, darker. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Dark mode has its own setting.",
+ "tsBgD": "Background of a tile or button in dark mode. A lightness shift from the page background, lighter. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Light mode has its own setting.",
+ "tsHBgL": "Background of a tile or button while the pointer is over it in light mode. A lightness shift from the page background, darker. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Dark mode has its own setting.",
+ "tsHBgD": "Background of a tile or button while the pointer is over it in dark mode. A lightness shift from the page background, lighter. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Light mode has its own setting.",
+ "tsBdCL": "Border color of a tile or button at rest in light mode. A lightness shift from the page background, darker. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Dark mode has its own setting.",
+ "tsBdCD": "Border color of a tile or button at rest in dark mode. A lightness shift from the page background, lighter. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Light mode has its own setting.",
+ "tsHBdCL": "Border color of a tile or button while the pointer is over it in light mode. A lightness shift from the page background, darker. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Dark mode has its own setting.",
+ "tsHBdCD": "Border color of a tile or button while the pointer is over it in dark mode. A lightness shift from the page background, lighter. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Light mode has its own setting.",
+ "tsBdOL": "Opacity of the border of a tile or button at rest, in light mode. 0 hides it. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Needs a Border width above 0.",
+ "tsBdOD": "Opacity of the border of a tile or button at rest, in dark mode. 0 hides it. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Needs a Border width above 0.",
+ "tsHBdOL": "Opacity of the border while the pointer is over a tile or button, in light mode. 0 hides it. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Needs a Border width above 0.",
+ "tsHBdOD": "Opacity of the border while the pointer is over a tile or button, in dark mode. 0 hides it. Applies to the Trusted by tiles, the Major Features cards and every call-to-action button. Needs a Border width above 0.",
+ "fcBdWL": "Border width of a Major Features card in light mode, at rest and on hover. Replaces the shared Border width (Tiles and buttons) for the cards once moved. 0 removes the card border.",
+ "fcBdWD": "Border width of a Major Features card in dark mode, at rest and on hover. Replaces the shared Border width (Tiles and buttons) for the cards once moved. 0 removes the card border.",
+ "fcHBdCL": "Border color of a Major Features card while the pointer is over it, in light mode. A lightness shift from the page background, darker. Replaces the shared Hover border contrast (Tiles and buttons) for the cards once moved. Border opacity still applies.",
+ "fcHBdCD": "Border color of a Major Features card while the pointer is over it, in dark mode. A lightness shift from the page background, lighter. Replaces the shared Hover border contrast (Tiles and buttons) for the cards once moved. Border opacity still applies.",
+ "fcBdOL": "Opacity of a Major Features card border at rest, in light mode. Replaces the shared Border opacity (Tiles and buttons) for the cards once moved. 0 hides it until hover. Needs a border width above 0.",
+ "fcBdOD": "Opacity of a Major Features card border at rest, in dark mode. Replaces the shared Border opacity (Tiles and buttons) for the cards once moved. 0 hides it until hover. Needs a border width above 0.",
+ "fcHBdOL": "Opacity of a Major Features card border while the pointer is over it, in light mode. Replaces the shared Hover border opacity (Tiles and buttons) for the cards once moved.",
+ "fcHBdOD": "Opacity of a Major Features card border while the pointer is over it, in dark mode. Replaces the shared Hover border opacity (Tiles and buttons) for the cards once moved.",
  "tileGap": "Space between tiles, shared by the Trusted by tiles and the Major Features cards, as the column gap and the row gap.",
  "tileRad": "Corner radius of every tile: the Trusted by tiles and the Major Features cards.",
- "tileBg": "Background of every tile. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Tiles are the Trusted by logos and the Major Features cards.",
- "tileHBg": "Background of a tile while the pointer is over it. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Shared by the Trusted by tiles and the Major Features cards.",
  "fcBg": "Off removes the card background, and the hover background too, so the cards sit straight on the page. On uses the shared tile background (Landing page, Tiles).",
  "fcShadow": "Off removes the shadow that appears under a card while the pointer is over it.",
  "fcIcon": "Size of the icon box above each card title. The glyph inside is 60% of it.",
@@ -959,6 +983,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
   // OKLab lightness shift, as colorway's shiftLightness does
   function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
   function unlin(c) { c = Math.min(1, Math.max(0, c)); return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); }
+  function oklabL(hex) {
+    var r = lin(parseInt(hex.slice(1, 3), 16)), g = lin(parseInt(hex.slice(3, 5), 16)), b = lin(parseInt(hex.slice(5, 7), 16));
+    return 0.2104542553 * Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) +
+           0.793617785 * Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) -
+           0.0040720468 * Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  }
   function shiftLightness(hex, d) {
     var r = lin(parseInt(hex.slice(1, 3), 16)), g = lin(parseInt(hex.slice(3, 5), 16)), b = lin(parseInt(hex.slice(5, 7), 16));
     var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
@@ -1042,7 +1072,20 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
 
   function num(k) { return k in state.v ? state.v[k] : defaults.num[k]; }
   function clr(k) { var o = state.c[scheme()]; return o[k] || defaults.color[scheme()][k]; }
-  function numDirty(k) { return k in state.v && state.v[k] !== defaults.num[k]; }
+  // A setting counts as changed when its value moved, or when polarity variance moved and the setting is one it
+  // scales (its info text says so). Without the second case, a baked default never gets a dark value from the
+  // variance, because the generator only writes settings that changed
+  // Background contrasts take Background polarity variance. Every other contrast takes Polarity variance
+  function pol(k) { return num('polVar'); }
+  function moved(k) { return k in state.v && state.v[k] !== defaults.num[k]; }
+  // A card override replaces the shared value as soon as its slider is touched, even when it is set back to
+  // its default, because the shared value may have moved off the default. Double-click the label to release it.
+  var FC_OVERRIDES = ['fcBdWL', 'fcBdWD', 'fcHBdCL', 'fcHBdCD', 'fcBdOL', 'fcBdOD', 'fcHBdOL', 'fcHBdOD'];
+  function numDirty(k) {
+    if (FC_OVERRIDES.indexOf(k) >= 0) return k in state.v;
+    if (moved(k)) return true;
+    return /polarity variance/.test(INFO[k] || '') && moved('polVar');
+  }
   function clrDirty(k) { return !!state.c[scheme()][k]; }
 
   // The override rules. A group emits nothing until one of its settings changes.
@@ -1112,7 +1155,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     [['ghC', '--eca-gh-border-color'], ['srBdC', '--eca-search-border-c'], ['srTxC', '--eca-search-text-c']].forEach(function (m) {
       if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
-        var c = num(m[0]) * (sc === 'dark' ? num('polVar') : 1);
+        var c = num(m[0]) * (sc === 'dark' ? pol(m[0]) : 1);
         var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-header';
         out.push(sel + '{' + m[1] + ':' + shiftLightness(defaults.color[sc].headerBg, (sc === 'light' ? -1 : 1) * c) + '}');
       });
@@ -1138,7 +1181,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
         var bg = state.c[sc].bg || defaults.color[sc].heroBg || '#ffffff';
         var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
         var onDark = lum < 0.5;
-        var c = num(m[0]) * (onDark ? num('polVar') : 1);
+        var c = num(m[0]) * (onDark ? pol(m[0]) : 1);
         var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-hero';
         out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * c) + '}');
       });
@@ -1148,20 +1191,25 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     [['btnPb', '--eca-dl-pad-b', 'em'], ['btnPis', '--eca-dl-pad-is', 'em'], ['btnPie', '--eca-dl-pad-ie', 'em'], ['btnRad', '--eca-dl-rad', 'px']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
-    [['dlFs', '--eca-dl-fs', 'px'], ['dlFw', '--eca-dl-fw', ''], ['dlGap', '--eca-dl-gap', 'rem'], ['dlLogo', '--eca-dl-logo', 'px'], ['dlBdW', '--eca-dl-bd-w', 'px']].forEach(function (m) {
+    [['dlFs', '--eca-dl-fs', 'px'], ['dlFw', '--eca-dl-fw', ''], ['dlGap', '--eca-dl-gap', 'rem'], ['dlLogo', '--eca-dl-logo', 'px']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
     // Download button contrasts: shifted from the hero background like the hero text. A state's border
     // follows the resting border until its own slider is moved
-    var DL = [['dlBg', '--eca-dl-bg'], ['dlBdC', '--eca-dl-bd-c'], ['dlHBg', '--eca-dl-hover-bg'], ['dlHBdC', '--eca-dl-hover-bd-c'],
-              ['dlABg', '--eca-dl-active-bg'], ['dlABdC', '--eca-dl-active-bd-c']];
-    if (DL.some(function (m) { return numDirty(m[0]); })) {
+    var DL = [['dlABdC', '--eca-dl-active-bd-c']];
+    // The backgrounds have a setting each for light and dark: the key ends in L or D
+    var DLBG = [['dlABg', '--eca-dl-active-bg']];
+    if (DL.some(function (m) { return numDirty(m[0]); }) || DLBG.some(function (m) { return numDirty(m[0] + 'L') || numDirty(m[0] + 'D'); })) {
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].bg || defaults.color[sc].heroBg || '#ffffff';
         var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
         var onDark = lum < 0.5, d = [];
         DL.forEach(function (m) {
-          if (numDirty(m[0])) d.push(m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(m[0]) * (onDark ? num('polVar') : 1)));
+          if (numDirty(m[0])) d.push(m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(m[0]) * (onDark ? pol(m[0]) : 1)));
+        });
+        DLBG.forEach(function (m) {
+          var k = m[0] + (sc === 'dark' ? 'D' : 'L');
+          if (numDirty(k)) d.push(m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(k)));
         });
         // On the body, not the hero: the buttons of One Config To LLM Them All use these colors too
         var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
@@ -1227,14 +1275,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
      ['ctaRad', '--eca-cta-radius', 'px']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
-    [['ctaBg', '--eca-cta-bg'], ['ctaHBg', '--eca-cta-hover-bg'], ['ctaC', '--eca-cta-c'], ['ctaHC', '--eca-cta-hover-c']].forEach(function (m) {
+    [['ctaC', '--eca-cta-c'], ['ctaHC', '--eca-cta-hover-c']].forEach(function (m) {
       if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].bg || defaults.color[sc].bg || defaults.color[sc].cardBg || '#ffffff';
         var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
-        // A background at 0 is no background at all: transparent, not the page color
-        if (m[1].indexOf('bg') > 0 && num(m[0]) === 0) { out.push(sel + '{' + m[1] + ':transparent}'); return; }
-        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? num('polVar') : 1)) + '}');
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? pol(m[0]) : 1)) + '}');
       });
     });
     if (!num('fcBg')) out.push(':root{--eca-fc-bg:transparent;--eca-fc-hbg:transparent}');
@@ -1247,28 +1293,33 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     if (numDirty('featLblMb')) out.push(':root{--eca-feat-lbl-mb:' + num('featLblMb') + 'rem}');
     if (numDirty('tileGap')) out.push(':root{--eca-tile-gap:' + num('tileGap') + 'px}');
     if (numDirty('tileRad')) out.push(':root{--eca-tile-radius:' + num('tileRad') + 'px}');
-    // Tile backgrounds: shifted from the page background, on the body so the feature cards get them too
-    [['tileBg', '--eca-tile-bg'], ['tileHBg', '--eca-tile-hover-bg']].forEach(function (m) {
-      if (!numDirty(m[0])) return;
-      ['light', 'dark'].forEach(function (sc) {
-        var bg = state.c[sc].bg || defaults.color[sc].heroBg || '#ffffff';
-        var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
-        var onDark = lum < 0.5;
-        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
-        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(m[0]) * (onDark ? num('polVar') : 1)) + '}');
+    // Tiles and buttons: one set of settings for the Trusted by tiles, the Major Features cards and the
+    // call-to-action buttons. Each has a light and a dark value, shifted from the page background
+    var TS = [['tsBg', '--eca-tile-bg', 1], ['tsHBg', '--eca-tile-hover-bg', 1], ['tsBdC', '--eca-tile-bd-c', 1], ['tsHBdC', '--eca-tile-hover-bd-c', 1],
+              ['tsBdO', '--eca-tile-bd-o', 0], ['tsHBdO', '--eca-tile-hover-bd-o', 0]];
+    ['light', 'dark'].forEach(function (sc) {
+      var bg = state.c[sc].bg || defaults.color[sc].heroBg || '#ffffff';
+      var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
+      var onDark = lum < 0.5;
+      var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+      var wk = 'tsBdW' + (sc === 'dark' ? 'D' : 'L');
+      if (numDirty(wk)) out.push(sel + '{--eca-tile-bd-w:' + num(wk) + 'px}');
+      // Card overrides: only the Major Features cards, on top of the shared tile values
+      [['fcBdW', '--eca-fc-bd-w', 'px'], ['fcHBdC', '--eca-fc-hbd-c', ''], ['fcBdO', '--eca-fc-bd-o', 'n'], ['fcHBdO', '--eca-fc-hbd-o', 'n']].forEach(function (m) {
+        var k = m[0] + (sc === 'dark' ? 'D' : 'L');
+        if (!numDirty(k)) return;
+        out.push(sel + '{' + m[1] + ':' + (m[2] ? num(k) + (m[2] === 'n' ? '' : m[2]) : shiftLightness(bg, (onDark ? 1 : -1) * num(k))) + '}');
+      });
+      TS.forEach(function (m) {
+        var k = m[0] + (sc === 'dark' ? 'D' : 'L');
+        if (!numDirty(k)) return;
+        out.push(sel + '{' + m[1] + ':' + (m[2] ? shiftLightness(bg, (onDark ? 1 : -1) * num(k)) : num(k)) + '}');
       });
     });
     [['fcPbs', '--eca-fc-pbs', 'rem'], ['fcPbe', '--eca-fc-pbe', 'rem'], ['fcPis', '--eca-fc-pis', 'rem'], ['fcPie', '--eca-fc-pie', 'rem'],
-     ['fcBdW', '--eca-fc-bd-w', 'px']].forEach(function (m) {
+     ].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
-    if (numDirty('fcHBdC')) {
-      ['light', 'dark'].forEach(function (sc) {
-        var bg = defaults.color[sc].cardBg || '#ffffff';
-        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
-        out.push(sel + '{--eca-fc-hbd-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('fcHBdC') * (sc === 'dark' ? num('polVar') : 1)) + '}');
-      });
-    }
     if (!num('featCta')) out.push('.eca-feature--hero__link,.eca-feature__link{display:none}');
     [['arrSize', '--eca-arr-size', 'px'], ['arrTop', '--eca-arr-top', 'px'], ['arrRight', '--eca-arr-right', 'px'],
      ['arrGap', '--eca-arr-gap', 'px'], ['arrRad', '--eca-arr-radius', 'px'], ['arrBdW', '--eca-arr-bd-w', 'px']].forEach(function (m) {
@@ -1279,7 +1330,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].bg || defaults.color[sc].bg;
         var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
-        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? num('polVar') : 1)) + '}');
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? pol(m[0]) : 1)) + '}');
       });
     });
     if (numDirty('featGap')) out.push(':root{--eca-feat-gap:' + num('featGap') + 'rem}');
@@ -1290,7 +1341,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].bg || defaults.color[sc].bg;
         var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
-        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? num('polVar') : 1)) + '}');
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? pol(m[0]) : 1)) + '}');
       });
     });
     if (numDirty('cfAi')) out.push(':root{--eca-cfg-ai:' + num('cfAi') + '}');
@@ -1304,7 +1355,10 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].bg || defaults.color[sc].bg;
         var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
-        out.push(sel + '{--eca-eb-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('ebC') * (sc === 'dark' ? num('polVar') : 1)) + '}');
+        // The shift's lightness, in the body copy's tinted gray (--eca-text-secondary), so the eyebrow matches it
+        var tint = sc === 'dark' ? '#8a9ab0' : '#5a6a7a';
+        var lt = oklabL(shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('ebC') * (sc === 'dark' ? num('polVar') : 1)));
+        out.push(sel + '{--eca-eb-c:' + shiftLightness(tint, lt - oklabL(tint)) + '}');
       });
     }
     [['h4Fs', '--eca-h4-size', 'rem'], ['h4Fw', '--eca-h4-weight', ''], ['h4St', '--eca-h4-style', ''], ['h4Ls', '--eca-h4-ls', 'em'],
@@ -1330,7 +1384,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].bg || defaults.color[sc].bg;
         var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
-        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? num('polVar') : 1)) + '}');
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(m[0]) * (sc === 'dark' ? pol(m[0]) : 1)) + '}');
       });
     });
     if (numDirty('cfCardPadE')) out.push(':root{--eca-card-pad-e:' + num('cfCardPadE') + 'px}');
@@ -1377,7 +1431,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
         var lum = (0.2126 * parseInt(bg.slice(1, 3), 16) + 0.7152 * parseInt(bg.slice(3, 5), 16) + 0.0722 * parseInt(bg.slice(5, 7), 16)) / 255;
         var onDark = lum < 0.5;
         var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-editors__stage';
-        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(m[0]) * (onDark ? num('polVar') : 1)) + '}');
+        out.push(sel + '{' + m[1] + ':' + shiftLightness(bg, (onDark ? 1 : -1) * num(m[0]) * (onDark ? pol(m[0]) : 1)) + '}');
       });
     });
     if (numDirty('navAw')) out.push(':root{--eca-nav-active-weight:' + num('navAw') + '}');

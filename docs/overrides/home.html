@@ -78,6 +78,16 @@
    */
 
   /* ── 1. Custom Properties ── */
+  /* The border of a tile or button, at rest and on hover: one color and one
+     opacity for the Trusted by tiles, the Major Features cards and every
+     call-to-action button. Set on the body, where the scheme sets its parts. */
+  body {
+    --eca-tile-bd: color-mix(in srgb, var(--eca-tile-bd-c, #dddbd4) calc(var(--eca-tile-bd-o, 1) * 100%), transparent);
+    --eca-fc-bd: color-mix(in srgb, var(--eca-tile-bd-c, #dddbd4) calc(var(--eca-fc-bd-o, var(--eca-tile-bd-o, 1)) * 100%), transparent);
+    --eca-fc-hover-bd: color-mix(in srgb, var(--eca-fc-hbd-c, var(--eca-tile-hover-bd-c, var(--eca-tile-bd-c, #dddbd4))) calc(var(--eca-fc-hbd-o, var(--eca-tile-hover-bd-o, 1)) * 100%), transparent);
+    --eca-tile-hover-bd: color-mix(in srgb, var(--eca-tile-hover-bd-c, var(--eca-tile-bd-c, #dddbd4)) calc(var(--eca-tile-hover-bd-o, 1) * 100%), transparent);
+  }
+
   :root {
     --eca-brand: #1f1f1f;
     --eca-brand-light: #4a4a4a;
@@ -147,14 +157,18 @@
     --eca-brand-shadow-lg: rgba(0,0,0,0.35);
     --eca-brand-gradient: linear-gradient(90deg, #e6e6e6, #8a8a8a);
 
-    --eca-text: #e0e4ea;
+    --eca-text: var(--eca-dark-body, rgb(208,214,222));
+    --eca-hero-bg: var(--eca-dark-bg, rgb(11,11,11));
+    --eca-hero-fg: var(--eca-dark-heading, rgb(247,247,247));
+    --eca-hero-t-c: var(--eca-dark-heading, rgb(247,247,247));
+    --eca-dl-c: #e8e8e8;
     --eca-text-secondary: #8a9ab0;
     --eca-text-muted: #5a6a7a;
 
-    --eca-bg-primary: #12121e;
-    --eca-bg-secondary: #1a1a2e;
-    --eca-bg-card: #22223a;
-    --eca-border: #2a2a3e;
+    --eca-bg-primary: var(--eca-dark-bg, rgb(11,11,11));
+    --eca-bg-secondary: #171717;
+    --eca-bg-card: #1c1c1c;
+    --eca-border: #2a2a2a;
 
     --eca-shadow-sm: rgba(0,0,0,0.2);
     --eca-shadow-md: rgba(0,0,0,0.25);
@@ -188,7 +202,7 @@
 
 
 
-    --eca-community-bg: linear-gradient(180deg, #1a1a2e 0%, #12121e 100%);
+    --eca-community-bg: linear-gradient(180deg, #171717 0%, rgb(11,11,11) 100%);
     --eca-avatar-shadow: 0 1px 4px rgba(0,0,0,0.3);
     --eca-avatar-hover-shadow: 0 3px 12px rgba(0,0,0,0.4);
   }
@@ -221,7 +235,7 @@
   .eca-hero {
     padding: 4rem var(--eca-gutter, 2rem) calc(3.5rem + var(--eca-sec-gap-x, 0rem) / 2);
     background: var(--eca-hero-bg, #fff);
-    color: #22221f;
+    color: var(--eca-hero-fg, #22221f);
   }
 
   .eca-hero__inner {
@@ -349,9 +363,9 @@
     border-radius: var(--eca-dl-rad, 999px);
     font-size: var(--eca-dl-fs, 16px);
     font-weight: var(--eca-dl-fw, 500);
-    color: #22221f;
-    background: var(--eca-dl-bg, #e8e7e2);
-    border: var(--eca-dl-bd-w, 1px) solid var(--eca-dl-bd-c, #dddbd4);
+    color: var(--eca-dl-c, #22221f);
+    background: var(--eca-tile-bg, var(--eca-bg-secondary));
+    border: var(--eca-tile-bd-w, 1px) solid var(--eca-tile-bd);
     text-decoration: none;
     position: relative;
   }
@@ -359,16 +373,16 @@
   .eca-editors__pill:hover,
   .eca-showcase__dot:hover,
   .eca-community__btn:hover {
-    color: #22221f;
-    background: var(--eca-dl-hover-bg, #dfded7);
-    border-color: var(--eca-dl-hover-bd-c, var(--eca-dl-bd-c, #dddbd4));
+    color: var(--eca-dl-c, #22221f);
+    background: var(--eca-tile-hover-bg, var(--eca-bg-secondary));
+    border-color: var(--eca-tile-hover-bd);
   }
 
   .eca-editors__pill:active,
   .eca-showcase__dot:active,
   .eca-community__btn:active {
-    background: var(--eca-dl-active-bg, var(--eca-dl-hover-bg, #dfded7));
-    border-color: var(--eca-dl-active-bd-c, var(--eca-dl-hover-bd-c, var(--eca-dl-bd-c, #dddbd4)));
+    background: var(--eca-dl-active-bg, var(--eca-tile-hover-bg, var(--eca-bg-secondary)));
+    border-color: var(--eca-dl-active-bd-c, var(--eca-tile-hover-bd));
   }
 
   .eca-editors__pill .eca-editors__logo {
@@ -376,6 +390,24 @@
     height: var(--eca-dl-logo, 18px);
     flex: none;
     object-fit: contain;
+  }
+
+  /* Dark mode: the desktop icon is a black shape, so it is inverted. The CLI
+     icon swaps to a copy with a light outline and the same dark screen */
+  .eca-editors__logo--dark {
+    display: none;
+  }
+
+  [data-md-color-scheme="slate"] .eca-editors__logo--invert {
+    filter: invert(0.75);
+  }
+
+  [data-md-color-scheme="slate"] .eca-editors__logo--light {
+    display: none;
+  }
+
+  [data-md-color-scheme="slate"] .eca-editors__pill .eca-editors__logo--dark {
+    display: block;
   }
 
   /* Active pill: a dark arc travels around the outline. The border is
@@ -850,12 +882,14 @@
     padding: var(--eca-tr-pad-b, 1.1rem) var(--eca-tr-pad-i, 2rem);
     border-radius: var(--eca-tile-radius, 12px);
     background: var(--eca-tile-bg, var(--eca-bg-secondary));
+    border: var(--eca-tile-bd-w, 1px) solid var(--eca-tile-bd);
     text-decoration: none;
-    transition: background-color 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
   }
 
   .eca-trusted__logos li > a:hover {
     background: var(--eca-tile-hover-bg, color-mix(in srgb, var(--eca-tile-bg, var(--eca-bg-secondary)), black 6%));
+    border-color: var(--eca-tile-hover-bd);
   }
 
   .eca-trusted__logos img {
@@ -912,6 +946,16 @@
     translate: 0 var(--eca-why-img-ty, 0rem);
   }
 
+  /* The dark diagram replaces the light one in the dark theme */
+  .eca-why__img--dark,
+  [data-md-color-scheme="slate"] .eca-why__img--light {
+    display: none !important;
+  }
+
+  [data-md-color-scheme="slate"] .eca-why__img--dark {
+    display: block !important;
+  }
+
   .eca-why__image-frame img {
     display: block;
     width: 100%;
@@ -939,7 +983,7 @@
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: var(--eca-brand-bg);
+    background: transparent;
     color: var(--eca-brand);
     display: flex;
     align-items: center;
@@ -1001,17 +1045,19 @@
     padding-inline-start: var(--eca-fc-pis, 1.25rem);
     padding-inline-end: var(--eca-fc-pie, 1.25rem);
     border-radius: var(--eca-tile-radius, 12px);
-    border: var(--eca-fc-bd-w, 1px) solid var(--eca-border);
+    border: var(--eca-fc-bd-w, var(--eca-tile-bd-w, 1px)) solid var(--eca-fc-bd);
     background: var(--eca-fc-bg, var(--eca-tile-bg, var(--eca-bg-secondary)));
     transition: all 0.25s ease;
     text-decoration: none;
     overflow: hidden;
   }
 
+  body[data-md-color-scheme="slate"] .eca-feature { --eca-fc-hbg-mix: white; }
+
   /* Hover: the border color, the background and the shadow, with no shift */
   .eca-feature:hover {
-    background: var(--eca-fc-hbg, var(--eca-tile-hover-bg, color-mix(in srgb, var(--eca-tile-bg, var(--eca-bg-secondary)), black 6%)));
-    border-color: var(--eca-fc-hbd-c, var(--eca-brand));
+    background: var(--eca-fc-hbg, var(--eca-tile-hover-bg, color-mix(in srgb, var(--eca-tile-bg, var(--eca-bg-secondary)), var(--eca-fc-hbg-mix, black) 6%)));
+    border-color: var(--eca-fc-hover-bd);
     box-shadow: var(--eca-fc-shadow, 0 8px 24px var(--eca-brand-shadow-md));
   }
 
@@ -1022,7 +1068,7 @@
     width: var(--eca-fc-icon, 24px);
     height: var(--eca-fc-icon, 24px);
     border-radius: 6px;
-    background: color-mix(in srgb, var(--eca-brand-bg) calc(var(--eca-fc-icon-op, 1) * 100%), transparent);
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1076,16 +1122,14 @@
     padding-inline-start: var(--eca-cta-pad-s, 0.7rem);
     padding-inline-end: var(--eca-cta-pad-e, 0.7rem);
     border-radius: var(--eca-cta-radius, 999px);
-    background: var(--eca-cta-bg, var(--eca-brand-bg));
     font-size: var(--eca-cta-fs, 0.78rem);
     font-weight: var(--eca-cta-fw, 600);
     color: var(--eca-cta-c, var(--eca-brand));
     text-decoration: none;
-    transition: background-color 0.2s ease;
+    transition: color 0.2s ease;
   }
 
   .eca-feature:hover .eca-feature__link {
-    background: var(--eca-cta-hover-bg, color-mix(in srgb, var(--eca-brand-bg), black 7%));
     color: var(--eca-cta-hover-c, var(--eca-cta-c, var(--eca-brand)));
   }
 
@@ -1216,8 +1260,8 @@
   #eca-sc-7:checked ~ .eca-showcase__dots label[for="eca-sc-7"],
   #eca-sc-8:checked ~ .eca-showcase__dots label[for="eca-sc-8"] {
     /* Selected: the border only, no hover or pressed background */
-    background: var(--eca-dl-bg, #e8e7e2);
-    border-color: var(--eca-dot-sel-c, var(--eca-dl-bd-c, #dddbd4));
+    background: var(--eca-tile-bg, var(--eca-bg-secondary));
+    border-color: var(--eca-dot-sel-c, var(--eca-tile-bd));
   }
 
   .eca-showcase__slides {
@@ -1769,6 +1813,23 @@
     filter: invert(1) saturate(0.1) brightness(1.1);
   }
 
+  /* Browsers without color-mix (before Chrome 111, Safari 16.2, Firefox 113)
+     drop every declaration that uses it, so each gets a plain value. The
+     rgba values match the current brand and page colors and opacities. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .eca-trusted__logos li > a:hover {
+      background: var(--eca-tile-hover-bg, rgba(0, 0, 0, 0.06));
+    }
+    .eca-feature:hover {
+      background: var(--eca-fc-hbg, var(--eca-tile-hover-bg, rgba(0, 0, 0, 0.06)));
+    }
+    .eca-showcase__text {
+      background: rgba(255, 255, 255, 0.78);
+    }
+    body[data-md-color-scheme="slate"] .eca-showcase__text {
+      background: rgba(11, 11, 11, 0.78);
+    }
+  }
 </style>
 {% endblock %}
 
@@ -1822,15 +1883,15 @@
     ("ericdallo", "7820865"),
     ("zikajk", "40757859"),
     ("bombaywalla", "4961347"),
+    ("paintparty", "1106506"),
+    ("rschmukler", "651740"),
+    ("itkonen", "37696708"),
+    ("mikemikimike", "186855910"),
     ("ArthurHeymans", "15137817"),
-    ("ChetanAtGNU", "121243349"),
     ("marlonjsilva", "20212288"),
-    ("ikappaki", "34983288"),
     ("sunng87", "221942"),
-    ("CsBigDataHub", "23665525"),
     ("r0man", "21566"),
     ("lukaszkorecki", "104818"),
-    ("sg-qwt", "115715554"),
     ("joaopluigi", "3515913"),
     ("afucher", "3756185"),
     ("Ramblurr", "14830"),
@@ -1861,8 +1922,8 @@
         <a href="install/#vscode" class="eca-editors__pill" style="--i: 1" data-i="1"><img class="eca-editors__logo" src="images/misc-logos/vscode-visual-studio-code.svg" alt="" width="18" height="18">VSCode <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         <a href="install/#intellij" class="eca-editors__pill" style="--i: 2" data-i="2"><img class="eca-editors__logo" src="images/misc-logos/intellij-idea.svg" alt="" width="18" height="18">Intellij <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         <a href="install/#neovim" class="eca-editors__pill" style="--i: 3" data-i="3"><img class="eca-editors__logo" src="images/misc-logos/neovim.svg" alt="" width="18" height="18">Neovim <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#desktop" class="eca-editors__pill" style="--i: 4" data-i="4"><img class="eca-editors__logo" src="images/misc-logos/desktop-app.svg" alt="" width="18" height="18">Desktop <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
-        <a href="install/#cli" class="eca-editors__pill" style="--i: 5" data-i="5"><img class="eca-editors__logo" src="images/misc-logos/cli-terminal.svg" alt="" width="18" height="18">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#desktop" class="eca-editors__pill" style="--i: 4" data-i="4"><img class="eca-editors__logo eca-editors__logo--invert" src="images/misc-logos/desktop-app.svg" alt="" width="18" height="18">Desktop <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
+        <a href="install/#cli" class="eca-editors__pill" style="--i: 5" data-i="5"><img class="eca-editors__logo eca-editors__logo--light" src="images/misc-logos/cli-terminal.svg" alt="" width="18" height="18"><img class="eca-editors__logo eca-editors__logo--dark" src="images/misc-logos/cli-terminal-dark.svg" alt="" width="18" height="18" loading="lazy">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         </div>
 
         <div class="eca-frame eca-editors__stage" data-fx="aurora-2">
@@ -1927,7 +1988,8 @@
       </p>
       <div class="eca-why__split">
         <div class="eca-why__image-frame">
-          <img src="images/eca-hub-diagram-6-and-6.webp" alt="ECA rationale: LLMs connected to editors via protocol" loading="lazy">
+          <img class="eca-why__img--light" src="images/eca-hub-diagram-6-and-6.webp" alt="ECA rationale: LLMs connected to editors via protocol" loading="lazy">
+          <img class="eca-why__img--dark" src="images/eca-hub-diagram-6-and-6-dark.webp" alt="" aria-hidden="true" loading="lazy">
         </div>
         <div class="eca-why__advantages">
           <div class="eca-why__item">
