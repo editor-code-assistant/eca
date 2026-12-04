@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Clarify how the Git tool should avoid index lock conflicts and when to chain commands with `&&`.
+- `tool/serverUpdated` no longer sends a stopped MCP server with the tools, prompts and resources of its last run, which clients listed as still available.
 
 ## 0.177.0
 

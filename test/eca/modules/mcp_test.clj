@@ -199,6 +199,23 @@
             (is (= [:starting :stopped :starting :stopped] @statuses*))
             (is (= {} @@#'m.mcp/init-threads*))))))))
 
+(deftest stop-a-running-server-test
+  (let [db* (atom {:mcp-clients {"github" {:client :github-client
+                                           :status :running
+                                           :tools [{:name "search_code"}]
+                                           :prompts [{:name "review"}]
+                                           :resources [{:name "readme"}]}}})
+        config {:mcpServers {"github" {:command "github-mcp"}}}
+        servers* (atom [])]
+    (with-redefs [pmc/disconnect! (fn [_client] true)]
+      (m.mcp/stop-server! "github" db* config {:on-server-updated #(swap! servers* conj %)}))
+    (testing "it is stopping with its tools, then stopped without those of its last run"
+      (is (match? [{:name "github" :status :stopping :tools [{:name "search_code"}]}
+                   {:name "github" :status :stopped :tools nil :prompts nil :resources nil}]
+                  @servers*)))
+    (testing "its client is gone"
+      (is (nil? (get-in @db* [:mcp-clients "github"]))))))
+
 (def ^:private ->transport #'m.mcp/->transport)
 
 (deftest transport-middleware-reads-latest-token-test
