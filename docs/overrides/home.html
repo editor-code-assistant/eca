@@ -78,16 +78,6 @@
    */
 
   /* ── 1. Custom Properties ── */
-  /* The border of a tile or button, at rest and on hover: one color and one
-     opacity for the Trusted by tiles, the Major Features cards and every
-     call-to-action button. Set on the body, where the scheme sets its parts. */
-  body {
-    --eca-tile-bd: color-mix(in srgb, var(--eca-tile-bd-c, #dddbd4) calc(var(--eca-tile-bd-o, 1) * 100%), transparent);
-    --eca-fc-bd: color-mix(in srgb, var(--eca-tile-bd-c, #dddbd4) calc(var(--eca-fc-bd-o, var(--eca-tile-bd-o, 1)) * 100%), transparent);
-    --eca-fc-hover-bd: color-mix(in srgb, var(--eca-fc-hbd-c, var(--eca-tile-hover-bd-c, var(--eca-tile-bd-c, #dddbd4))) calc(var(--eca-fc-hbd-o, var(--eca-tile-hover-bd-o, 1)) * 100%), transparent);
-    --eca-tile-hover-bd: color-mix(in srgb, var(--eca-tile-hover-bd-c, var(--eca-tile-bd-c, #dddbd4)) calc(var(--eca-tile-hover-bd-o, 1) * 100%), transparent);
-  }
-
   :root {
     --eca-brand: #1f1f1f;
     --eca-brand-light: #4a4a4a;

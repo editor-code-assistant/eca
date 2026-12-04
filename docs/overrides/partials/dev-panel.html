@@ -446,6 +446,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     infPbe:    { name: 'Padding block end',    min: 0, max: 4, step: 0.05, def: 0.8, unit: 'rem' },
     infBdL:    { name: 'Light mode border contrast', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
     infBdD:    { name: 'Dark mode border contrast', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    pcFs:      { name: 'Font size', min: 10, max: 28, step: 0.5, def: 15, unit: 'px' },
     tileGap:   { name: 'Tile gap',       min: 0,   max: 80,  step: 1,    def: 24,   unit: 'px' },
     tileRad:   { name: 'Border radius',  min: 0,   max: 40,  step: 1,    def: 12,   unit: 'px' },
     h4Fs:      { name: 'Font size',      min: 0.7, max: 2.5, step: 0.01, def: 1.1,  unit: 'rem' },
@@ -586,6 +587,14 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     acHL:    { name: 'Light mode accent hover color', v: '--eca-accent-hover', sc: 'light' },
     acCD:    { name: 'Dark mode accent color',        v: '--eca-accent',       sc: 'dark' },
     acHD:    { name: 'Dark mode accent hover color',  v: '--eca-accent-hover', sc: 'dark' },
+    pcBgL:    { name: 'Background color', v: '--eca-pcta-bg', sc: 'light' },
+    pcCL:     { name: 'Text color', v: '--eca-pcta-c', sc: 'light' },
+    pcHBgL:   { name: 'Hover background color', v: '--eca-pcta-hover-bg', sc: 'light' },
+    pcHCL:    { name: 'Hover text color', v: '--eca-pcta-hover-c', sc: 'light' },
+    pcBgD:    { name: 'Background color', v: '--eca-pcta-bg', sc: 'dark' },
+    pcCD:     { name: 'Text color', v: '--eca-pcta-c', sc: 'dark' },
+    pcHBgD:   { name: 'Hover background color', v: '--eca-pcta-hover-bg', sc: 'dark' },
+    pcHCD:    { name: 'Hover text color', v: '--eca-pcta-hover-c', sc: 'dark' },
     stBgL:   { name: 'Light mode background color', v: '--eca-bg-secondary', sc: 'light' },
     stBgD:   { name: 'Dark mode background color',  v: '--eca-bg-secondary', sc: 'dark' },
     arrBg:   { name: 'Background',  v: '--eca-bg-card', alpha: true },
@@ -608,7 +617,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
         ['Page sections', [
           ['Gap', ['secGap']],
           ['Secondary eyebrow', ['ebFs', 'ebFw', 'ebSt', 'ebLs', 'ebLh', 'ebTt', 'ebMb']],
-          ['CTA buttons', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', 'btnPb', 'btnPis', 'btnPie', 'btnRad', '#Active (pressed)', 'dlABgL', 'dlABgD', 'dlABdC']]
+          ['CTA buttons', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', 'btnPb', 'btnPis', 'btnPie', 'btnRad', '#Primary button', 'pcFs', '##Light mode', 'pcBgL', 'pcCL', 'pcHBgL', 'pcHCL', '##Dark mode', 'pcBgD', 'pcCD', 'pcHBgD', 'pcHCD', '#Active (pressed)', 'dlABgL', 'dlABgD', 'dlABdC']]
         ], 'group'],
         ['Page width', ['container']],
         ['Tiles and buttons', ['#Layout', 'tileGap', 'tileRad', '#Light mode', 'tsBdWL', 'tsBgL', 'tsHBgL', 'tsBdCL', 'tsHBdCL', 'tsBdOL', 'tsHBdOL', '#Dark mode', 'tsBdWD', 'tsBgD', 'tsHBgD', 'tsBdCD', 'tsHBdCD', 'tsBdOD', 'tsHBdOD']],
@@ -923,6 +932,15 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "infPbe": "Space between the text of an info box and its bottom border.",
  "infBdL": "How strong the info box border is in light mode. It is the accent color mixed with transparent: 1 is the full accent and lower values fade it out. Dark mode has its own setting.",
  "infBdD": "How strong the info box border is in dark mode. It is the accent color mixed with transparent: 1 is the full accent and lower values fade it out. Light mode has its own setting.",
+ "pcBgL": "Background of the primary CTA button in light mode. It is the CTA button inverted: the page's text color on its background color by default. The button is the Install plugin one on the Install page.",
+ "pcCL": "Text and logo color of the primary CTA button in light mode. It is the CTA button inverted: the page's text color on its background color by default. The button is the Install plugin one on the Install page.",
+ "pcHBgL": "Background of the primary CTA button while the pointer is over it in light mode. It is the CTA button inverted: the page's text color on its background color by default. The button is the Install plugin one on the Install page.",
+ "pcHCL": "Text color of the primary CTA button while the pointer is over it in light mode. It is the CTA button inverted: the page's text color on its background color by default. The button is the Install plugin one on the Install page.",
+ "pcBgD": "Background of the primary CTA button in dark mode. It is the CTA button inverted: the page's text color on its background color by default. The button is the Install plugin one on the Install page.",
+ "pcCD": "Text and logo color of the primary CTA button in dark mode. It is the CTA button inverted: the page's text color on its background color by default. The button is the Install plugin one on the Install page.",
+ "pcHBgD": "Background of the primary CTA button while the pointer is over it in dark mode. It is the CTA button inverted: the page's text color on its background color by default. The button is the Install plugin one on the Install page.",
+ "pcHCD": "Text color of the primary CTA button while the pointer is over it in dark mode. It is the CTA button inverted: the page's text color on its background color by default. The button is the Install plugin one on the Install page.",
+ "pcFs": "Font size of the primary CTA button, the Install plugin one on the Install page.",
  "tileGap": "Space between tiles, shared by the Trusted by tiles and the Major Features cards, as the column gap and the row gap.",
  "tileRad": "Corner radius of every tile: the Trusted by tiles and the Major Features cards.",
  "fcBg": "Off removes the card background, and the hover background too, so the cards sit straight on the page. On uses the shared tile background (Landing page, Tiles).",
@@ -1451,6 +1469,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     if (['pfY', 'pfBlur', 'pfSp', 'pfA'].some(numDirty)) {
       out.push(':root{--eca-frame-shadow:0 ' + num('pfY') + 'px ' + num('pfBlur') + 'px ' + num('pfSp') + 'px rgba(0,0,0,' + num('pfA') / 100 + ')}');
     }
+    if (numDirty('pcFs')) out.push(':root{--eca-pcta-fs:' + num('pcFs') + 'px}');
     if (numDirty('tbSlide')) out.push(':root{--eca-slide:' + num('tbSlide') + 's}');
     if (numDirty('tbFade')) out.push(':root{--eca-fade:' + num('tbFade') + 's}');
     [['tbC', '--eca-tab-c'], ['tbAC', '--eca-tab-ac']].forEach(function (m) {
@@ -1496,6 +1515,10 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       var tc = s === 'dark' ? c.acCD : c.acCL, th = s === 'dark' ? c.acHD : c.acHL;
       if (tc) d.push('--eca-accent:' + tc);
       if (th) d.push('--eca-accent-hover:' + th);
+      [['pcBg', '--eca-pcta-bg'], ['pcC', '--eca-pcta-c'], ['pcHBg', '--eca-pcta-hover-bg'], ['pcHC', '--eca-pcta-hover-c']].forEach(function (m) {
+        var v = c[m[0] + (s === 'dark' ? 'D' : 'L')];
+        if (v) d.push(m[1] + ':' + v);
+      });
       var sbg = s === 'dark' ? c.stBgD : c.stBgL;
       if (sbg) d.push('--eca-stage-bg:' + sbg);
       if (c.cfCardBg) d.push('--eca-card-bg:' + c.cfCardBg);
@@ -1608,8 +1631,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     tab[1].forEach(function (k) {
       if (k === '@shots') { (body || target).appendChild(shotsGrid()); return; }
       if (k.charAt(0) === '#') {
-        // '##' is a heading inside a nested tab, not a nested tab of its own
-        if (subsEl && k.charAt(1) === '#') {
+        // '##' is a heading inside a tab or a nested tab, not a nested tab of its own
+        if (k.charAt(1) === '#') {
           var sg = document.createElement('div');
           sg.className = 'd-group'; sg.textContent = k.slice(2);
           target.appendChild(sg);

@@ -169,7 +169,7 @@
   .eca-install-tab {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.3rem;
     padding: 0.85rem 1.35rem;
     margin-bottom: -1px; /* overlap the container's bottom-border */
     font-size: 0.92rem;
@@ -182,6 +182,32 @@
     transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
     user-select: none;
     white-space: nowrap;
+  }
+
+  /* The full color logos the homepage buttons use. The desktop one is a black
+     shape, so it is inverted in dark mode, and the CLI one swaps to a copy
+     with a light outline */
+  .eca-install-tab__logo {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    object-fit: contain;
+  }
+
+  .eca-install-tab__logo--dark {
+    display: none;
+  }
+
+  [data-md-color-scheme="slate"] .eca-install-tab__logo--invert {
+    filter: invert(0.75);
+  }
+
+  [data-md-color-scheme="slate"] .eca-install-tab__logo--light {
+    display: none;
+  }
+
+  [data-md-color-scheme="slate"] .eca-install-tab__logo--dark {
+    display: block;
   }
 
   .eca-install-tab svg {
@@ -240,14 +266,12 @@
     padding: 1.5rem 0 0.25rem;
   }
 
+  /* An H4: its size, weight and color come from the doc heading scale */
   .eca-install-panel__title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--eca-text);
     margin: 0 0 1.35rem;
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.4rem;
   }
 
   .eca-install-panel__title svg {
@@ -289,16 +313,32 @@
     transition: all 0.2s ease;
   }
 
+  /* The primary CTA button: the splash page CTA shape, inverted. The colors and
+     the font size are --eca-pcta-*, set in the dev panel. No shadow, no lift */
   .eca-install-btn--primary {
-    background: var(--eca-brand-gradient);
-    color: #fff;
-    box-shadow: 0 4px 14px var(--eca-brand-shadow-md);
+    gap: var(--eca-dl-gap, 0.45rem);
+    padding-block: var(--eca-dl-pad-b, 0.79em);
+    padding-inline: var(--eca-dl-pad-is, 1.35em) var(--eca-dl-pad-ie, 1.35em);
+    border-radius: var(--eca-dl-rad, 999px);
+    font-size: var(--eca-pcta-fs, 15px);
+    font-weight: var(--eca-dl-fw, 500);
+    color: var(--eca-pcta-c, #fff);
+    background: var(--eca-pcta-bg, #22221f);
+    border: var(--eca-tile-bd-w, 1px) solid var(--eca-pcta-bg, #22221f);
+    box-shadow: none;
   }
 
   .eca-install-btn--primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px var(--eca-brand-shadow-md);
-    color: #fff;
+    background: var(--eca-pcta-hover-bg, #3a3a36);
+    border-color: var(--eca-pcta-hover-bg, #3a3a36);
+    color: var(--eca-pcta-hover-c, #fff);
+  }
+
+  .eca-install-btn__logo {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    object-fit: contain;
   }
 
   .eca-install-btn svg {
@@ -307,11 +347,12 @@
     fill: currentColor;
   }
 
+  /* On the line below the button */
   .eca-install-panel__meta {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.4rem;
-    margin-left: 0.85rem;
+    margin-top: 0.7rem;
     font-size: 0.82rem;
     color: var(--eca-text-muted);
     font-weight: 500;
@@ -691,29 +732,30 @@
     transition: opacity 0.22s ease, transform 0.22s ease, visibility 0s linear 0s;
   }
 
-  /* Secondary (outline) download button */
+  /* Download buttons. The ones that are not recommended are CTA buttons like
+     the splash page: the shared tile background and border and the --eca-dl-*
+     size and padding. The recommended one is the primary CTA button, the
+     inverted one. No shadow and no lift on hover. */
   .eca-install-download__link {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
-    padding: 0.7rem 1.2rem;
-    border-radius: 8px;
-    background: var(--eca-bg-card);
-    border: 1.5px solid var(--eca-border);
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--eca-text);
+    gap: var(--eca-dl-gap, 0.45rem);
+    padding-block: var(--eca-dl-pad-b, 0.79em);
+    padding-inline: var(--eca-dl-pad-is, 1.35em) var(--eca-dl-pad-ie, 1.35em);
+    border-radius: var(--eca-dl-rad, 999px);
+    background: var(--eca-tile-bg, var(--eca-bg-secondary));
+    border: var(--eca-tile-bd-w, 1px) solid var(--eca-tile-bd);
+    font-size: var(--eca-dl-fs, 16px);
+    font-weight: var(--eca-dl-fw, 500);
+    color: var(--eca-dl-c, #22221f);
     text-decoration: none;
-    transition: all 0.18s ease;
-    box-shadow: 0 1px 2px var(--eca-shadow-sm);
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
   }
 
   .eca-install-download__link:hover {
-    border-color: var(--eca-brand);
-    color: var(--eca-brand);
-    background: var(--eca-brand-bg);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px var(--eca-brand-shadow-md);
+    background: var(--eca-tile-hover-bg, var(--eca-bg-secondary));
+    border-color: var(--eca-tile-hover-bd);
+    color: var(--eca-dl-c, #22221f);
   }
 
   .eca-install-download__link svg {
@@ -723,35 +765,38 @@
     flex-shrink: 0;
   }
 
-  /* Primary (solid brand fill) download button */
-  .eca-install-download__link--primary,
-  .eca-install-download__link--primary:hover {
-    background: var(--eca-brand-gradient);
-    border-color: transparent;
-    color: #fff;
-  }
-
   .eca-install-download__link--primary {
-    box-shadow: 0 3px 10px var(--eca-brand-shadow-md);
+    background: var(--eca-pcta-bg, #22221f);
+    border-color: var(--eca-pcta-bg, #22221f);
+    color: var(--eca-pcta-c, #fff);
+    font-size: var(--eca-pcta-fs, 15px);
   }
 
   .eca-install-download__link--primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px var(--eca-brand-shadow-md);
+    background: var(--eca-pcta-hover-bg, #3a3a36);
+    border-color: var(--eca-pcta-hover-bg, #3a3a36);
+    color: var(--eca-pcta-hover-c, #fff);
   }
 
+  /* The button and its Recommended tag, which sits outside the button to its right */
+  .eca-install-download__row {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  /* The Recommended tag: a contained chip like Not recommended, in the accent
+     color, beside the button */
   .eca-install-download__tag {
-    margin-left: auto;
-    padding-left: 0.75rem;
-    font-size: 0.66rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    font-size: 0.65rem;
     font-weight: 700;
-    color: var(--eca-text-muted);
-    letter-spacing: 0.06em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
-  }
-
-  .eca-install-download__link--primary .eca-install-download__tag {
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--eca-accent);
+    background: color-mix(in srgb, var(--eca-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--eca-accent) 40%, transparent);
   }
 
   /* Note callout (per-OS hints) */
@@ -924,10 +969,6 @@
       padding: 1rem 0 0;
     }
 
-    .eca-install-panel__title {
-      font-size: 1.05rem;
-    }
-
     .eca-install-panel__meta {
       display: block;
       margin: 0.5rem 0 0;
@@ -1005,21 +1046,28 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .md-typeset a.eca-install-download__link {
-    color: var(--eca-text);
-    text-decoration: none;
-  }
-
+  .md-typeset a.eca-install-download__link,
   .md-typeset a.eca-install-download__link:hover {
-    color: var(--eca-brand);
+    color: var(--eca-dl-c, #22221f);
+    text-decoration: none;
   }
 
-  .md-typeset a.eca-install-btn--primary,
-  .md-typeset a.eca-install-btn--primary:hover,
-  .md-typeset a.eca-install-download__link--primary,
-  .md-typeset a.eca-install-download__link--primary:hover {
-    color: #fff;
+  .md-typeset a.eca-install-btn--primary {
+    color: var(--eca-pcta-c, #fff);
     text-decoration: none;
+  }
+
+  .md-typeset a.eca-install-btn--primary:hover {
+    color: var(--eca-pcta-hover-c, #fff);
+    text-decoration: none;
+  }
+
+  .md-typeset a.eca-install-download__link--primary {
+    color: var(--eca-pcta-c, #fff);
+  }
+
+  .md-typeset a.eca-install-download__link--primary:hover {
+    color: var(--eca-pcta-hover-c, #fff);
   }
 
   /* Material's .md-typeset heading margins are more specific than the
@@ -1032,6 +1080,7 @@
 
   .md-typeset .eca-install-panel__title {
     margin: 0 0 1.35rem;
+    display: flex;
   }
 
   .md-typeset .eca-install-advanced__label h3 {
@@ -1105,13 +1154,13 @@
   {%- endmacro %}
 
   {# ── Editor panel macro ── #}
-  {% macro editor_panel(id, display_name, plugin_repo, plugin_name, icon_macro_html) -%}
+  {% macro editor_panel(id, display_name, plugin_repo, plugin_name, logo_file) -%}
     <div class="eca-install-panel eca-install-panel--{{ id }}">
       <div class="eca-install-panel__body">
-        <h3 class="eca-install-panel__title">
-          {{ icon_macro_html|safe }}
+        <h4 class="eca-install-panel__title">
+          <img class="eca-install-tab__logo" src="{{ ('images/misc-logos/' ~ logo_file) | url }}" alt="" width="18" height="18">
           ECA in {{ display_name }}
-        </h3>
+        </h4>
         <p class="eca-install-panel__desc eca-install-panel__desc--lead">
           The <strong>{{ plugin_name }}</strong> plugin bundles and keeps the ECA binary up-to-date
           automatically.
@@ -1120,6 +1169,7 @@
           Install the plugin for {{ display_name }} and you're done. No separate server install is needed.
         </p>
         <a href="{{ plugin_repo }}" class="eca-install-btn eca-install-btn--primary" target="_blank" rel="noopener">
+          <img class="eca-install-btn__logo" src="{{ ('images/misc-logos/' ~ logo_file) | url }}" alt="" width="18" height="18">
           Install {{ plugin_name }} plugin
           {{ icon_external() }}
         </a>
@@ -1165,26 +1215,26 @@
       <input type="radio" name="eca-install" id="eca-install-cli">
 
       <div class="eca-install-tabs" role="tablist">
-        <label for="eca-install-emacs"    class="eca-install-tab" role="tab">{{ icon_emacs() }}    Emacs</label>
-        <label for="eca-install-vscode"   class="eca-install-tab" role="tab">{{ icon_vscode() }}   VS Code</label>
-        <label for="eca-install-neovim"   class="eca-install-tab" role="tab">{{ icon_neovim() }}   Neovim</label>
-        <label for="eca-install-intellij" class="eca-install-tab" role="tab">{{ icon_intellij() }} IntelliJ</label>
-        <label for="eca-install-desktop"  class="eca-install-tab" role="tab">{{ icon_desktop() }}  Desktop</label>
-        <label for="eca-install-cli"      class="eca-install-tab" role="tab">{{ icon_terminal() }} CLI</label>
+        <label for="eca-install-emacs"    class="eca-install-tab" role="tab"><img class="eca-install-tab__logo" src="{{ 'images/misc-logos/emacs.svg' | url }}" alt="" width="18" height="18">Emacs</label>
+        <label for="eca-install-vscode"   class="eca-install-tab" role="tab"><img class="eca-install-tab__logo" src="{{ 'images/misc-logos/vscode-visual-studio-code.svg' | url }}" alt="" width="18" height="18">VS Code</label>
+        <label for="eca-install-neovim"   class="eca-install-tab" role="tab"><img class="eca-install-tab__logo" src="{{ 'images/misc-logos/neovim.svg' | url }}" alt="" width="18" height="18">Neovim</label>
+        <label for="eca-install-intellij" class="eca-install-tab" role="tab"><img class="eca-install-tab__logo" src="{{ 'images/misc-logos/intellij-idea.svg' | url }}" alt="" width="18" height="18">IntelliJ</label>
+        <label for="eca-install-desktop"  class="eca-install-tab" role="tab"><img class="eca-install-tab__logo eca-install-tab__logo--invert" src="{{ 'images/misc-logos/desktop-app.svg' | url }}" alt="" width="18" height="18">Desktop</label>
+        <label for="eca-install-cli"      class="eca-install-tab" role="tab"><img class="eca-install-tab__logo eca-install-tab__logo--light" src="{{ 'images/misc-logos/cli-terminal.svg' | url }}" alt="" width="18" height="18"><img class="eca-install-tab__logo eca-install-tab__logo--dark" src="{{ 'images/misc-logos/cli-terminal-dark.svg' | url }}" alt="" width="18" height="18">CLI</label>
       </div>
 
       <div class="eca-install-panels">
-        {{ editor_panel("emacs",    "Emacs",    "https://github.com/editor-code-assistant/eca-emacs",    "eca-emacs",    icon_emacs()) }}
-        {{ editor_panel("vscode",   "VS Code",  "https://github.com/editor-code-assistant/eca-vscode",   "eca-vscode",   icon_vscode()) }}
-        {{ editor_panel("neovim",   "Neovim",   "https://github.com/editor-code-assistant/eca-nvim",     "eca-nvim",     icon_neovim()) }}
-        {{ editor_panel("intellij", "IntelliJ", "https://github.com/editor-code-assistant/eca-intellij", "eca-intellij", icon_intellij()) }}
+        {{ editor_panel("emacs",    "Emacs",    "https://github.com/editor-code-assistant/eca-emacs",    "eca-emacs",    "emacs.svg") }}
+        {{ editor_panel("vscode",   "VS Code",  "https://github.com/editor-code-assistant/eca-vscode",   "eca-vscode",   "vscode-visual-studio-code.svg") }}
+        {{ editor_panel("neovim",   "Neovim",   "https://github.com/editor-code-assistant/eca-nvim",     "eca-nvim",     "neovim.svg") }}
+        {{ editor_panel("intellij", "IntelliJ", "https://github.com/editor-code-assistant/eca-intellij", "eca-intellij", "intellij-idea.svg") }}
         <!-- Desktop panel: direct GitHub Release download, with Linux/macOS/Windows tabs. -->
         <div class="eca-install-panel eca-install-panel--desktop">
           <div class="eca-install-panel__body">
-            <h3 class="eca-install-panel__title">
-              {{ icon_desktop()|safe }}
+            <h4 class="eca-install-panel__title">
+              <img class="eca-install-tab__logo eca-install-tab__logo--invert" src="{{ 'images/misc-logos/desktop-app.svg' | url }}" alt="" width="18" height="18">
               ECA Desktop
-            </h3>
+            </h4>
             <p class="eca-install-panel__desc">
               A standalone desktop app for ECA, built with Electron. Download the latest
               release for your platform directly from
@@ -1233,31 +1283,35 @@
 
                     <div class="eca-install-arch__downloads">
                       <div class="eca-install-arch__download eca-install-arch__download--linux-x64">
-                        <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-linux-x86_64.AppImage"
+                        <div class="eca-install-download__row">
+                          <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-linux-x86_64.AppImage"
                            class="eca-install-download__link eca-install-download__link--primary"
                            target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} AppImage
+                            AppImage {{ icon_download()|safe }}
+                          </a>
                           <span class="eca-install-download__tag">Recommended</span>
-                        </a>
+                        </div>
                         <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-linux-amd64.deb"
                            class="eca-install-download__link" target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} .deb
+                          .deb {{ icon_download()|safe }}
                         </a>
                         <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-linux-x86_64.flatpak"
                            class="eca-install-download__link" target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} Flatpak
+                          Flatpak {{ icon_download()|safe }}
                         </a>
                       </div>
                       <div class="eca-install-arch__download eca-install-arch__download--linux-arm64">
-                        <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-linux-arm64.AppImage"
+                        <div class="eca-install-download__row">
+                          <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-linux-arm64.AppImage"
                            class="eca-install-download__link eca-install-download__link--primary"
                            target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} AppImage
+                            AppImage {{ icon_download()|safe }}
+                          </a>
                           <span class="eca-install-download__tag">Recommended</span>
-                        </a>
+                        </div>
                         <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-linux-arm64.deb"
                            class="eca-install-download__link" target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} .deb
+                          .deb {{ icon_download()|safe }}
                         </a>
                       </div>
                     </div>
@@ -1294,27 +1348,31 @@
 
                     <div class="eca-install-arch__downloads">
                       <div class="eca-install-arch__download eca-install-arch__download--mac-arm64">
-                        <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-mac-arm64.dmg"
+                        <div class="eca-install-download__row">
+                          <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-mac-arm64.dmg"
                            class="eca-install-download__link eca-install-download__link--primary"
                            target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} .dmg
+                            .dmg {{ icon_download()|safe }}
+                          </a>
                           <span class="eca-install-download__tag">Recommended</span>
-                        </a>
+                        </div>
                         <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-mac-arm64.zip"
                            class="eca-install-download__link" target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} .zip
+                          .zip {{ icon_download()|safe }}
                         </a>
                       </div>
                       <div class="eca-install-arch__download eca-install-arch__download--mac-x64">
-                        <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-mac-x64.dmg"
+                        <div class="eca-install-download__row">
+                          <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-mac-x64.dmg"
                            class="eca-install-download__link eca-install-download__link--primary"
                            target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} .dmg
+                            .dmg {{ icon_download()|safe }}
+                          </a>
                           <span class="eca-install-download__tag">Recommended</span>
-                        </a>
+                        </div>
                         <a href="https://github.com/editor-code-assistant/eca-desktop/releases/latest/download/eca-mac-x64.zip"
                            class="eca-install-download__link" target="_blank" rel="noopener">
-                          {{ icon_download()|safe }} .zip
+                          .zip {{ icon_download()|safe }}
                         </a>
                       </div>
                     </div>
@@ -1359,10 +1417,10 @@
         <!-- CLI panel: install script for the eca-cli terminal client. -->
         <div class="eca-install-panel eca-install-panel--cli">
           <div class="eca-install-panel__body">
-            <h3 class="eca-install-panel__title">
-              {{ icon_terminal()|safe }}
+            <h4 class="eca-install-panel__title">
+              <img class="eca-install-tab__logo eca-install-tab__logo--light" src="{{ 'images/misc-logos/cli-terminal.svg' | url }}" alt="" width="18" height="18"><img class="eca-install-tab__logo eca-install-tab__logo--dark" src="{{ 'images/misc-logos/cli-terminal-dark.svg' | url }}" alt="" width="18" height="18">
               ECA CLI
-            </h3>
+            </h4>
             <p class="eca-install-panel__desc eca-install-panel__desc--lead">
               <strong>eca-cli</strong> is a keyboard-driven terminal client for ECA, no editor
               required. It downloads and keeps the ECA server up-to-date automatically.

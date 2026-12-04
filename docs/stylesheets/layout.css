@@ -1745,6 +1745,33 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   transform: rotate(90deg);
 }
 
+/* The border of a tile or button, at rest and on hover: one color and one
+   opacity for the Trusted by tiles, the Major Features cards and every
+   call-to-action button. Set on the body, where the scheme sets its parts. */
+body {
+  --eca-tile-bd: color-mix(in srgb, var(--eca-tile-bd-c, #dddbd4) calc(var(--eca-tile-bd-o, 1) * 100%), transparent);
+  --eca-fc-bd: color-mix(in srgb, var(--eca-tile-bd-c, #dddbd4) calc(var(--eca-fc-bd-o, var(--eca-tile-bd-o, 1)) * 100%), transparent);
+  --eca-fc-hover-bd: color-mix(in srgb, var(--eca-fc-hbd-c, var(--eca-tile-hover-bd-c, var(--eca-tile-bd-c, #dddbd4))) calc(var(--eca-fc-hbd-o, var(--eca-tile-hover-bd-o, 1)) * 100%), transparent);
+  --eca-tile-hover-bd: color-mix(in srgb, var(--eca-tile-hover-bd-c, var(--eca-tile-bd-c, #dddbd4)) calc(var(--eca-tile-hover-bd-o, 1) * 100%), transparent);
+}
+
+/* The primary CTA button, inverted from the other CTA buttons: the text color
+   on the background and the background on the text. Set for light and dark in
+   the dev panel, Landing page, Page sections, CTA buttons */
+:root {
+  --eca-pcta-bg: #22221f;
+  --eca-pcta-c: #ffffff;
+  --eca-pcta-hover-bg: #3a3a36;
+  --eca-pcta-hover-c: #ffffff;
+}
+
+[data-md-color-scheme="slate"] {
+  --eca-pcta-bg: #e8e8e8;
+  --eca-pcta-c: #0b0b0b;
+  --eca-pcta-hover-bg: #ffffff;
+  --eca-pcta-hover-c: #0b0b0b;
+}
+
 /* Tuned values from the dev panel (Copy CSS), so the site no longer needs the
    panel's saved settings to look right. Generated 2026-12-01. The values are
    the panel's, so change one in the panel and copy the CSS again. */
