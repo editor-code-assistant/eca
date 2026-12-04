@@ -25,8 +25,6 @@ body {
      social icons, the gap between the arrows and the page titles, and
      the copyright row's inline padding. Light mode values, dark mode
      ones follow below */
-  --eca-footer-bg: #e4e4e7;
-  --eca-footer-fg: #22221f;
   --eca-footer-icon-size: 1.1rem;
   --eca-footer-nav-gap: 0.8rem;
   --eca-footer-border-w: 1px;
@@ -116,8 +114,6 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   --md-accent-fg-color: #ffffff;
   --eca-nav-active-fg: #ffffff;
   --eca-nav-active-bg-color: rgba(255, 255, 255, 0.08);
-  --eca-footer-bg: #0e1a22;
-  --eca-footer-fg: #e6e6e6;
   --eca-footer-border-c: #3a3f55;
 }
 
@@ -130,21 +126,21 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 }
 
 /* The copyright row. Material takes its colors from its own variables, so
-   they are pointed at the --eca-footer-* ones */
+   they are pointed at the page background and the body text color */
 .md-footer-meta {
-  --md-footer-bg-color: var(--eca-footer-bg);
-  --md-footer-bg-color--dark: var(--eca-footer-bg);
-  --md-footer-fg-color: var(--eca-footer-fg);
-  --md-footer-fg-color--light: color-mix(in srgb, var(--eca-footer-fg) 70%, transparent);
-  --md-footer-fg-color--lighter: color-mix(in srgb, var(--eca-footer-fg) 45%, transparent);
-  background-color: var(--eca-footer-bg);
-  color: var(--eca-footer-fg);
+  --md-footer-bg-color: var(--md-default-bg-color);
+  --md-footer-bg-color--dark: var(--md-default-bg-color);
+  --md-footer-fg-color: var(--md-default-fg-color);
+  --md-footer-fg-color--light: color-mix(in srgb, var(--md-default-fg-color) 70%, transparent);
+  --md-footer-fg-color--lighter: color-mix(in srgb, var(--md-default-fg-color) 45%, transparent);
+  background-color: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
 }
 
 @supports not (color: color-mix(in srgb, red, blue)) {
   .md-footer-meta {
-    --md-footer-fg-color--light: var(--eca-footer-fg);
-    --md-footer-fg-color--lighter: var(--eca-footer-fg);
+    --md-footer-fg-color--light: var(--md-default-fg-color);
+    --md-footer-fg-color--lighter: var(--md-default-fg-color);
   }
 }
 
@@ -1846,7 +1842,10 @@ body[data-md-color-scheme="slate"]{--eca-eb-c:#8d9db3}
 :root{--eca-footer-pad-y:0.55rem}
 :root{--eca-footer-pad-x:0.35rem}
 .md-content__inner.md-typeset{font-size:0.81rem!important}
-body:not([data-md-color-scheme="slate"]){--eca-footer-bg:#f6f8fa;--eca-stage-bg:#7db0ba;--eca-arr-bg:#ffffffb5;--eca-pick-bg:#ffffffb0}
+body:not([data-md-color-scheme="slate"]){--eca-stage-bg:#7db0ba;--eca-arr-bg:#ffffffb5;--eca-pick-bg:#ffffffb0}
+/* Dark mode dropdown: the light values inverted, black glass and white selected text */
+body[data-md-color-scheme="slate"]{--eca-pick-bg:#000000b0}
+body[data-md-color-scheme="slate"] .eca-editors__stage{--eca-tab-c:#888880;--eca-tab-ac:#ffffff}
 
 /* No shadow under the open search field */
 [data-md-toggle=search]:checked ~ .md-header .md-search__form {
