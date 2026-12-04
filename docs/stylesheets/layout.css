@@ -1732,8 +1732,6 @@ body[data-md-color-scheme="slate"] .eca-header{--eca-search-icon-c:#a3ffff}
 :root{--eca-hero-t-size:64px}
 :root{--eca-hero-t-weight:510}
 :root{--eca-hero-t-ls:-0.04em}
-body:not([data-md-color-scheme="slate"]) .eca-hero{--eca-hero-eb-c:#868686}
-body[data-md-color-scheme="slate"] .eca-hero{--eca-hero-eb-c:#868686}
 :root{--eca-demo-w:68.5rem}
 :root{--eca-dl-pad-b:0.51em}
 :root{--eca-dl-pad-is:1.2em}

@@ -284,7 +284,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     heroEbWt:  { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 700,  unit: '' },
     heroEbLs:  { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0.2, unit: 'em' },
     heroEbTt:  { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'uppercase' },
-    heroEbC:   { name: 'Contrast',       min: 0,   max: 1,   step: 0.01, def: 0.32, unit: '' },
     heroTSize: { name: 'Font size',      min: 16,  max: 96,  step: 1,    def: 40,   unit: 'px' },
     heroTWt:   { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 500,  unit: '' },
     heroTLs:   { name: 'Letter spacing', min: -0.1, max: 0.2, step: 0.005, def: -0.02, unit: 'em' },
@@ -387,15 +386,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     btnPis:    { name: 'Padding inline start', min: 0, max: 4, step: 0.01, def: 1.35, unit: 'em' },
     btnPie:    { name: 'Padding inline end',   min: 0, max: 4, step: 0.01, def: 1.35, unit: 'em' },
     btnRad:    { name: 'Border radius',  min: 0,   max: 60,  step: 1,    def: 60,   unit: 'px' },
-    cmBFs:     { name: 'Font size',      min: 0.6, max: 2,   step: 0.01, def: 0.95, unit: 'rem' },
-    cmBFw:     { name: 'Font weight',    min: 100, max: 900, step: 10,   def: 400,  unit: '' },
-    cmBSt:     { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
-    cmBLs:     { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.01, def: 0,   unit: 'em' },
-    cmBLh:     { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.6,  unit: '' },
-    cmBTt:     { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
-    cmBC:      { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.6,  unit: '' },
-    cmBW:      { name: 'Max width',      min: 12,  max: 60,  step: 0.5,  def: 36,   unit: 'rem' },
-    cmBMb:     { name: 'Space below',    min: 0,   max: 6,   step: 0.05, def: 2,    unit: 'rem' },
     cmBtnGap:  { name: 'Gap between buttons', min: 0, max: 4, step: 0.05, def: 0.75, unit: 'rem' },
     cmGap:     { name: 'Gap between subsections', min: 0, max: 10, step: 0.1, def: 2.5, unit: 'rem' },
     cmAv:      { name: 'Avatar size',    min: 16,  max: 160, step: 1,    def: 56,   unit: 'px' },
@@ -466,10 +456,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     ebFs:      { name: 'Font size',      min: 8,   max: 32,  step: 1,    def: 11,   unit: 'px' },
     ebFw:      { name: 'Font weight',    min: 100, max: 900, step: 10,  def: 700,  unit: '' },
     ebSt:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
+    ebWs:      { name: 'Word spacing',   min: -0.2, max: 1, step: 0.01, def: 0.2, unit: 'em' },
     ebLs:      { name: 'Letter spacing', min: -0.1, max: 0.6, step: 0.005, def: 0.08, unit: 'em' },
     ebLh:      { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.4,  unit: '' },
     ebTt:      { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'uppercase' },
-    ebC:       { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.55, unit: '' },
+    ebCL:      { name: 'Light mode eyebrow contrast', min: 0, max: 1, step: 0.01, def: 0.55, unit: '' },
+    ebCD:      { name: 'Dark mode eyebrow contrast', min: 0, max: 1, step: 0.01, def: 0.55, unit: '' },
     ebMb:      { name: 'Space below',    min: 0,   max: 3,   step: 0.05, def: 0.5,  unit: 'rem' },
     fcPbs:     { name: 'Padding block start',  min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
     fcPbe:     { name: 'Padding block end',    min: 0, max: 4, step: 0.05, def: 1.25, unit: 'rem' },
@@ -509,7 +501,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     subLh:     { name: 'Line height',    min: 0.8, max: 2.5, step: 0.01, def: 1.4,  unit: '' },
     subTt:     { name: 'Text transform', opts: ['none', 'uppercase', 'lowercase', 'capitalize'], def: 'none' },
     subC:      { name: 'Font contrast',  min: 0,   max: 1,   step: 0.01, def: 0.6,  unit: '' },
-    subW:      { name: 'Max width',      min: 12,  max: 70,  step: 0.5,  def: 30,   unit: 'rem' },
+    subW:      { name: 'Max width',      min: 12,  max: 70,  step: 0.5,  def: 26,   unit: 'rem' },
     subMt:     { name: 'Space above',    min: 0,   max: 6,   step: 0.05, def: 0,    unit: 'rem' },
     subMb:     { name: 'Space below',    min: 0,   max: 6,   step: 0.05, def: 2.25, unit: 'rem' },
     h3Fs:      { name: 'Font size',      min: 0.7, max: 2.5, step: 0.05, def: 0.95, unit: 'rem' },
@@ -598,13 +590,13 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     ['Landing page', [
         ['Page sections', [
           ['Gap', ['secGap']],
-          ['Secondary eyebrow', ['ebFs', 'ebFw', 'ebSt', 'ebLs', 'ebLh', 'ebTt', 'ebC', 'ebMb']],
+          ['Secondary eyebrow', ['ebFs', 'ebFw', 'ebSt', 'ebLs', 'ebLh', 'ebTt', 'ebMb']],
           ['CTA buttons', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', 'btnPb', 'btnPis', 'btnPie', 'btnRad', '#Active (pressed)', 'dlABgL', 'dlABgD', 'dlABdC']]
         ], 'group'],
         ['Page width', ['container']],
         ['Tiles and buttons', ['#Layout', 'tileGap', 'tileRad', '#Light mode', 'tsBdWL', 'tsBgL', 'tsHBgL', 'tsBdCL', 'tsHBdCL', 'tsBdOL', 'tsHBdOL', '#Dark mode', 'tsBdWD', 'tsBgD', 'tsHBgD', 'tsBdCD', 'tsHBdCD', 'tsBdOD', 'tsHBdOD']],
         ['Hero', [
-          ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt', 'heroEbC',
+          ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt',
                    '#Headline: Pair programming with AI', 'heroTText', 'heroTSize', 'heroTWt', 'heroTLs', 'heroTLh', 'heroTTt', 'heroTC']],
           ['Showcase', ['#Frame', 'stBg', 'stPad', 'stPadS', 'stPadE', 'stPadBS', 'stPadBE', 'stJc', 'stAi', 'stGap', 'stRad', 'stBdW', 'stBdC', '#Background effect', 'stFx', 'stFxOp', 'stFxBlur', 'stFxRun', 'stFxT', 'stScrim', 'stGrain', 'stGrainSz', 'stGrainBlur', 'stGrainBl', '#Dropdown', 'pkPt', 'pkBg', 'pkBdW', 'pkBdC', 'pkPadS', 'pkPadE', 'pkGap', '#Dropdown text', 'tbFs', 'tbFw', 'tbSFw', 'tbC', 'tbAC', '#Demo window', 'demW', 'pfRad', 'pfY', 'pfBlur', 'pfSp', 'pfA', '#Transition', 'tbSlide', 'tbFade'], 'sub'],
           ['Screenshots', ['#Sharpen', 'shAmt', 'shRad', '#Color filters', '@shots']]
@@ -618,11 +610,11 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
           ['Config buttons', ['#Selected button', 'cbSelW', 'cbSelC', '#Custom group', 'cbCustW', 'cbCustC'], 'sub'],
           ['Config frame', ['#Frame', 'cfPadI', 'cfPadB', 'cfAi', '#Card', 'cfCardBg', 'cfCardOp', 'cfCardPadE', '#Arrows', 'arrSize', 'arrTop', 'arrRight', 'arrGap', 'arrRad', 'arrBg', 'arrBdW', 'arrBdC', 'arrC', '#Config window', 'cfCodeW', 'cfCodeFs'], 'sub']
         ], 'group'],
-        ['Section titles', ['#H2', 'h2Fs', 'h2Fw', 'h2St', 'h2Ls', 'h2Lh', 'h2Tt', 'h2C', '#H3', 'h3Fs', 'h3Fw', 'h3St', 'h3Ls', 'h3Lh', 'h3Tt', 'h3C', '#H4', 'h4Fs', 'h4Fw', 'h4St', 'h4Ls', 'h4Lh', 'h4Tt', 'h4C', '#Subtitle', 'subFs', 'subFw', 'subSt', 'subLs', 'subLh', 'subTt', 'subC', 'subW', 'subMt', 'subMb'], 'sub'],
+        ['Section titles', ['#H2', 'h2Fs', 'h2Fw', 'h2St', 'h2Ls', 'h2Lh', 'h2Tt', 'h2C', '#H3', 'h3Fs', 'h3Fw', 'h3St', 'h3Ls', 'h3Lh', 'h3Tt', 'h3C', '#H4', 'h4Fs', 'h4Fw', 'h4St', 'h4Ls', 'h4Lh', 'h4Tt', 'h4C', '#Subtitle', 'subFs', 'subFw', 'subSt', 'subLs', 'subLh', 'subTt', 'subC', 'subW', 'subMt', 'subMb', '#Eyebrow', 'ebCL', 'ebCD', 'ebWs'], 'sub'],
         ['Protocol section', ['#Section', 'whPt', 'whPb', '#Split', 'whImg', 'whTxt', 'whGap', 'whAi', '#Image', 'whScale', 'whImgTy', '#Items', 'whItemGap', 'whPis', 'whTy']],
         ['Trusted by', ['#Section', 'trMt', 'trMb', 'trGap', '#Tiles', 'trW', 'trLogoH', 'trPadB', 'trPadI', 'trLogoOp',
                     '#Eyebrow', 'trText', 'trFs', 'trFw', 'trSt', 'trLs', 'trLh', 'trTt', 'trC'], 'sub'],
-        ['Community', ['#Join', 'cmBFs', 'cmBFw', 'cmBSt', 'cmBLs', 'cmBLh', 'cmBTt', 'cmBC', 'cmBW', 'cmBMb', 'cmBtnGap',
+        ['Community', ['#Join', 'cmBtnGap',
                        '#Contributors', 'cmAv', 'cmAvGap', 'cmAvDur', 'cmCGap', 'cmLFs', 'cmLFw', 'cmLSt', 'cmLLs', 'cmLLh', 'cmLTt', 'cmLC',
                        '#Layout', 'cmGap'], 'sub']
     ], 'group'],
@@ -701,7 +693,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "heroEbWt": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
  "heroEbLs": "Space added between letters, in em, so it scales with the font size.",
  "heroEbTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
- "heroEbC": "Color of the eyebrow. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
  "heroTText": "Replaces the headline words while the page is open or the panel remembers it. A new line becomes a line break. Nothing is written to the template, and Copy CSS does not include it.",
  "heroTSize": "Font size of the headline. It keeps its smaller phone size.",
  "heroTWt": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
@@ -786,10 +777,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "ebFs": "Font size of the secondary eyebrow: the line above each config slide title, Free and Open Source, and Made possible by our contributors.",
  "ebFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works. Applies to every secondary eyebrow.",
  "ebSt": "Normal, italic or oblique. Applies to every secondary eyebrow.",
+ "ebWs": "Space added between words, in em, so it scales with the font size. Applies to every eyebrow: the hero one (Editor Code Assistant), the Trusted by title and every secondary eyebrow.",
  "ebLs": "Space added between letters, in em, so it scales with the font size. Applies to every secondary eyebrow.",
  "ebLh": "Line height as a multiple of the font size. Applies to every secondary eyebrow.",
  "ebTt": "How the text is capitalized: none, uppercase, lowercase or capitalize. Applies to every secondary eyebrow.",
- "ebC": "Color of every secondary eyebrow. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Replaces the brand color once moved.",
+ "ebCL": "Color of every secondary eyebrow in light mode: the line above each config slide title, Free and Open Source, and Made possible by our contributors. A lightness shift from the page background, darker. Dark mode has its own setting. Replaces the brand color once moved.",
+ "ebCD": "Color of every secondary eyebrow in dark mode: the line above each config slide title, Free and Open Source, and Made possible by our contributors. A lightness shift from the page background, lighter. Light mode has its own setting. Replaces the brand color once moved.",
  "ebMb": "Space between a secondary eyebrow and what follows it.",
  "arrSize": "Size of the previous and next buttons at the top right of the text cell.",
  "arrTop": "Distance of the arrows from the top edge of the cell.",
@@ -843,15 +836,6 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "trLh": "Line height as a multiple of the font size.",
  "trTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
  "trC": "Color of the eyebrow. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
- "cmBFs": "Font size of the paragraph under the Join the Community headline.",
- "cmBFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
- "cmBSt": "Normal, italic or oblique.",
- "cmBLs": "Space added between letters, in em, so it scales with the font size.",
- "cmBLh": "Line height as a multiple of the font size.",
- "cmBTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
- "cmBC": "Color of that paragraph. A lightness shift from the page background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Replaces the default gray once moved.",
- "cmBW": "Maximum width of the paragraph, so its lines wrap sooner or later.",
- "cmBMb": "Space between the paragraph and the buttons.",
  "cmBtnGap": "Space between the Star, Sponsor and Slack buttons. How the buttons look is set in Page sections, CTA buttons.",
  "cmGap": "Space between the two halves of the section: the Free and Open Source eyebrow, headline, paragraph and buttons above, and the contributors and the Built with Clojure line below.",
  "cmAv": "Size of each contributor avatar.",
@@ -1175,7 +1159,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
     // Hero contrasts: the hero background shifted darker on a light one and lighter on a dark one
-    [['heroEbC', '--eca-hero-eb-c'], ['heroTC', '--eca-hero-t-c'], ['trC', '--eca-tr-t-c']].forEach(function (m) {
+    [['heroTC', '--eca-hero-t-c'], ['trC', '--eca-tr-t-c']].forEach(function (m) {
       if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].bg || defaults.color[sc].heroBg || '#ffffff';
@@ -1347,20 +1331,20 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     if (numDirty('cfAi')) out.push(':root{--eca-cfg-ai:' + num('cfAi') + '}');
     if (numDirty('cfCodeW')) out.push(':root{--eca-cfg-code-w:' + num('cfCodeW') + 'rem}');
     if (numDirty('cfCardOp')) out.push(':root{--eca-card-op:' + num('cfCardOp') + '}');
-    [['ebFs', '--eca-eb-size', 'px'], ['ebFw', '--eca-eb-weight', ''], ['ebSt', '--eca-eb-style', ''], ['ebLs', '--eca-eb-ls', 'em'],
+    [['ebFs', '--eca-eb-size', 'px'], ['ebFw', '--eca-eb-weight', ''], ['ebSt', '--eca-eb-style', ''], ['ebLs', '--eca-eb-ls', 'em'], ['ebWs', '--eca-eb-ws', 'em'],
      ['ebLh', '--eca-eb-lh', ''], ['ebTt', '--eca-eb-tt', ''], ['ebMb', '--eca-eb-mb', 'rem']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
-    if (numDirty('ebC')) {
-      ['light', 'dark'].forEach(function (sc) {
-        var bg = state.c[sc].bg || defaults.color[sc].bg;
-        var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
-        // The shift's lightness, in the body copy's tinted gray (--eca-text-secondary), so the eyebrow matches it
-        var tint = sc === 'dark' ? '#8a9ab0' : '#5a6a7a';
-        var lt = oklabL(shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('ebC') * (sc === 'dark' ? num('polVar') : 1)));
-        out.push(sel + '{--eca-eb-c:' + shiftLightness(tint, lt - oklabL(tint)) + '}');
-      });
-    }
+    ['light', 'dark'].forEach(function (sc) {
+      var k = 'ebC' + (sc === 'dark' ? 'D' : 'L');
+      if (!numDirty(k)) return;
+      var bg = state.c[sc].bg || defaults.color[sc].bg;
+      var sel = sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])';
+      // The shift's lightness, in the body copy's tinted gray (--eca-text-secondary), so the eyebrow matches it
+      var tint = sc === 'dark' ? '#8a9ab0' : '#5a6a7a';
+      var lt = oklabL(shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(k)));
+      out.push(sel + '{--eca-eb-c:' + shiftLightness(tint, lt - oklabL(tint)) + '}');
+    });
     [['h4Fs', '--eca-h4-size', 'rem'], ['h4Fw', '--eca-h4-weight', ''], ['h4St', '--eca-h4-style', ''], ['h4Ls', '--eca-h4-ls', 'em'],
      ['h4Lh', '--eca-h4-lh', ''], ['h4Tt', '--eca-h4-tt', ''],
      ['fcTFs', '--eca-fc-t-size', 'rem'], ['fcTFw', '--eca-fc-t-weight', ''], ['fcTSt', '--eca-fc-t-style', ''], ['fcTLs', '--eca-fc-t-ls', 'em'],
@@ -1371,15 +1355,13 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
      ['subLh', '--eca-sub-lh', ''], ['subTt', '--eca-sub-tt', ''], ['subW', '--eca-sub-w', 'rem'], ['subMt', '--eca-sub-mt', 'rem'], ['subMb', '--eca-sub-mb', 'rem']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
-    [['cmBFs', '--eca-cm-b-size', 'rem'], ['cmBFw', '--eca-cm-b-weight', ''], ['cmBSt', '--eca-cm-b-style', ''], ['cmBLs', '--eca-cm-b-ls', 'em'],
-     ['cmBLh', '--eca-cm-b-lh', ''], ['cmBTt', '--eca-cm-b-tt', ''], ['cmBW', '--eca-cm-b-w', 'rem'], ['cmBMb', '--eca-cm-b-mb', 'rem'],
-     ['cmBtnGap', '--eca-cm-btn-gap', 'rem'],
+    [['cmBtnGap', '--eca-cm-btn-gap', 'rem'],
      ['cmGap', '--eca-cm-gap', 'rem'], ['cmAv', '--eca-cm-av', 'px'], ['cmAvGap', '--eca-cm-av-gap', 'rem'], ['cmAvDur', '--eca-cm-av-dur', 's'],
      ['cmCGap', '--eca-cm-c-gap', 'rem'], ['cmLFs', '--eca-cm-l-size', 'rem'], ['cmLFw', '--eca-cm-l-weight', ''], ['cmLSt', '--eca-cm-l-style', ''],
      ['cmLLs', '--eca-cm-l-ls', 'em'], ['cmLLh', '--eca-cm-l-lh', ''], ['cmLTt', '--eca-cm-l-tt', '']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
-    [['cmBC', '--eca-cm-b-c'], ['cmLC', '--eca-cm-l-c'], ['subC', '--eca-sub-c'], ['h4C', '--eca-h4-c'], ['fcTC', '--eca-fc-t-c']].forEach(function (m) {
+    [['cmLC', '--eca-cm-l-c'], ['subC', '--eca-sub-c'], ['h4C', '--eca-h4-c'], ['fcTC', '--eca-fc-t-c']].forEach(function (m) {
       if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
         var bg = state.c[sc].bg || defaults.color[sc].bg;

@@ -253,7 +253,9 @@
     /* The top margin is the whole hero's space under the header, since
        everything in it stacks below the eyebrow */
     margin: var(--eca-hero-mt, 0) 0 0.8em;
-    color: var(--eca-hero-eb-c, #9c9c96);
+    /* The same color as the secondary eyebrows (Section titles, Eyebrow) */
+    color: var(--eca-eb-c, var(--eca-brand));
+    word-spacing: var(--eca-eb-ws, 0.2em);
   }
 
   /* Hook for styling the E, C and A of the acronym on their own */
@@ -823,7 +825,7 @@
     line-height: var(--eca-sub-lh, 1.4);
     text-transform: var(--eca-sub-tt, none);
     color: var(--eca-sub-c, var(--eca-text-secondary));
-    max-width: var(--eca-sub-w, 30rem);
+    max-width: var(--eca-sub-w, 26rem);
     margin: 0 0 var(--eca-sub-mb, 2.25rem);
     /* Padding, not margin, so it adds to the title's margin instead of collapsing with it */
     padding-block-start: var(--eca-sub-mt, 0rem);
@@ -846,6 +848,7 @@
     font-weight: var(--eca-tr-t-weight, 600);
     font-style: var(--eca-tr-t-style, normal);
     letter-spacing: var(--eca-tr-t-ls, 0em);
+    word-spacing: var(--eca-eb-ws, 0.2em);
     line-height: var(--eca-tr-t-lh, 1.4);
     text-transform: var(--eca-tr-t-tt, none);
     color: var(--eca-tr-t-c, var(--eca-text-secondary));
@@ -1389,6 +1392,7 @@
     letter-spacing: var(--eca-eb-ls, 0.08em);
     line-height: var(--eca-eb-lh, 1.4);
     text-transform: var(--eca-eb-tt, uppercase);
+    word-spacing: var(--eca-eb-ws, 0.2em);
     color: var(--eca-eb-c, var(--eca-brand));
   }
 
@@ -1523,17 +1527,11 @@
     margin: 0 0 0.5rem;
   }
 
-  /* The --eca-cm-* variables are the dev panel's Landing page, Community tab */
-  .eca-community__desc {
-    font-size: calc(var(--eca-cm-b-size, 0.95rem) * var(--eca-hs, 1));
-    font-weight: var(--eca-cm-b-weight, inherit);
-    font-style: var(--eca-cm-b-style, normal);
-    letter-spacing: var(--eca-cm-b-ls, normal);
-    text-transform: var(--eca-cm-b-tt, none);
-    color: var(--eca-cm-b-c, var(--eca-text-secondary));
-    line-height: var(--eca-cm-b-lh, 1.6);
-    margin: 0 auto var(--eca-cm-b-mb, 2rem);
-    max-width: var(--eca-cm-b-w, 36rem);
+  /* The description is a .eca-section-desc, so it shares the subtitle settings
+     (Section titles tab, Subtitle). The section is centered, so it is too. */
+  .eca-community .eca-section-desc {
+    margin-inline: auto;
+    text-align: center;
   }
 
   .eca-community__links {
@@ -2491,7 +2489,7 @@ git changes.</pre></div>
     <div class="eca-community__inner">
       <p class="eca-community__badge">Free &amp; Open Source</p>
       <h2 class="eca-community__title">Join the Community</h2>
-      <p class="eca-community__desc">
+      <p class="eca-section-desc">
         ECA is built in the open. Star the repo to show your support,
         sponsor the project to keep it going, or jump in to our Slack channel and share your thoughts.
       </p>
