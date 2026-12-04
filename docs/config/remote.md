@@ -175,6 +175,12 @@ ECA keeps its VAPID keypair and the subscriptions in `~/.cache/eca/push/` (`vapi
 
 Each notification is encrypted for its device ([RFC 8291](https://www.rfc-editor.org/rfc/rfc8291)): the push service only relays ciphertext. It carries the chat id, its kind, and, when known, the chat's title, the workspace name, the tool call or question, and the host to open the chat on.
 
+ECA pushes only while the remote server runs, never about inline chats (answered in the editor), and these kinds:
+
+- `finished`: a chat finished, going idle after running or stopping. Subagents don't push.
+- `approval`: a tool call waits on approval, once while anything in the chat (its subagents included) waits.
+- `question`: the agent asks a question.
+
 `approval` and `question` are sent with high urgency and expire after an hour undelivered; `finished` with normal urgency. `remote.push.kinds` sets the kinds a device subscribing without `prefs.kinds` gets (all three by default).
 
 ## Web UI

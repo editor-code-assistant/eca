@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Clarify how the Git tool should avoid index lock conflicts and when to chain commands with `&&`.
+- Add Web Push notifications to the remote API: web clients subscribe a device (`/api/v1/push/*`), and while the remote server runs ECA pushes end-to-end encrypted notifications when a chat finishes, a tool call waits on approval or the agent asks a question. `remote.push.kinds` sets the kinds a device gets unless it chooses.
 
 ## 0.177.0
 
