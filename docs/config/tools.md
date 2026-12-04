@@ -327,6 +327,32 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
     Get a key at [sofya.co/dashboard](https://sofya.co/dashboard), or drop `headers` to sign in via OAuth. Paid per call (search 1-2 credits, research 50), keep approval prompts on. [Docs](https://sofya.co/docs).
 
+=== "WebRouter"
+
+    [WebRouter](https://github.com/Nimbleway/webrouter) can find a public source and read the selected page without an API key. For example, search for an RFC, choose the RFC Editor result, then extract that exact URL to check a quotation. Automatic search can send the query to more than one provider. The reader receives the selected URL.
+
+    On macOS, install the server with Python 3.11+ and [uv](https://docs.astral.sh/uv/). Ensure `web-router-mcp` is on the editor's PATH.
+
+    ```sh
+    uv tool install --python '>=3.11' --with 'mcp>=2.2,<3' --with python-dotenv webrouter==0.17.0
+    ```
+
+    ```json
+    {
+      "mcpServers": {
+        "webrouter": {
+          "command": "/bin/sh",
+          "args": [
+            "-c",
+            "set -eu; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; cd \"$d\"; env -i HOME=\"$d\" PATH=\"$PATH\" WEB_ROUTER_MCP_TOOLS=search,extract WEB_ROUTER_MCP_LOAD_ENV=off web-router-mcp"
+          ]
+        }
+      }
+    }
+    ```
+
+    The launcher gives the server an empty home and working directory so it cannot pick up project or user API keys. Only `search` and `extract` are exposed. Use `auto` to try another available search provider after an empty result or failure, or choose `exa-mcp` to keep search with one provider. Choose `jina` to read the selected page. [WebRouter documentation](https://docs.webrouter.net/)
+
 === "You.com"
 
     [You.com](https://you.com/?utm_source=editor-code-assistant-eca&utm_medium=2026-08-oss-integrations&utm_content=docs): web search with citations, URL content extraction and multi-step research.
