@@ -337,10 +337,13 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     stRad:     { name: 'Border radius',  min: 0,   max: 48,  step: 1,    def: 14,   unit: 'px' },
     stBdW:     { name: 'Border width',   min: 0,   max: 6,   step: 0.5,  def: 1,    unit: 'px' },
     stBdC:     { name: 'Border contrast', min: 0,  max: 0.6, step: 0.01, def: 0.08, unit: '' },
-    stFx:      { name: 'Effect',         opts: ['none', 'aurora', 'aurora-2', 'lava', 'mist', 'swirl'], def: 'aurora-2' },
-    stFxOp:    { name: 'Effect opacity', min: 0,   max: 1,   step: 0.01, def: 0.5,  unit: '' },
+    stFxL:     { name: 'Light mode effect', opts: ['none', 'aurora', 'aurora-2', 'aurora-dark-1', 'aurora-dark-2', 'aurora-dark-3', 'lava', 'mist', 'swirl'], def: 'aurora-2' },
+    stFxD:     { name: 'Dark mode effect', opts: ['none', 'aurora', 'aurora-2', 'aurora-dark-1', 'aurora-dark-2', 'aurora-dark-3', 'lava', 'mist', 'swirl'], def: 'aurora-dark-2' },
+    stFxOpL:   { name: 'Light mode effect opacity', min: 0, max: 1, step: 0.01, def: 0.3, unit: '' },
+    stFxOpD:   { name: 'Dark mode effect opacity', min: 0, max: 1, step: 0.01, def: 0.3, unit: '' },
     stFxBlur:  { name: 'Effect blur',    min: 0,   max: 120, step: 1,    def: 40,   unit: 'px' },
-    stFxT:     { name: 'Effect duration', min: 0.2, max: 4,  step: 0.05, def: 1,    unit: '\u00d7' },
+    stFxTL:    { name: 'Light mode effect duration', min: 0.2, max: 4, step: 0.05, def: 0.8, unit: '\u00d7' },
+    stFxTD:    { name: 'Dark mode effect duration', min: 0.2, max: 4, step: 0.05, def: 0.8, unit: '\u00d7' },
     stJc:      { name: 'Justify content', opts: ['flex-start', 'center', 'flex-end', 'space-between', 'space-around'], def: 'flex-start' },
     stAi:      { name: 'Align items',    opts: ['flex-start', 'center'], def: 'flex-start' },
     stPadBS:   { name: 'Frame padding block start', min: 0, max: 120, step: 1, def: 50, unit: 'px' },
@@ -348,7 +351,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     stFxRun:   { name: 'Enable effect duration', bool: true, def: true },
     stGrain:   { name: 'Grain amount',   min: 0,   max: 3,   step: 0.01, def: 0,    unit: '' },
     stGrainSz: { name: 'Grain size',     min: 40,  max: 600, step: 5,    def: 160,  unit: 'px' },
-    stScrim:   { name: 'Overlay opacity', min: 0,   max: 1,   step: 0.01, def: 0,    unit: '' },
+    stOvL:     { name: 'Light mode overlay opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
+    stOvD:     { name: 'Dark mode overlay opacity', min: 0, max: 1, step: 0.01, def: 1, unit: '' },
     stGrainBlur: { name: 'Grain blur',   min: 0,   max: 5,   step: 0.05,  def: 0,    unit: 'px' },
     stGrainBl: { name: 'Grain blend',    opts: ['overlay', 'soft-light', 'normal', 'multiply', 'screen'], def: 'overlay' },
     stPadS:    { name: 'Frame padding inline start', min: 0, max: 120, step: 1, def: 50, unit: 'px' },
@@ -572,7 +576,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     fg:      { name: 'Text',         v: '--md-typeset-color' },
     heading: { name: 'Headings',     v: '--eca-heading-fg-color' },
     nav:     { name: 'Navigation',   v: '--eca-nav-fg-color' },
-    stBg:    { name: 'Background',   v: '--eca-bg-secondary' },
+    acCL:    { name: 'Light mode accent color',       v: '--eca-accent',       sc: 'light' },
+    acHL:    { name: 'Light mode accent hover color', v: '--eca-accent-hover', sc: 'light' },
+    acCD:    { name: 'Dark mode accent color',        v: '--eca-accent',       sc: 'dark' },
+    acHD:    { name: 'Dark mode accent hover color',  v: '--eca-accent-hover', sc: 'dark' },
+    stBgL:   { name: 'Light mode background color', v: '--eca-bg-secondary', sc: 'light' },
+    stBgD:   { name: 'Dark mode background color',  v: '--eca-bg-secondary', sc: 'dark' },
     arrBg:   { name: 'Background',  v: '--eca-bg-card', alpha: true },
     cfCardBg: { name: 'Background',  v: '--eca-bg-primary', alpha: true },
     pkBg:    { name: 'Background',   def: { light: '#ffffff00', dark: '#000000b0' }, alpha: true }
@@ -581,7 +590,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     ['General', [
       ['Body', ['bodyFs', 'article']],
       ['Scrollbar', ['scrollC', 'scrollHC', 'scrollW', 'scrollGap', 'pageW', 'pageGap']],
-      ['Colors', ['polVar', 'bg', 'fg', 'heading', 'nav']]
+      ['Colors', ['polVar', 'bg', 'fg', 'heading', 'nav', 'acCL', 'acHL', 'acCD', 'acHD']]
     ], 'group'],
     ['Header', [
       ['Header', ['headerPad', 'hdrGutter', 'shY', 'shBlur', 'shA', 'bdHome', 'bdW', 'bdC', 'hlGap', 'hdrFs', 'grpGap', 'toolsGap']],
@@ -600,7 +609,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
         ['Hero', [
           ['Hero text', ['#Section', 'heroMt', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt',
                    '#Headline: Pair programming with AI', 'heroTText', 'heroTSize', 'heroTWt', 'heroTLs', 'heroTLh', 'heroTTt', 'heroTC']],
-          ['Showcase', ['#Frame', 'stBg', 'stPad', 'stPadS', 'stPadE', 'stPadBS', 'stPadBE', 'stJc', 'stAi', 'stGap', 'stRad', 'stBdW', 'stBdC', '#Background effect', 'stFx', 'stFxOp', 'stFxBlur', 'stFxRun', 'stFxT', 'stScrim', 'stGrain', 'stGrainSz', 'stGrainBlur', 'stGrainBl', '#Dropdown', 'pkPt', 'pkBg', 'pkBdW', 'pkPadS', 'pkPadE', 'pkGap', '##Light mode', 'pkBdCL', '##Dark mode', 'pkBdCD', '#Dropdown text', 'tbFs', 'tbFw', 'tbSFw', '##Light mode', 'tbCL', 'tbACL', '##Dark mode', 'tbCD', 'tbACD', '#Demo window', 'demW', 'pfRad', 'pfY', 'pfBlur', 'pfSp', 'pfA', '#Transition', 'tbSlide', 'tbFade'], 'sub'],
+          ['Showcase', ['#Frame', 'stPad', 'stPadS', 'stPadE', 'stPadBS', 'stPadBE', 'stJc', 'stAi', 'stGap', 'stRad', 'stBdW', 'stBdC', '#Background effect', 'stBgL', 'stFxL', 'stFxOpL', 'stBgD', 'stFxD', 'stFxOpD', 'stFxBlur', 'stFxRun', 'stFxTL', 'stFxTD', 'stOvL', 'stOvD', 'stGrain', 'stGrainSz', 'stGrainBlur', 'stGrainBl', '#Dropdown', 'pkPt', 'pkBg', 'pkBdW', 'pkPadS', 'pkPadE', 'pkGap', '##Light mode', 'pkBdCL', '##Dark mode', 'pkBdCD', '#Dropdown text', 'tbFs', 'tbFw', 'tbSFw', '##Light mode', 'tbCL', 'tbACL', '##Dark mode', 'tbCD', 'tbACD', '#Demo window', 'demW', 'pfRad', 'pfY', 'pfBlur', 'pfSp', 'pfA', '#Transition', 'tbSlide', 'tbFade'], 'sub'],
           ['Screenshots', ['#Sharpen', 'shAmt', 'shRad', '#Color filters', '@shots']]
         ], 'group'],
         ['Major features', [
@@ -701,7 +710,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "heroTLh": "Line height as a multiple of the font size.",
  "heroTTt": "How the text is capitalized: none, uppercase, lowercase or capitalize.",
  "heroTC": "Color of the headline. A lightness shift from the hero background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark.",
- "stBg": "Background of the frame, saved separately for light and dark. Shared with the Major Features and config frames.",
+ "acCL": "The accent color in light mode. It colors the content tabs at rest (the small ones on the docs pages and the big ones on the Install page, including the selected Install tab and its underline) and the info callouts: the border, the icon and a tint behind the title. Dark mode has its own.",
+ "acHL": "The accent hover color in light mode: the text color of a content tab while the pointer is over it. The big Install tabs have no hover background. Dark mode has its own.",
+ "acCD": "The accent color in dark mode. It colors the content tabs at rest (the small ones on the docs pages and the big ones on the Install page, including the selected Install tab and its underline) and the info callouts: the border, the icon and a tint behind the title. Light mode has its own.",
+ "acHD": "The accent hover color in dark mode: the text color of a content tab while the pointer is over it. The big Install tabs have no hover background. Light mode has its own.",
+ "stBgL": "Background of the frame in light mode, under the effect. Shared with the Major Features and config frames.",
+ "stBgD": "Background of the frame in dark mode, under the effect. Shared with the Major Features and config frames.",
  "stPad": "Space between the frame edge and its content. The four side paddings follow it until moved.",
  "stPadS": "Space between the left edge of the frame and its content. Follows Frame padding until moved.",
  "stPadE": "Space between the right edge of the frame and its content. Follows Frame padding until moved.",
@@ -713,12 +727,16 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
  "stRad": "Corner radius of the frame. Shared with the Major Features and config frames.",
  "stBdW": "Border width of the frame. 0 removes it. Shared with the Major Features and config frames.",
  "stBdC": "Border color of the frame. A lightness shift from the frame background: darker on a light one and lighter on a dark one, and polarity variance (Colors tab) multiplies it in dark. Shared with the Major Features and config frames.",
- "stFx": "The slow gradient cloud behind the content: none, aurora, aurora-2, lava, mist or swirl. The choice is set on the page only, and Copy CSS does not include it.",
- "stFxOp": "Opacity of the effect.",
+ "stFxL": "The slow gradient cloud behind the content in light mode: none, aurora, aurora-2, the three aurora-dark ones, lava, mist or swirl. The choice is set on the page only, and Copy CSS does not include it.",
+ "stFxD": "The slow gradient cloud behind the content in dark mode. The aurora-dark ones are made for it. The choice is set on the page only, and Copy CSS does not include it.",
+ "stFxOpL": "Opacity of the effect in light mode.",
+ "stFxOpD": "Opacity of the effect in dark mode.",
  "stFxBlur": "Blur of the effect, so its shapes read as soft color.",
  "stFxRun": "Off pauses the effect in place. The duration slider still moves it to another point of its loop, which helps you find a starting look.",
- "stFxT": "Scales every effect time, so larger is slower.",
- "stScrim": "Puts the page background color over the frame background, the effect and the grain together, under the content. 0 shows none of it, and a low value is usually enough to mute all three.",
+ "stFxTL": "Scales every effect time in light mode, so larger is slower. Dark mode has its own setting.",
+ "stFxTD": "Scales every effect time in dark mode, so larger is slower. Light mode has its own setting.",
+ "stOvL": "In light mode, how much of the frame background, the effect and the grain shows through, together, under the content. 1 shows all of it, with no fade. Lower it to fade all three toward the page background color, and 0 hides them completely. Dark mode has its own setting.",
+ "stOvD": "In dark mode, how much of the frame background, the effect and the grain shows through, together, under the content. 1 shows all of it, with no fade. Lower it to fade all three toward the page background color, and 0 hides them completely. Light mode has its own setting.",
  "stGrain": "A still noise layer over the effect and under the content. 0 is off. Past 1 it stays fully opaque and the extra raises its contrast.",
  "stGrainSz": "Size of the noise tile. Larger is coarser grain.",
  "stGrainBlur": "Blurs the grain after its amount and size are applied.",
@@ -1059,7 +1077,9 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
   }
 
   function num(k) { return k in state.v ? state.v[k] : defaults.num[k]; }
-  function clr(k) { var o = state.c[scheme()]; return o[k] || defaults.color[scheme()][k]; }
+  // A color with a fixed mode (sc) is edited in that mode whatever the page is showing
+  function csch(k) { return COLORS[k].sc || scheme(); }
+  function clr(k) { var o = state.c[csch(k)]; return o[k] || defaults.color[csch(k)][k]; }
   // A setting counts as changed when its value moved, or when polarity variance moved and the setting is one it
   // scales (its info text says so). Without the second case, a baked default never gets a dark value from the
   // variance, because the generator only writes settings that changed
@@ -1074,7 +1094,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     if (moved(k)) return true;
     return /polarity variance/.test(INFO[k] || '') && moved('polVar');
   }
-  function clrDirty(k) { return !!state.c[scheme()][k]; }
+  function clrDirty(k) { return !!state.c[csch(k)][k]; }
 
   // The override rules. A group emits nothing until one of its settings changes.
   function css() {
@@ -1204,13 +1224,13 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
         if (d.length) out.push(sel + '{' + d.join(';') + '}');
       });
     }
-    [['stRad', '--eca-stage-radius', 'px'], ['stBdW', '--eca-stage-bd-w', 'px'], ['stFxOp', '--eca-fx-op', ''],
-     ['stFxBlur', '--eca-fx-blur', 'px'], ['stFxT', '--eca-fx-t', '']].forEach(function (m) {
+    [['stRad', '--eca-stage-radius', 'px'], ['stBdW', '--eca-stage-bd-w', 'px'],
+     ['stFxBlur', '--eca-fx-blur', 'px']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
     if (numDirty('stBdC')) {
       ['light', 'dark'].forEach(function (sc) {
-        var bg = state.c[sc].stBg || defaults.color[sc].stageBg || '#ffffff';
+        var bg = state.c[sc][sc === 'dark' ? 'stBgD' : 'stBgL'] || defaults.color[sc].stageBg || '#ffffff';
         var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-frame';
         out.push(sel + '{--eca-stage-bd-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num('stBdC') * (sc === 'dark' ? num('polVar') : 1)) + '}');
       });
@@ -1230,7 +1250,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     // Above 1 the layer is fully opaque and the rest raises its contrast
     if (numDirty('stGrain')) out.push(':root{--eca-grain-op:' + Math.min(1, num('stGrain')) + ';--eca-grain-boost:' + Math.max(1, num('stGrain')) + '}');
     if (numDirty('stGrainSz')) out.push(':root{--eca-grain-size:' + num('stGrainSz') + 'px}');
-    if (numDirty('stScrim')) out.push(':root{--eca-fx-scrim:' + num('stScrim') + '}');
+    if (numDirty('stFxOpL')) out.push('body:not([data-md-color-scheme="slate"]){--eca-fx-op:' + num('stFxOpL') + '}');
+    if (numDirty('stFxOpD')) out.push('body[data-md-color-scheme="slate"]{--eca-fx-op:' + num('stFxOpD') + '}');
+    if (numDirty('stFxTL')) out.push('body:not([data-md-color-scheme="slate"]){--eca-fx-t:' + num('stFxTL') + '}');
+    if (numDirty('stFxTD')) out.push('body[data-md-color-scheme="slate"]{--eca-fx-t:' + num('stFxTD') + '}');
+    if (numDirty('stOvL')) out.push('body:not([data-md-color-scheme="slate"]){--eca-fx-scrim:' + (1 - num('stOvL')).toFixed(3) + '}');
+    if (numDirty('stOvD')) out.push('body[data-md-color-scheme="slate"]{--eca-fx-scrim:' + (1 - num('stOvD')).toFixed(3) + '}');
     if (numDirty('stGrainBlur')) out.push(':root{--eca-grain-blur:' + num('stGrainBlur') + 'px}');
     if (numDirty('stGrainBl')) out.push(':root{--eca-grain-blend:' + num('stGrainBl') + '}');
     [['secGap', '--eca-sec-gap-x', 'rem'], ['whPt', '--eca-why-pt', 'rem'], ['whPb', '--eca-why-pb', 'rem'], ['whImg', '--eca-why-img', 'fr'], ['whTxt', '--eca-why-txt', 'fr'],
@@ -1392,7 +1417,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
     ['light', 'dark'].forEach(function (sc) {
       var k = 'pkBdC' + (sc === 'dark' ? 'D' : 'L');
       if (!numDirty(k)) return;
-      var bg = state.c[sc].stBg || defaults.color[sc].stageBg || '#ffffff';
+      var bg = state.c[sc][sc === 'dark' ? 'stBgD' : 'stBgL'] || defaults.color[sc].stageBg || '#ffffff';
       var sel = (sc === 'dark' ? 'body[data-md-color-scheme="slate"]' : 'body:not([data-md-color-scheme="slate"])') + ' .eca-editors__stage';
       out.push(sel + '{--eca-pick-bd-c:' + shiftLightness(bg, (sc === 'light' ? -1 : 1) * num(k)) + '}');
     });
@@ -1450,7 +1475,11 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       if (c.fg) d.push('--md-default-fg-color:' + c.fg, '--md-typeset-color:' + c.fg);
       if (c.heading) d.push('--eca-heading-fg-color:' + c.heading);
       if (c.nav) d.push('--eca-nav-fg-color:' + c.nav);
-      if (c.stBg) d.push('--eca-stage-bg:' + c.stBg);
+      var tc = s === 'dark' ? c.acCD : c.acCL, th = s === 'dark' ? c.acHD : c.acHL;
+      if (tc) d.push('--eca-accent:' + tc);
+      if (th) d.push('--eca-accent-hover:' + th);
+      var sbg = s === 'dark' ? c.stBgD : c.stBgL;
+      if (sbg) d.push('--eca-stage-bg:' + sbg);
       if (c.cfCardBg) d.push('--eca-card-bg:' + c.cfCardBg);
       if (c.arrBg) d.push('--eca-arr-bg:' + c.arrBg);
       if (c.pkBg) d.push('--eca-pick-bg:' + c.pkBg);
@@ -1473,7 +1502,10 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       sm.setAttribute('k2', 1 + a); sm.setAttribute('k3', -a);
       sb.setAttribute('stdDeviation', num('shRad'));
     }
-    Array.prototype.forEach.call(document.querySelectorAll('.eca-frame'), function (f) { f.setAttribute('data-fx', num('stFx')); });
+    Array.prototype.forEach.call(document.querySelectorAll('.eca-frame'), function (f) {
+      f.setAttribute('data-fx-light', num('stFxL'));
+      f.setAttribute('data-fx-dark', num('stFxD'));
+    });
     refresh();
   }
 
@@ -1771,20 +1803,20 @@ body:not([data-md-color-scheme="slate"]) #eca-dev .d-shot-view img {
       alphaIn.setAttribute('aria-label', COLORS[k].name + ' opacity');
       row.appendChild(alphaIn);
       alphaIn.addEventListener('input', function () {
-        change('a:' + k + scheme(), function () {
+        change('a:' + k + csch(k), function () {
           var a = Math.round(alphaIn.value / 100 * 255);
-          state.c[scheme()][k] = (clr(k) || '#000000').slice(0, 7) + ('0' + a.toString(16)).slice(-2);
+          state.c[csch(k)][k] = (clr(k) || '#000000').slice(0, 7) + ('0' + a.toString(16)).slice(-2);
         });
       });
     }
     input.addEventListener('input', function () {
-      change('c:' + k + scheme(), function () {
+      change('c:' + k + csch(k), function () {
         // A first pick on a transparent default is opaque, so it shows at once
-        var cur = state.c[scheme()][k];
-        state.c[scheme()][k] = COLORS[k].alpha ? input.value + (cur && cur.length > 7 ? cur.slice(7, 9) : 'ff') : input.value;
+        var cur = state.c[csch(k)][k];
+        state.c[csch(k)][k] = COLORS[k].alpha ? input.value + (cur && cur.length > 7 ? cur.slice(7, 9) : 'ff') : input.value;
       });
     });
-    row.querySelector('.d-x').addEventListener('click', function () { change('r' + Date.now(), function () { delete state.c[scheme()][k]; }); });
+    row.querySelector('.d-x').addEventListener('click', function () { change('r' + Date.now(), function () { delete state.c[csch(k)][k]; }); });
     els[k] = { row: row, input: input, alpha: alphaIn, hex: row.querySelector('.d-hex'), chip: row.querySelector('.d-swatch > span') };
     return row;
   }

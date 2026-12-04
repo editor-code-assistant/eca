@@ -10,6 +10,11 @@ body {
   --md-accent-fg-color: #000000;
   --md-accent-fg-color--transparent: rgba(0, 0, 0, 0.07);
   --eca-teal: #026378;
+  /* The accent color and its hover color: the content tabs, the small ones in the docs and the big ones on the
+     Install page, and the info callouts. Set for light and dark in the dev panel, General, Colors */
+  --eca-accent: #026378;
+  --eca-accent-hover: #000000;
+  --eca-tabbed-bd: #cccccc;
   /* Max content width, 1350px at the default root size. The header bar,
      the docs body, the footer and the homepage sections use it so their
      left edges line up */
@@ -112,6 +117,10 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   --eca-nav-rule-hover-color: rgba(255, 255, 255, 0.5);
   --eca-nav-rule-active-color: #ffffff;
   --md-accent-fg-color: #ffffff;
+  --eca-nav-hover-fg: #ffffff;
+  --eca-accent: #4fb3c8;
+  --eca-accent-hover: #ffffff;
+  --eca-tabbed-bd: rgba(255, 255, 255, 0.2);
   --eca-nav-active-fg: #ffffff;
   --eca-nav-active-bg-color: rgba(255, 255, 255, 0.08);
   --eca-footer-border-c: #3a3f55;
@@ -410,9 +419,30 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   text-decoration-color: var(--md-default-fg-color);
 }
 
-/* Content tab labels keep the teal they had before the neutral palette */
+/* Content tab labels: the accent at rest and its hover color */
 .md-typeset .tabbed-labels > label {
-  color: var(--eca-teal);
+  color: var(--eca-accent);
+}
+
+.md-typeset .tabbed-labels > label:hover {
+  color: var(--eca-accent-hover);
+}
+
+/* Info callouts take the accent: the border and icon in the accent, the title bar a tint of it */
+.md-typeset .admonition.info,
+.md-typeset details.info {
+  border-color: var(--eca-accent);
+}
+
+.md-typeset .info > .admonition-title,
+.md-typeset .info > summary {
+  background-color: color-mix(in srgb, var(--eca-accent) 10%, transparent);
+}
+
+.md-typeset .info > .admonition-title::before,
+.md-typeset .info > summary::before,
+.md-typeset .info > summary::after {
+  background-color: var(--eca-accent);
 }
 
 /* Content tab labels wrap their text in a link. Keep Material's tab
@@ -434,7 +464,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 }
 
 .tabbed-content {
-  border: 1px solid #ccc;
+  border: 1px solid var(--eca-tabbed-bd);
   border-top: none;
   padding: 0.5em;
   border-bottom-right-radius: 0.3em;
@@ -671,7 +701,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 .md-nav__link[href]:hover,
 .md-nav--primary .md-nav__item--active > .md-nav__link:focus,
 .md-nav--primary .md-nav__item--active > .md-nav__link:hover {
-  color: #000000;
+  color: var(--eca-nav-hover-fg, #000000);
 }
 
 /* Sidebars: Material gives every nav a -.4rem bottom margin and its

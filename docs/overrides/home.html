@@ -494,7 +494,8 @@
     z-index: 1;
   }
 
-  /* Background effects, chosen by data-fx on the stage ("none" by default).
+  /* Background effects, chosen by data-fx-light and data-fx-dark on the stage,
+     one for each color mode ("none" for no effect).
      The layer is larger than the frame and blurred, so no edge shows.
      --eca-fx-op is its opacity and --eca-fx-t scales every duration. */
   .eca-frame::before {
@@ -507,7 +508,8 @@
     filter: blur(var(--eca-fx-blur, 40px));
   }
 
-  .eca-frame[data-fx]:not([data-fx="none"])::before {
+  body:not([data-md-color-scheme="slate"]) .eca-frame:not([data-fx-light="none"])::before,
+  body[data-md-color-scheme="slate"] .eca-frame:not([data-fx-dark="none"])::before {
     opacity: var(--eca-fx-op, 0.5);
   }
 
@@ -538,7 +540,8 @@
     background-size: var(--eca-grain-size, 160px);
   }
 
-  .eca-frame[data-fx="aurora"]::before {
+  body:not([data-md-color-scheme="slate"]) .eca-frame[data-fx-light="aurora"]::before,
+  body[data-md-color-scheme="slate"] .eca-frame[data-fx-dark="aurora"]::before {
     background:
       radial-gradient(40% 50% at 20% 30%, #7dd3c0 0, transparent 70%),
       radial-gradient(35% 45% at 80% 20%, #b69cf0 0, transparent 70%),
@@ -548,7 +551,8 @@
 
   /* Same geometry as aurora: green at the left, a violet-leaning blue at the
      right, purple with a little pink along the bottom */
-  .eca-frame[data-fx="aurora-2"]::before {
+  body:not([data-md-color-scheme="slate"]) .eca-frame[data-fx-light="aurora-2"]::before,
+  body[data-md-color-scheme="slate"] .eca-frame[data-fx-dark="aurora-2"]::before {
     background:
       radial-gradient(40% 50% at 20% 30%, #3fd985 0, transparent 70%),
       radial-gradient(35% 45% at 80% 20%, #7f8cf7 0, transparent 70%),
@@ -557,7 +561,48 @@
     animation: eca-fx-drift calc(30s * var(--eca-fx-t, 1)) ease-in-out infinite alternate;
   }
 
-  .eca-frame[data-fx="lava"]::before {
+  /* Aurora for dark mode. aurora-dark-2 is the base: a diagonal from green at
+     the top left to blue at the bottom right. The other two are variations on
+     it with a duller green and blue and the purple pushed toward gray. */
+  body:not([data-md-color-scheme="slate"]) .eca-frame[data-fx-light="aurora-dark-1"]::before,
+  body[data-md-color-scheme="slate"] .eca-frame[data-fx-dark="aurora-dark-1"]::before {
+    background:
+      radial-gradient(50% 55% at 15% 20%, #3fc27a 0, transparent 70%),
+      radial-gradient(45% 50% at 50% 52%, rgba(54, 170, 180, 0.5) 0, transparent 70%),
+      radial-gradient(50% 55% at 88% 85%, #4a82e0 0, transparent 70%),
+      radial-gradient(35% 40% at 82% 18%, rgba(140, 120, 185, 0.55) 0, transparent 70%),
+      radial-gradient(30% 35% at 20% 90%, rgba(130, 115, 170, 0.4) 0, transparent 70%);
+    animation: eca-fx-drift calc(30s * var(--eca-fx-t, 1)) ease-in-out infinite alternate;
+  }
+
+  /* A diagonal from green at the top left to blue at the bottom right, teal
+     between them, with a faint violet-blue at the top right */
+  body:not([data-md-color-scheme="slate"]) .eca-frame[data-fx-light="aurora-dark-2"]::before,
+  body[data-md-color-scheme="slate"] .eca-frame[data-fx-dark="aurora-dark-2"]::before {
+    background:
+      radial-gradient(50% 55% at 15% 20%, #3fd985 0, transparent 70%),
+      radial-gradient(45% 50% at 50% 52%, rgba(54, 194, 194, 0.6) 0, transparent 70%),
+      radial-gradient(50% 55% at 88% 85%, #4a8ff5 0, transparent 70%),
+      radial-gradient(25% 30% at 82% 18%, rgba(127, 140, 247, 0.4) 0, transparent 70%);
+    animation: eca-fx-drift calc(30s * var(--eca-fx-t, 1)) ease-in-out infinite alternate;
+  }
+
+  /* The most muted of the three: the green and blue are close in lightness
+     to the purple gray, so the whole cloud varies less */
+  body:not([data-md-color-scheme="slate"]) .eca-frame[data-fx-light="aurora-dark-3"]::before,
+  body[data-md-color-scheme="slate"] .eca-frame[data-fx-dark="aurora-dark-3"]::before {
+    background:
+      radial-gradient(50% 55% at 15% 20%, #4fb97f 0, transparent 70%),
+      radial-gradient(45% 50% at 50% 52%, rgba(80, 150, 165, 0.42) 0, transparent 70%),
+      radial-gradient(50% 55% at 88% 85%, #5a82d6 0, transparent 70%),
+      radial-gradient(38% 42% at 82% 18%, rgba(135, 120, 175, 0.6) 0, transparent 70%),
+      radial-gradient(32% 38% at 20% 90%, rgba(120, 110, 160, 0.5) 0, transparent 70%),
+      radial-gradient(26% 30% at 48% 10%, rgba(128, 118, 165, 0.35) 0, transparent 70%);
+    animation: eca-fx-drift calc(30s * var(--eca-fx-t, 1)) ease-in-out infinite alternate;
+  }
+
+  body:not([data-md-color-scheme="slate"]) .eca-frame[data-fx-light="lava"]::before,
+  body[data-md-color-scheme="slate"] .eca-frame[data-fx-dark="lava"]::before {
     background:
       radial-gradient(30% 35% at 25% 70%, #ffb36b 0, transparent 70%),
       radial-gradient(28% 32% at 70% 30%, #ff7eb6 0, transparent 70%),
@@ -566,19 +611,21 @@
     animation: eca-fx-drift calc(18s * var(--eca-fx-t, 1)) ease-in-out infinite alternate-reverse;
   }
 
-  .eca-frame[data-fx="mist"]::before {
+  body:not([data-md-color-scheme="slate"]) .eca-frame[data-fx-light="mist"]::before,
+  body[data-md-color-scheme="slate"] .eca-frame[data-fx-dark="mist"]::before {
     background: linear-gradient(120deg, #bfd8ff, #e0c9ff, #ffd9c2, #c9f0e4, #bfd8ff);
     background-size: 300% 300%;
     animation: eca-fx-sweep calc(40s * var(--eca-fx-t, 1)) linear infinite;
   }
 
-  .eca-frame[data-fx="swirl"]::before {
+  body:not([data-md-color-scheme="slate"]) .eca-frame[data-fx-light="swirl"]::before,
+  body[data-md-color-scheme="slate"] .eca-frame[data-fx-dark="swirl"]::before {
     background: conic-gradient(from var(--eca-angle), #ffb3d1, #b8a4ff, #8fd8ff, #a7f0c8, #ffe29a, #ffb3d1);
     animation: eca-fx-spin calc(36s * var(--eca-fx-t, 1)) linear infinite;
   }
 
   /* Off in the dev panel pauses the effect in place */
-  .eca-frame[data-fx]::before {
+  .eca-frame::before {
     animation-play-state: var(--eca-fx-play, running);
   }
 
@@ -1920,7 +1967,7 @@
         <a href="install/#cli" class="eca-editors__pill" style="--i: 5" data-i="5"><img class="eca-editors__logo eca-editors__logo--light" src="images/misc-logos/cli-terminal.svg" alt="" width="18" height="18"><img class="eca-editors__logo eca-editors__logo--dark" src="images/misc-logos/cli-terminal-dark.svg" alt="" width="18" height="18" loading="lazy">CLI <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></a>
         </div>
 
-        <div class="eca-frame eca-editors__stage" data-fx="aurora-2">
+        <div class="eca-frame eca-editors__stage" data-fx-light="aurora-2" data-fx-dark="aurora-dark-2">
           <div class="eca-frame__scrim" aria-hidden="true"></div>
           <div class="eca-editors__picker" data-picker>
             <button type="button" class="eca-editors__pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose a demo">
@@ -2212,7 +2259,7 @@
           </span>
         </div>
 
-        <div class="eca-showcase__slides eca-frame" data-fx="aurora-2">
+        <div class="eca-showcase__slides eca-frame" data-fx-light="aurora-2" data-fx-dark="aurora-dark-2">
           <div class="eca-frame__scrim" aria-hidden="true"></div>
           <div class="eca-showcase__arrows">
             <button type="button" class="eca-showcase__arrow" data-dir="-1" aria-label="Previous config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>

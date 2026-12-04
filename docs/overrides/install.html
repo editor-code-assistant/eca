@@ -174,7 +174,7 @@
     margin-bottom: -1px; /* overlap the container's bottom-border */
     font-size: 0.92rem;
     font-weight: 600;
-    color: var(--eca-teal);
+    color: var(--eca-accent, var(--eca-teal));
     background: transparent;
     border: none;
     border-bottom: 3px solid transparent;
@@ -192,7 +192,7 @@
   }
 
   .eca-install-tab:hover {
-    background: var(--eca-bg-secondary);
+    color: var(--eca-accent-hover, var(--eca-teal));
   }
 
   #eca-install-emacs:checked    ~ .eca-install-tabs label[for="eca-install-emacs"],
@@ -205,8 +205,8 @@
   #eca-manual-brew:checked      ~ .eca-install-subtabs label[for="eca-manual-brew"],
   #eca-manual-mise:checked      ~ .eca-install-subtabs label[for="eca-manual-mise"],
   #eca-manual-releases:checked  ~ .eca-install-subtabs label[for="eca-manual-releases"] {
-    color: var(--eca-teal);
-    border-bottom-color: var(--eca-teal);
+    color: var(--eca-accent, var(--eca-teal));
+    border-bottom-color: var(--eca-accent, var(--eca-teal));
     background: transparent;
   }
 
