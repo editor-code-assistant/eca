@@ -2,6 +2,7 @@
   (:require
    [cheshire.core :as json]
    [clojure.test :refer [deftest is testing]]
+   [eca.cache :as cache]
    [eca.config :as config]
    [eca.modules.remote.routes :as m.remote.routes]
    [eca.modules.transcription :as m.transcription]
@@ -66,3 +67,22 @@
       (config/clear-cache!)
       (is (match? [404 {:error {:code "method_not_found"}}]
                   (transcribe {:audio "UklGRg==" :mimeType "audio/wav"}))))))
+
+(deftest push-routes-test
+  (let [dir (str (java.nio.file.Files/createTempDirectory "eca-push-test" (make-array java.nio.file.attribute.FileAttribute 0)))
+        handler (app)
+        status (fn [& args] (:status (handler (apply request args))))]
+    (with-redefs [cache/global-dir (constantly dir)]
+      (testing "the push routes reach their handlers"
+        (is (= 200 (status :get "/api/v1/push/vapid-public-key")))
+        (is (= 200 (status :get "/api/v1/push/config")))
+        (is (= 400 (status :post "/api/v1/push/subscribe" {:endpoint "https://push.example/a"}))
+            "the subscribe handler validates the subscription")
+        (is (= 204 (status :delete "/api/v1/push/subscribe" {:endpoint "https://push.example/a"}))))
+      (testing "other methods on those paths are unknown routes"
+        (is (= 404 (status :post "/api/v1/push/vapid-public-key")))
+        (is (= 404 (status :delete "/api/v1/push/config")))
+        (is (= 404 (status :get "/api/v1/push/subscribe"))))
+      (testing "they need the token"
+        (is (= 401 (:status (handler (dissoc (request :get "/api/v1/push/vapid-public-key") :headers)))))
+        (is (= 401 (:status (handler (dissoc (request :post "/api/v1/push/subscribe" {}) :headers)))))))))

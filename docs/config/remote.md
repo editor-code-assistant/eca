@@ -151,10 +151,31 @@ Remote is the `eca/remote` [module](./modules.md), off by default: `remote.enabl
       "keyFile": "/path/to/privkey.pem",
       "certUrl": "https://tls.eca.dev/local-eca-dev-fullchain.pem", // or override source
       "keyUrl": "https://tls.eca.dev/local-eca-dev-privkey.pem"
+    },
+    // optional - the push notifications a device gets unless it chooses
+    "push": {
+      "kinds": ["finished", "approval", "question"]
     }
   }
 }
 ```
+
+## Push notifications
+
+Web clients can subscribe a device to [Web Push](https://developer.mozilla.org/docs/Web/API/Push_API) notifications, so a phone or a closed browser tab learns when a chat needs the user.
+
+The remote API serves them:
+
+- `GET /api/v1/push/vapid-public-key` answers `{"publicKey": ...}`, the server's VAPID key a browser subscribes with (`applicationServerKey`).
+- `GET /api/v1/push/config` answers `{"kinds": [...]}`, the kinds a device gets unless it chooses.
+- `POST /api/v1/push/subscribe` stores the browser's `PushSubscription` JSON (an `https` endpoint and its `keys.p256dh` and `keys.auth`), with an optional `prefs.kinds` choosing its kinds. Subscribing the same endpoint again replaces it.
+- `DELETE /api/v1/push/subscribe` with `{"endpoint": ...}` removes it.
+
+ECA keeps its VAPID keypair and the subscriptions in `~/.cache/eca/push/` (`vapid-keys.json` and `subscriptions.json`), readable by their owner only. The keypair is created on first use and must stay: subscriptions are bound to it. If `vapid-keys.json` can't be read, ECA logs an error and sends nothing instead of replacing it; fix or delete the file (deleting it means devices must subscribe again). A subscription the push service reports gone is removed.
+
+Each notification is encrypted for its device ([RFC 8291](https://www.rfc-editor.org/rfc/rfc8291)): the push service only relays ciphertext. It carries the chat id, its kind, and, when known, the chat's title, the workspace name, the tool call or question, and the host to open the chat on.
+
+`approval` and `question` are sent with high urgency and expire after an hour undelivered; `finished` with normal urgency. `remote.push.kinds` sets the kinds a device subscribing without `prefs.kinds` gets (all three by default).
 
 ## Web UI
 

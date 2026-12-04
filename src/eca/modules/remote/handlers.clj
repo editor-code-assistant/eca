@@ -7,16 +7,21 @@
   (:require
    [cheshire.core :as json]
    [clojure.core.async :as async]
+   [clojure.string :as string]
    [eca.config :as config]
    [eca.db.chats :as db.chats]
    [eca.features.chat :as f.chat]
    [eca.features.chat.history :as f.chat.history]
+   [eca.logger :as logger]
    [eca.modules.remote.messenger :as m.remote.messenger]
+   [eca.modules.remote.push :as m.remote.push]
+   [eca.modules.remote.push-store :as m.remote.push-store]
    [eca.modules.remote.sse :as m.remote.sse]
    [eca.shared :as shared]
    [ring.core.protocols :as ring.protocols])
   (:import
    [java.io InputStream]
+   [java.net URI]
    [java.time Instant]))
 
 (set! *warn-on-reflection* true)
@@ -519,6 +524,79 @@
 
 (defn handle-job-kill [components _request job-id]
   (json-method components "jobs/kill" {:job-id job-id}))
+
+(defn handle-push-vapid-public-key
+  "Public VAPID key clients pass as `applicationServerKey` when subscribing."
+  [_components _request]
+  (json-response {:publicKey (:public-key (m.remote.push-store/vapid-keys!))}))
+
+(def ^:private push-transports
+  "The transports a subscription may name (see
+   `eca.modules.remote.push-store/send-push!`)."
+  #{"web-push"})
+
+(defn ^:private https-url?
+  "Whether `s` is an https URL with a host, as push service endpoints are."
+  [s]
+  (and (string? s)
+       (try
+         (let [uri (URI. s)]
+           (and (= "https" (.getScheme uri))
+                (not (string/blank? (.getHost uri)))))
+         (catch Exception _ false))))
+
+(defn valid-push-subscription
+  "The subscription fields we persist, or nil when it isn't one a push
+   service accepts: an https endpoint, a P-256 `keys.p256dh` and a 16-byte
+   `keys.auth`, a known `transport` if any, and `prefs.kinds`, if any, a
+   list of strings."
+  [body]
+  (let [{:keys [endpoint transport prefs] {:keys [p256dh auth]} :keys} body
+        kinds (:kinds prefs)]
+    (when (and (https-url? endpoint)
+               (m.remote.push/subscription-keys-valid? p256dh auth)
+               (or (nil? transport) (contains? push-transports transport))
+               (or (nil? prefs) (map? prefs))
+               (or (nil? kinds) (and (sequential? kinds) (every? string? kinds))))
+      (shared/assoc-some {:endpoint endpoint :keys {:p256dh p256dh :auth auth}}
+                         :expirationTime (:expirationTime body)
+                         :transport transport
+                         :prefs (when prefs (shared/assoc-some {} :kinds (some-> kinds vec)))))))
+
+(defonce ^:private warned-push-kinds* (atom nil))
+
+(defn ^:private default-push-kinds
+  "The kinds a device subscribing without its own choice gets: the config's
+   `remote.push.kinds` when it's a list of strings, else the default kinds
+   (warning once per wrong value, as it would otherwise silence pushes)."
+  [db*]
+  (let [kinds (get-in (config/all @db*) [:remote :push :kinds])]
+    (cond
+      (nil? kinds) m.remote.push-store/default-kinds
+      (and (sequential? kinds) (every? string? kinds)) (vec kinds)
+      :else (do (when (not= kinds (first (reset-vals! warned-push-kinds* kinds)))
+                  (logger/warn "[REMOTE-PUSH]" "Ignoring remote.push.kinds, not a list of kinds:" (pr-str kinds)))
+                m.remote.push-store/default-kinds))))
+
+(defn handle-push-config
+  "Server-configured default push kinds; clients seed per-device settings from it."
+  [{:keys [db*]} _request]
+  (json-response {:kinds (default-push-kinds db*)}))
+
+(defn handle-push-subscribe [{:keys [db*]} request]
+  (if-let [subscription (valid-push-subscription (parse-body request))]
+    (do (m.remote.push-store/add-subscription!
+         (update subscription :prefs #(if (nil? (:kinds %))
+                                        (assoc % :kinds (default-push-kinds db*))
+                                        %)))
+        (no-content))
+    (error-response 400 "invalid_request" "Invalid push subscription: it needs an https endpoint, keys.p256dh and keys.auth")))
+
+(defn handle-push-unsubscribe [_components request]
+  (if-let [endpoint (:endpoint (parse-body request))]
+    (do (m.remote.push-store/remove-subscription! endpoint)
+        (no-content))
+    (error-response 400 "invalid_request" "Missing required field: endpoint")))
 
 (deftype SSEBody [db* sse-connections*]
   ring.protocols/StreamableResponseBody

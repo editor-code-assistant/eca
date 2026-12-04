@@ -664,6 +664,34 @@
               "markdownDescription": "Override URL to fetch the private key from."
             }
           }
+        },
+        "push": {
+          "type": "object",
+          "description": "Push notifications to the devices subscribed through the remote API (Web Push), when a chat needs the user.",
+          "markdownDescription": "Push notifications to the devices subscribed through the remote API (Web Push), when a chat needs the user. See [Push notifications](https://eca.dev/config/remote#push-notifications).",
+          "additionalProperties": false,
+          "properties": {
+            "kinds": {
+              "type": "array",
+              "description": "The kinds a device subscribing without its own choice receives: 'finished' (a chat finished), 'approval' (a tool call waits on approval), 'question' (the agent asks a question). Defaults to all three.",
+              "markdownDescription": "The kinds a device subscribing without its own choice receives: `finished` (a chat finished), `approval` (a tool call waits on approval), `question` (the agent asks a question). Defaults to all three.",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "finished",
+                  "approval",
+                  "question"
+                ]
+              },
+              "uniqueItems": true,
+              "examples": [
+                [
+                  "approval",
+                  "question"
+                ]
+              ]
+            }
+          }
         }
       }
     },

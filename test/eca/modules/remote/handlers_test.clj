@@ -2,6 +2,7 @@
   (:require
    [cheshire.core :as json]
    [clojure.test :refer [deftest is testing]]
+   [eca.cache :as cache]
    [eca.config :as config]
    [eca.features.chat :as f.chat]
    [eca.features.chat.history :as f.chat.history]
@@ -9,6 +10,8 @@
    [eca.modules.mcp :as m.mcp]
    [eca.modules.remote.handlers :as m.remote.handlers]
    [eca.modules.remote.messenger :as m.remote.messenger]
+   [eca.modules.remote.push :as m.remote.push]
+   [eca.modules.remote.push-store :as m.remote.push-store]
    [eca.modules.remote.sse :as m.remote.sse]
    [eca.modules.transcription :as m.transcription]
    [eca.server :as server]
@@ -651,3 +654,63 @@
       (let [response (m.remote.handlers/handle-jobs-list (components) nil)]
         (is (= 404 (:status response)))
         (is (= "method_not_found" (get-in (body response) [:error :code])))))))
+
+(defn- b64url [^bytes bs]
+  (.encodeToString (.withoutPadding (java.util.Base64/getUrlEncoder)) bs))
+
+(defn- push-subscription [endpoint]
+  {:endpoint endpoint
+   :keys {:p256dh (b64url (m.remote.push/public-key->bytes (.getPublic (m.remote.push/gen-p256-keypair))))
+          :auth (b64url (byte-array 16))}})
+
+(deftest handle-push-test
+  (let [dir (str (java.nio.file.Files/createTempDirectory "eca-push-test" (make-array java.nio.file.attribute.FileAttribute 0)))
+        body #(json/parse-string (:body %) true)
+        subscribe #(m.remote.handlers/handle-push-subscribe (components) (json-request %))]
+    (with-redefs [cache/global-dir (constantly dir)]
+      (testing "the VAPID public key"
+        (let [response (m.remote.handlers/handle-push-vapid-public-key (components) nil)]
+          (is (= 200 (:status response)))
+          (is (= (:public-key (m.remote.push-store/vapid-keys!)) (:publicKey (body response))))))
+      (testing "the config's default kinds"
+        (is (= {:kinds m.remote.push-store/default-kinds}
+               (body (m.remote.handlers/handle-push-config (components) nil))))
+        (with-redefs [config/all (constantly {:remote {:enabled true :push {:kinds ["question"]}}})]
+          (is (= {:kinds ["question"]} (body (m.remote.handlers/handle-push-config (components) nil)))))
+        (testing "a mistyped remote.push.kinds falls back to the default kinds"
+          (with-redefs [config/all (constantly {:remote {:enabled true :push {:kinds "question"}}})]
+            (is (= {:kinds m.remote.push-store/default-kinds}
+                   (body (m.remote.handlers/handle-push-config (components) nil)))))
+          (with-redefs [config/all (constantly {:remote {:enabled true :push {:kinds [1]}}})]
+            (is (= {:kinds m.remote.push-store/default-kinds}
+                   (body (m.remote.handlers/handle-push-config (components) nil)))))))
+      (testing "subscribe stores the subscription, seeding its prefs from the config"
+        (let [sub (push-subscription "https://push.example/h")]
+          (is (= 204 (:status (subscribe (assoc sub :unknown "dropped")))))
+          (is (= [(assoc sub :transport :web-push :prefs {:kinds m.remote.push-store/default-kinds})]
+                 (m.remote.push-store/subscriptions)))))
+      (testing "prefs without kinds get the config's kinds"
+        (with-redefs [config/all (constantly {:remote {:enabled true :push {:kinds ["question"]}}})]
+          (subscribe (assoc (push-subscription "https://push.example/h") :prefs {})))
+        (is (= [["question"]] (mapv #(get-in % [:prefs :kinds]) (m.remote.push-store/subscriptions)))))
+      (testing "subscribe keeps the client's prefs"
+        (subscribe (assoc (push-subscription "https://push.example/h") :prefs {:kinds ["approval"]}))
+        (is (= [["approval"]] (mapv #(get-in % [:prefs :kinds]) (m.remote.push-store/subscriptions)))))
+      (testing "subscribe rejects what a push service wouldn't accept"
+        (let [sub (push-subscription "https://push.example/bad")]
+          (is (= 400 (:status (subscribe {:endpoint "https://push.example/bad"}))))
+          (is (= 400 (:status (subscribe (assoc sub :endpoint "http://push.example/bad")))) "not https")
+          (is (= 400 (:status (subscribe (assoc sub :endpoint "https:///nohost")))))
+          (is (= 400 (:status (subscribe (assoc sub :endpoint "not a url")))))
+          (is (= 400 (:status (subscribe (assoc sub :endpoint 42)))))
+          (is (= 400 (:status (subscribe (assoc-in sub [:keys :p256dh] "BFakeKey")))))
+          (is (= 400 (:status (subscribe (assoc-in sub [:keys :auth] "c2hvcnQ")))) "auth isn't 16 bytes")
+          (is (= 400 (:status (subscribe (assoc sub :transport "carrier-pigeon")))))
+          (is (= 400 (:status (subscribe (assoc sub :prefs {:kinds "approval"})))))
+          (is (= 400 (:status (subscribe (assoc sub :prefs {:kinds [1 2]})))))
+          (is (= 400 (:status (m.remote.handlers/handle-push-subscribe (components) {:body "not json"}))))
+          (is (= ["https://push.example/h"] (mapv :endpoint (m.remote.push-store/subscriptions))))))
+      (testing "unsubscribe removes it, and needs the endpoint"
+        (is (= 204 (:status (m.remote.handlers/handle-push-unsubscribe (components) (json-request {:endpoint "https://push.example/h"})))))
+        (is (= [] (m.remote.push-store/subscriptions)))
+        (is (= 400 (:status (m.remote.handlers/handle-push-unsubscribe (components) (json-request {})))))))))
