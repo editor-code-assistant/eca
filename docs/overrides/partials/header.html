@@ -102,9 +102,8 @@
         {% endif %}
       {% endfor %}
       <button type="button" class="eca-header__icon eca-theme" aria-label="Switch to dark mode" data-tip="Switch theme" data-tip-pos="below" data-eca-theme>
-        {#- Lucide moon and sun, the ones from the colorway project: stroked outlines, not Material's filled ones -#}
-        <span class="eca-theme__moon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg></span>
-        <span class="eca-theme__sun"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span>
+        {#- One icon for both modes: a diamond with one half filled (Radix), flipped so the filled half is on the left -#}
+        <span class="eca-theme__icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 15" aria-hidden="true"><path transform="translate(15 0) scale(-1 1)" d="M7.85367 1.48956C7.65841 1.29429 7.34182 1.29429 7.14656 1.48956L1.48971 7.14641C1.29445 7.34167 1.29445 7.65825 1.48971 7.85352L7.14656 13.5104C7.34182 13.7056 7.65841 13.7056 7.85367 13.5104L13.5105 7.85352C13.7058 7.65825 13.7058 7.34167 13.5105 7.14641L7.85367 1.48956ZM7.5 2.55033L2.55037 7.49996L7.5 12.4496V2.55033Z" fill="currentColor" stroke="none" fill-rule="evenodd" clip-rule="evenodd"/></svg></span>
       </button>
       {#- The menu button opens the sidebar drawer below 76.25em. It is the last item of the bar -#}
       <label class="md-header__button md-icon eca-header__menu" for="__drawer">

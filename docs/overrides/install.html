@@ -49,9 +49,9 @@
     --eca-brand-shadow-md: rgba(0,0,0,0.15);
     --eca-brand-gradient: linear-gradient(90deg, #1f1f1f, #5a5a5a);
 
-    --eca-text: #1a2b3c;
-    --eca-text-secondary: #5a6a7a;
-    --eca-text-muted: #8a9ab0;
+    --eca-text: #292929;
+    --eca-text-secondary: #686868;
+    --eca-text-muted: #989898;
 
     --eca-bg-primary: #fff;
     --eca-bg-secondary: #f6f8fa;
@@ -77,9 +77,9 @@
     --eca-brand-shadow-md: rgba(0,0,0,0.3);
     --eca-brand-gradient: linear-gradient(90deg, #e6e6e6, #8a8a8a);
 
-    --eca-text: #e0e4ea;
-    --eca-text-secondary: #8a9ab0;
-    --eca-text-muted: #5a6a7a;
+    --eca-text: #e4e4e4;
+    --eca-text-secondary: #989898;
+    --eca-text-muted: #686868;
 
     --eca-bg-primary: #12121e;
     --eca-bg-secondary: #1a1a2e;
@@ -743,7 +743,7 @@
     padding-block: var(--eca-dl-pad-b, 0.79em);
     padding-inline: var(--eca-dl-pad-is, 1.35em) var(--eca-dl-pad-ie, 1.35em);
     border-radius: var(--eca-dl-rad, 999px);
-    background: var(--eca-tile-bg, var(--eca-bg-secondary));
+    background: var(--eca-btn-bg, var(--eca-tile-bg, var(--eca-bg-secondary)));
     border: var(--eca-tile-bd-w, 1px) solid var(--eca-tile-bd);
     font-size: var(--eca-dl-fs, 16px);
     font-weight: var(--eca-dl-fw, 500);
@@ -753,7 +753,7 @@
   }
 
   .eca-install-download__link:hover {
-    background: var(--eca-tile-hover-bg, var(--eca-bg-secondary));
+    background: var(--eca-btn-hover-bg, var(--eca-tile-hover-bg, var(--eca-bg-secondary)));
     border-color: var(--eca-tile-hover-bd);
     color: var(--eca-dl-c, #22221f);
   }

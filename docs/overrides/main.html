@@ -45,7 +45,10 @@
     (function () {
       var tip = document.getElementById("eca-tip");
       if (!tip || !tip.showPopover) return;
+      // No tooltips where there is no hover (phones and tablets): a tap would leave it open
+      var noHover = window.matchMedia("(hover: none)");
       function show(el) {
+        if (noHover.matches) return;
         var r = el.getBoundingClientRect(), below = el.dataset.tipPos === "below";
         tip.textContent = el.dataset.tip;
         tip.classList.toggle("eca-tip--below", below);
@@ -68,7 +71,7 @@
     })();
   </script>
   {#- Dev-only tweak panel. `mkdocs serve` sets site_url to the local address, a production build keeps https://eca.dev -#}
-  {% if config.site_url and ("127.0.0.1" in config.site_url or "localhost" in config.site_url) %}
+  {% if config.site_url and ("127.0.0.1" in config.site_url or "localhost" in config.site_url or "0.0.0.0" in config.site_url) %}
     {% include "partials/dev-panel.html" %}
   {% endif %}
 {% endblock %}

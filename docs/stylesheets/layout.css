@@ -104,7 +104,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   /* The dark theme's base colors: page background, headlines, body text */
   --eca-dark-bg: rgb(11, 11, 11);
   --eca-dark-heading: rgb(247, 247, 247);
-  --eca-dark-body: rgb(208, 214, 222);
+  --eca-dark-body: rgb(213, 213, 213);
   --md-default-bg-color: var(--eca-dark-bg);
   --md-typeset-color: var(--eca-dark-body);
   /* Text, links and the sidebars' rules, for the dark theme */
@@ -1515,8 +1515,8 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   transform: translate(-50%, 0);
 }
 
-/* Theme button: the moon in light mode, the sun in dark mode. It is
-   a button, so its own look is cleared and it takes the icons' */
+/* Theme button: a half-filled diamond, flipped, the same in both modes.
+   It is a button, so its own look is cleared and it takes the icons' */
 .eca-theme {
   background: none;
   border: 0;
@@ -1525,28 +1525,18 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   transform: translateX(-7px);
 }
 
-.eca-theme__moon,
-.eca-theme__sun {
+.eca-theme__icon {
   display: inline-flex;
 }
 
-/* The moon and sun are stroked outlines, so they are not filled like the
-   other header icons */
+/* The header's other icons are stroked outlines. This one is a filled shape and
+   turns the stroke off on its own path */
 .eca-theme svg {
   fill: none;
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
-}
-
-.eca-theme__sun,
-[data-md-color-scheme="slate"] .eca-theme__moon {
-  display: none;
-}
-
-[data-md-color-scheme="slate"] .eca-theme__sun {
-  display: inline-flex;
 }
 
 /* Search below 60em: no border, no words, icon only */
@@ -1569,6 +1559,13 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
     height: var(--eca-bare-icon);
     margin: 0;
     width: var(--eca-bare-icon);
+  }
+
+  /* Material's .md-search sits between the search icon and the star counter
+     with no width, and the bar's flex gap counts on both of its sides, so the
+     icon and the counter were two gaps apart. A negative margin takes one back. */
+  .eca-header__right--bare .md-search {
+    margin-inline-start: calc(-1 * var(--eca-header-tools-gap));
   }
 }
 
@@ -1693,6 +1690,46 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   .eca-header__right--bare .md-search__output {
     border-radius: 0 0 var(--eca-search-open-radius) var(--eca-search-open-radius);
   }
+
+  /* The open field and its results panel: a background and a 1px border set in
+     the dev panel (Header, Search), and the scrim over the page behind them */
+  [data-md-toggle=search]:checked ~ .md-header .eca-header__right--bare .md-search__form,
+  .eca-header__right--bare .md-search__output {
+    background-color: var(--eca-search-open-bg, var(--md-default-bg-color));
+    border: 1px solid var(--eca-search-open-bd, transparent);
+  }
+
+  [data-md-toggle=search]:checked ~ .md-header .eca-header__right--bare .md-search__form {
+    border-bottom-width: 0;
+  }
+
+  .eca-header__right--bare .md-search__output {
+    border-top-width: 0;
+  }
+
+  .md-search__overlay {
+    background-color: rgb(0 0 0 / var(--eca-search-scrim, 0.54));
+  }
+
+  /* The open field can be taller than the closed one (--eca-search-open-h, set
+     in the dev panel). The results panel starts under it, and the search icon
+     and the clear button stay centered in it */
+  [data-md-toggle=search]:checked ~ .md-header .eca-header__right--bare .md-search__form {
+    height: var(--eca-search-open-h, 28px);
+  }
+
+  [data-md-toggle=search]:checked ~ .md-header .eca-header .md-search__output {
+    top: var(--eca-search-open-h, 28px);
+  }
+
+  [data-md-toggle=search]:checked ~ .md-header .eca-header .md-search__icon[for=__search] {
+    top: calc((var(--eca-search-open-h, 28px) - 17px) / 2);
+  }
+
+  [data-md-toggle=search]:checked ~ .md-header .eca-header .md-search__options {
+    top: 50%;
+    transform: translateY(-50%);
+  }
 }
 
 /* Right-hand table of contents: only the top-level entry holding the
@@ -1787,17 +1824,20 @@ body:has(.eca-hero){--eca-container:60rem}
 .md-header.eca-header{--eca-header-group-gap:0.7rem}
 .md-header.eca-header{--eca-header-tools-gap:0.55rem}
 :root{--eca-header-link-icon-gap:2.5px}
-*{scrollbar-width:auto!important;scrollbar-color:auto!important}
+*{scrollbar-width:auto!important}
+*{scrollbar-color:auto!important}
+@supports (-moz-appearance:none){html[data-eca-scheme="light"],html[data-eca-scheme="light"] *{scrollbar-color:#dadada transparent!important}}
+@supports (-moz-appearance:none){html[data-eca-scheme="dark"],html[data-eca-scheme="dark"] *{scrollbar-color:#3d3d3d transparent!important}}
 html::-webkit-scrollbar,body::-webkit-scrollbar{width:14px!important;height:14px!important;background:transparent!important}
 html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{background:transparent!important}
-html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb{border:3px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important}
-body *::-webkit-scrollbar{width:6px!important;height:6px!important;background:transparent!important}
+html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb{border:3px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important;min-height:190px!important}
+body *::-webkit-scrollbar{width:7px!important;height:7px!important;background:transparent!important}
 body *::-webkit-scrollbar-track{background:transparent!important}
 body *::-webkit-scrollbar-thumb{border:0px solid transparent!important;border-radius:999px!important;background-clip:padding-box!important}
-html[data-eca-scheme="light"]::-webkit-scrollbar-thumb,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb{background-color:#e8e8e8!important}
-html[data-eca-scheme="light"]::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="light"]::-webkit-scrollbar-thumb:active,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb:active{background-color:#cacaca!important}
-html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb{background-color:#1a1a1a!important}
-html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb:active,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb:active{background-color:#303030!important}
+html[data-eca-scheme="light"]::-webkit-scrollbar-thumb,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb{background-color:#dadada!important}
+html[data-eca-scheme="light"]::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="light"]::-webkit-scrollbar-thumb:active,html[data-eca-scheme="light"] *::-webkit-scrollbar-thumb:active{background-color:#c0c0c0!important}
+html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb{background-color:#3d3d3d!important}
+html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb:hover,html[data-eca-scheme="dark"]::-webkit-scrollbar-thumb:active,html[data-eca-scheme="dark"] *::-webkit-scrollbar-thumb:active{background-color:#525252!important}
 .md-header.eca-header{box-shadow:0 0.2rem 0.4rem rgba(0,0,0,0)!important}
 body:has(.eca-hero) .md-header.eca-header{border-bottom-width:0!important}
 body:not([data-md-color-scheme="slate"]) .md-header.eca-header{border-bottom:1px solid #e5e5e5!important}
@@ -1805,14 +1845,15 @@ body[data-md-color-scheme="slate"] .md-header.eca-header{border-bottom:1px solid
 body:not([data-md-color-scheme="slate"]){--eca-footer-arrow-color:#5d5d5d}
 body[data-md-color-scheme="slate"]{--eca-footer-arrow-color:#959595}
 body:not([data-md-color-scheme="slate"]) .eca-header{--eca-gh-border-color:#d7d7d7}
-body[data-md-color-scheme="slate"] .eca-header{--eca-gh-border-color:#262626}
+body[data-md-color-scheme="slate"] .eca-header{--eca-gh-border-color:#4d4d4d}
 body:not([data-md-color-scheme="slate"]) .eca-header{--eca-search-border-c:#d7d7d7}
-body[data-md-color-scheme="slate"] .eca-header{--eca-search-border-c:#262626}
+body[data-md-color-scheme="slate"] .eca-header{--eca-search-border-c:#4d4d4d}
 body:not([data-md-color-scheme="slate"]) .eca-header{--eca-search-text-c:#777777}
 body[data-md-color-scheme="slate"] .eca-header{--eca-search-text-c:#7a7a7a}
 body:not([data-md-color-scheme="slate"]) .eca-header{--eca-search-icon-c:#7a7a7a}
 body[data-md-color-scheme="slate"] .eca-header{--eca-search-icon-c:#777777}
 :root{--eca-hero-mt:4.8rem}
+@media (max-width:39.984375em){:root{--eca-hero-mt:2.4rem}}
 :root{--eca-hero-eb-ls:0.15em}
 :root{--eca-hero-t-size:64px}
 :root{--eca-hero-t-weight:510}
@@ -1823,25 +1864,54 @@ body[data-md-color-scheme="slate"] .eca-header{--eca-search-icon-c:#777777}
 :root{--eca-dl-pad-ie:1.13em}
 :root{--eca-dl-fs:14px}
 :root{--eca-dl-logo:19px}
-body:not([data-md-color-scheme="slate"]){--eca-tile-bd-c:#e4e4e4;--eca-tile-hover-bd-c:#d7d7d7;--eca-dl-active-bg:#e8e8e8;--eca-dl-active-bd-c:#c4c4c4}
-body[data-md-color-scheme="slate"]{--eca-tile-bd-c:#2a2a2a;--eca-tile-hover-bd-c:#555555;--eca-dl-active-bg:#2e2e2e;--eca-dl-active-bd-c:#c4c4c4;--eca-dl-c:#e8e8e8}
-:root{--eca-stage-radius:9px}
+body:not([data-md-color-scheme="slate"]){--eca-tile-bd-c:#e4e4e4}
+body:not([data-md-color-scheme="slate"]){--eca-tile-hover-bd-c:#d7d7d7}
+body:not([data-md-color-scheme="slate"]){--eca-dl-active-bg:#e8e8e8}
+body:not([data-md-color-scheme="slate"]){--eca-dl-active-bd-c:#c4c4c4}
+body[data-md-color-scheme="slate"]{--eca-tile-bd-c:#303030}
+body[data-md-color-scheme="slate"]{--eca-tile-hover-bd-c:#4a4a4a}
+body[data-md-color-scheme="slate"]{--eca-dl-active-bg:#2e2e2e}
+body[data-md-color-scheme="slate"]{--eca-dl-active-bd-c:#353535}
+body[data-md-color-scheme="slate"]{--eca-dl-c:#e8e8e8}
 :root{--eca-fx-op:0.3}
-:root{--eca-fx-blur:26px}
+:root{--eca-fx-blur:66px}
 :root{--eca-fx-t:0.8}
-img.eca-editors__img--vscode{--rec-saturate:0.15;--rec-hue:-180deg;--rec-brightness:1.16;--rec-contrast:0.99}
-img.eca-editors__img--intellij{--rec-saturate:0.2;--rec-hue:190deg;--rec-brightness:1.18;--rec-contrast:0.91}
-img.eca-editors__img--neovim{--rec-saturate:0;--rec-hue:0deg;--rec-brightness:1.16;--rec-contrast:1}
-img.eca-editors__img--desktop{--rec-saturate:0.5;--rec-hue:0deg;--rec-brightness:0.99;--rec-contrast:1.03}
-img.eca-editors__img--cli{--rec-saturate:0.25;--rec-hue:-180deg;--rec-brightness:1.09;--rec-contrast:1}
+img.eca-editors__img--vscode{--rec-saturate:0.15}
+img.eca-editors__img--vscode{--rec-hue:-180deg}
+img.eca-editors__img--vscode{--rec-brightness:1.16}
+img.eca-editors__img--vscode{--rec-contrast:0.99}
+img.eca-editors__img--intellij{--rec-saturate:0.2}
+img.eca-editors__img--intellij{--rec-hue:190deg}
+img.eca-editors__img--intellij{--rec-brightness:1.18}
+img.eca-editors__img--intellij{--rec-contrast:0.91}
+img.eca-editors__img--neovim{--rec-saturate:0}
+img.eca-editors__img--neovim{--rec-hue:0deg}
+img.eca-editors__img--neovim{--rec-brightness:1.16}
+img.eca-editors__img--neovim{--rec-contrast:1}
+img.eca-editors__img--desktop{--rec-saturate:0.5}
+img.eca-editors__img--desktop{--rec-hue:0deg}
+img.eca-editors__img--desktop{--rec-brightness:0.99}
+img.eca-editors__img--desktop{--rec-contrast:1.03}
+img.eca-editors__img--cli{--rec-saturate:0.25}
+img.eca-editors__img--cli{--rec-hue:-180deg}
+img.eca-editors__img--cli{--rec-brightness:1.09}
+img.eca-editors__img--cli{--rec-contrast:1}
+img.eca-editors__img--emacs{--recd-saturate:0.65;--recd-hue:-75deg;--recd-brightness:1;--recd-contrast:1}
+img.eca-editors__img--vscode{--recd-saturate:0.6;--recd-hue:-47deg;--recd-brightness:0.86;--recd-contrast:1.03}
+img.eca-editors__img--intellij{--recd-saturate:0.5;--recd-hue:-95deg;--recd-brightness:0.75;--recd-contrast:1.15}
+img.eca-editors__img--neovim{--recd-saturate:0.75;--recd-hue:-126deg;--recd-brightness:0.84;--recd-contrast:1}
+img.eca-editors__img--desktop{--recd-saturate:1;--recd-hue:0deg;--recd-brightness:0.85;--recd-contrast:0.86}
+img.eca-editors__img--cli{--recd-saturate:0.55;--recd-hue:0deg;--recd-brightness:0.68;--recd-contrast:1.02}
 :root{--eca-stage-gap:1.8rem}
-:root{--eca-stage-pad-bs:70px}
-:root{--eca-stage-pad-be:64px}
+:root{--eca-stage-pad-bs:58px}
+:root{--eca-stage-pad-be:49px}
 :root{--eca-fx-play:paused}
-:root{--eca-grain-op:0.95;--eca-grain-boost:1}
+:root{--eca-grain-op:0.95}
+:root{--eca-grain-boost:1}
 :root{--eca-grain-size:290px}
 :root{--eca-grain-blur:2px}
 :root{--eca-sec-gap-x:3rem}
+@media (max-width:39.984375em){:root{--eca-sec-gap-x:1.5rem}}
 :root{--eca-why-img:1.3fr}
 :root{--eca-why-gap:0rem}
 :root{--eca-why-scale:1.04}
@@ -1858,7 +1928,7 @@ img.eca-editors__img--cli{--rec-saturate:0.25;--rec-hue:-180deg;--rec-brightness
 :root{--eca-h2-ls:-0.03em}
 :root{--eca-cfg-pad-i:44px}
 :root{--eca-cfg-pad-b:57px}
-:root{--eca-fc-gap:1.55rem}
+:root{--eca-fc-gap:0.85rem}
 :root{--eca-cta-pad-b:0rem}
 :root{--eca-cta-pad-s:0rem}
 :root{--eca-cta-pad-e:0rem}
@@ -1868,12 +1938,16 @@ body[data-md-color-scheme="slate"]{--eca-cta-c:#bababa}
 body:not([data-md-color-scheme="slate"]){--eca-cta-hover-c:#000000}
 body[data-md-color-scheme="slate"]{--eca-cta-hover-c:#ffffff}
 :root{--eca-fc-shadow:none}
-:root{--eca-fc-title-mt:0.55rem}
-:root{--eca-fc-icon-op:0.07}
+:root{--eca-fc-title-mt:0.35rem}
 :root{--eca-feat-sum-gap:0.55rem}
 :root{--eca-feat-lbl-mb:1.5rem}
-body:not([data-md-color-scheme="slate"]){--eca-tile-bg:#f3f3f3;--eca-tile-hover-bg:#f0f0f0}
-body[data-md-color-scheme="slate"]{--eca-tile-hover-bg:#222222}
+body:not([data-md-color-scheme="slate"]){--eca-tile-bg:#f3f3f3}
+body:not([data-md-color-scheme="slate"]){--eca-tile-hover-bg:#efefef}
+body:not([data-md-color-scheme="slate"]){--eca-btn-bg:#f3f3f3}
+body:not([data-md-color-scheme="slate"]){--eca-btn-hover-bg:#efefef}
+body[data-md-color-scheme="slate"]{--eca-tile-hover-bg:#212121}
+body[data-md-color-scheme="slate"]{--eca-btn-bg:#202020}
+body[data-md-color-scheme="slate"]{--eca-btn-hover-bg:#292929}
 :root{--eca-fc-pbs:1.2rem}
 :root{--eca-fc-pis:1.65rem}
 :root{--eca-arr-size:36px}
@@ -1889,8 +1963,8 @@ body[data-md-color-scheme="slate"]{--eca-dot-sel-c:#929292}
 :root{--eca-card-op:0.78}
 :root{--eca-eb-ls:0.13em}
 :root{--eca-eb-mb:1.15rem}
-body:not([data-md-color-scheme="slate"]){--eca-eb-c:#667686}
-body[data-md-color-scheme="slate"]{--eca-eb-c:#8d9db3}
+body:not([data-md-color-scheme="slate"]){--eca-eb-c:#747474}
+body[data-md-color-scheme="slate"]{--eca-eb-c:#9b9b9b}
 :root{--eca-h4-ls:-0.02em}
 :root{--eca-fc-t-size:1.05rem}
 :root{--eca-fc-t-weight:510}
@@ -1909,7 +1983,6 @@ body[data-md-color-scheme="slate"]{--eca-eb-c:#8d9db3}
 :root{--eca-stage-pad-e:38px}
 :root{--eca-pick-bd-w:0px}
 :root{--eca-stage-pad:67px}
-:root{--eca-tab-fs:16px}
 :root{--eca-pick-pad-s:0.55rem}
 :root{--eca-pick-pad-e:0.25rem}
 :root{--eca-pick-gap:0.8rem}
@@ -1929,13 +2002,16 @@ body[data-md-color-scheme="slate"]{--eca-eb-c:#8d9db3}
 :root{--eca-footer-pad-y:0.55rem}
 :root{--eca-footer-pad-x:0.35rem}
 .md-content__inner.md-typeset{font-size:0.81rem!important}
-body:not([data-md-color-scheme="slate"]){--eca-stage-bg:#93bfc8;--eca-arr-bg:#ffffffb5;--eca-pick-bg:#ffffffb0}
+body:not([data-md-color-scheme="slate"]){--eca-stage-bg:#93bfc8}
+body:not([data-md-color-scheme="slate"]){--eca-arr-bg:#ffffffb5}
+body:not([data-md-color-scheme="slate"]){--eca-pick-bg:#ffffffb0}
 /* Dark mode dropdown: the light values inverted, black glass and white selected text */
 body[data-md-color-scheme="slate"]{--eca-pick-bg:#00000033}
-body[data-md-color-scheme="slate"] .eca-editors__stage{--eca-tab-c:#888880;--eca-tab-ac:#ffffff}
-.md-header.eca-header{border-bottom:1px solid #e5e5e5!important}
-body[data-md-color-scheme="slate"]{--eca-fx-op:0.29}
-body[data-md-color-scheme="slate"]{--eca-fx-scrim:0.070}
+body[data-md-color-scheme="slate"] .eca-editors__stage{--eca-tab-c:#90c6d4}
+body[data-md-color-scheme="slate"] .eca-editors__stage{--eca-tab-ac:#ffffff}
+.md-header.eca-header{border-bottom:1px solid #3a3f55!important}
+body[data-md-color-scheme="slate"]{--eca-fx-op:0.52}
+body[data-md-color-scheme="slate"]{--eca-fx-scrim:0.390}
 body:not([data-md-color-scheme="slate"]){--eca-fc-bd-w:2px}
 body:not([data-md-color-scheme="slate"]){--eca-fc-hbd-c:#8f8f8f}
 body:not([data-md-color-scheme="slate"]){--eca-fc-bd-o:0}
@@ -1946,12 +2022,57 @@ body[data-md-color-scheme="slate"]{--eca-fc-bd-w:2px}
 body[data-md-color-scheme="slate"]{--eca-fc-bd-o:0}
 body[data-md-color-scheme="slate"]{--eca-fc-hbd-o:0.97}
 body[data-md-color-scheme="slate"]{--eca-tile-hover-bd-o:0}
-body[data-md-color-scheme="slate"] .eca-editors__stage{--eca-pick-bd-c:#8da7b6}
+body[data-md-color-scheme="slate"] .eca-editors__stage{--eca-pick-bd-c:#95cbd9}
 body:not([data-md-color-scheme="slate"]){--eca-footer-border-c:#dedede}
-body[data-md-color-scheme="slate"]{--eca-stage-bg:#213845}
+body[data-md-color-scheme="slate"]{--eca-stage-bg:#215663}
 body[data-md-color-scheme="slate"]{--eca-footer-border-c:#2f2f2f}
+:root{--eca-fc-title-mb:0.9rem}
+:root{--eca-fc-trail-n:16}
+:root{--eca-fc-trail-k:2.45}
+body:not([data-md-color-scheme="slate"]){--eca-fc-trail-op:0.25}
+body[data-md-color-scheme="slate"]{--eca-fc-trail-op:0.49}
+:root{--eca-fc-trail-gap:-0.33}
+:root{--eca-fc-trail-start:0.6}
+body[data-md-color-scheme="slate"]{--eca-tile-bd-w:0px}
+:root{--eca-fc-minh:250px}
+@media (max-width:39.984375em){:root{--eca-fc-minh-m:205px}}
+body:not([data-md-color-scheme="slate"]){--eca-info-bd:0.59}
+body[data-md-color-scheme="slate"]{--eca-info-bd:0.49}
+body[data-md-color-scheme="slate"]{--eca-fc-hbd-c:#555555}
+body[data-md-color-scheme="slate"]{--eca-tile-bg:#1d1d1d}
+body:not([data-md-color-scheme="slate"]){--eca-accent:#00758f}
+body[data-md-color-scheme="slate"]{--eca-accent:#10b5cb}
+body[data-md-color-scheme="slate"]{--eca-accent-hover:#38e8ff}
+
+/* Dark mode, search open: a darker scrim, a slightly lighter field and a border */
+body[data-md-color-scheme="slate"]{--eca-search-scrim:0.85}
+body[data-md-color-scheme="slate"]{--eca-search-open-bg:#292929}
+body[data-md-color-scheme="slate"]{--eca-search-open-bd:#3a3a3a}
 
 /* No shadow under the open search field */
 [data-md-toggle=search]:checked ~ .md-header .md-search__form {
   box-shadow: none;
+}
+
+/* The landing page header has no bottom border, as the rule in the tuned block
+   intends. The per-scheme border rules there are as specific and come later, so
+   they won. On phones it gets a faint one in the footer's border color. */
+html body:has(.eca-hero) .md-header.eca-header {
+  border-bottom-width: 0 !important;
+}
+
+@media (max-width: 39.984375em) {
+  html body:has(.eca-hero) .md-header.eca-header {
+    border-bottom: 1px solid var(--eca-footer-border-c) !important;
+  }
+}
+
+/* Touch screens have no hover: a tap focuses the button and fires a mouseover,
+   and nothing ever fires the mouseout, so the tooltip would stay open. Phones
+   and tablets (no hover) get no tooltips. Laptops with a touch screen still
+   have hover, so they keep them. */
+@media (hover: none) {
+  .eca-tip {
+    display: none !important;
+  }
 }
