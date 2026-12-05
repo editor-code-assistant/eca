@@ -1253,6 +1253,9 @@
   .eca-feature__trail {
     display: flex;
     flex: 0 1 auto;
+    /* Its own stacking context: the copies' z-index values only order them among
+       themselves and never reach the header or the menu overlay */
+    isolation: isolate;
     flex-wrap: nowrap;
     align-items: center;
     min-width: 0;

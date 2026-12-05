@@ -1229,6 +1229,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
       var h = 'calc(2.6rem + ' + 2 * p + 'rem)';
       out.push('.eca-header .md-header__inner{padding-block:' + p + 'rem!important;min-height:' + h + '!important}');
       out.push('.md-sidebar{top:' + h + '!important}');
+      out.push(':root{--eca-header-h:' + h + '}');
       out.push('.md-typeset :target{--md-scroll-margin:calc(3.8rem + ' + 2 * p + 'rem)!important}');
     }
     [['hdrFs', '--eca-header-font-size', 'rem'], ['srIcon', '--eca-search-icon', 'rem'],
