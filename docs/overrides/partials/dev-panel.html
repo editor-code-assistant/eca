@@ -281,6 +281,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     srBdCD:    { name: 'Dark mode border contrast', min: 0, max: 0.6, step: 0.001, def: 0.15, unit: '' },
     ghCL:      { name: 'Light mode star border contrast', min: 0, max: 0.6, step: 0.001, def: 0.12, unit: '' },
     ghCD:      { name: 'Dark mode star border contrast', min: 0, max: 0.6, step: 0.001, def: 0.15, unit: '' },
+    hcRL:     { name: 'Light mode resting contrast', min: 0, max: 1, step: 0.01, def: 0.6, unit: '' },
+    hcHL:     { name: 'Light mode hover contrast',   min: 0, max: 1, step: 0.01, def: 1,   unit: '' },
+    hcRD:     { name: 'Dark mode resting contrast',  min: 0, max: 1, step: 0.01, def: 0.6, unit: '' },
+    hcHD:     { name: 'Dark mode hover contrast',    min: 0, max: 1, step: 0.01, def: 1,   unit: '' },
+    hcSL:     { name: 'Light mode search contrast boost', min: 0, max: 0.6, step: 0.01, def: 0, unit: '' },
+    hcSD:     { name: 'Dark mode search contrast boost',  min: 0, max: 0.6, step: 0.01, def: 0, unit: '' },
     srScL:    { name: 'Light mode scrim opacity', min: 0, max: 1, step: 0.01, def: 0.54, unit: '' },
     srScD:    { name: 'Dark mode scrim opacity', min: 0, max: 1, step: 0.01, def: 0.75, unit: '' },
     srObL:    { name: 'Light mode open field background contrast', min: 0, max: 0.3, step: 0.001, def: 0, unit: '' },
@@ -650,7 +656,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     ['Header', [
       ['Header', ['headerPad', 'hdrGutter', 'shY', 'shBlur', 'shA', 'bdHome', 'bdW', 'bdC', 'hlGap', 'hdrFs', 'grpGap', 'toolsGap']],
       ['Search', ['srIcon', 'srPadS', 'srPadE', 'srPadY', 'srGap', 'srKbd', 'srBdW', 'srBdCL', 'srBdCD', 'srTxC', 'srScL', 'srScD', 'srObL', 'srObD', 'srOdL', 'srOdD', 'srOpenH', 'srIcC']],
-      ['Star counter', ['ghCL', 'ghCD', 'ghIcon', 'ghGap']]
+      ['Star counter', ['ghCL', 'ghCD', 'ghIcon', 'ghGap']],
+      ['Link contrast', ['hcRL', 'hcHL', 'hcRD', 'hcHD', '#Search', 'hcSL', 'hcSD']]
     ], 'group'],
     ['Footer', ['ftIcon', 'ftPadX', 'ftPadY', 'ftBdCL', 'ftBdCD']],
     ['Landing page', [
@@ -723,6 +730,12 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
  "srBdCD": "Border color of the search field in dark mode. A lightness shift from the header background, lighter. Light mode has its own setting.",
  "ghCL": "Border color of the star counter in light mode. A lightness shift from the header background, darker. Dark mode has its own setting.",
  "ghCD": "Border color of the star counter in dark mode. A lightness shift from the header background, lighter. Light mode has its own setting.",
+ "hcRL": "Contrast of the header links and tools (Docs, ECA Protocol, Plugins, Support us, search, star counter, GitHub, Slack, theme) at rest in light mode. It is their opacity. The logo and the current page link are not affected. Dark mode has its own setting.",
+ "hcHL": "Contrast of the header links and tools while the pointer is over them in light mode. Dark mode has its own setting.",
+ "hcRD": "Contrast of the header links and tools at rest in dark mode. Light mode has its own setting.",
+ "hcHD": "Contrast of the header links and tools while the pointer is over them in dark mode. Light mode has its own setting.",
+ "hcSL": "Extra contrast for the search field and everything in it in light mode, added to the resting and the hover contrast above (never past full contrast). 0 gives it the same contrast as the other header items. Dark mode has its own setting.",
+ "hcSD": "Extra contrast for the search field and everything in it in dark mode, added to the resting and the hover contrast above (never past full contrast). 0 gives it the same contrast as the other header items. Light mode has its own setting.",
  "srScL": "Opacity of the dark scrim over the page while the search is open in light mode. Dark mode has its own setting.",
  "srScD": "Opacity of the dark scrim over the page while the search is open in dark mode. Light mode has its own setting.",
  "srObL": "Background of the search field while it is open, and of its results panel. A lightness shift from the page background in light mode, darker. 0 means no change. Dark mode has its own setting.",
@@ -1393,6 +1406,11 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     if (numDirty('stFxOpD')) out.push('body[data-md-color-scheme="slate"]{--eca-fx-op:' + num('stFxOpD') + '}');
     [['infPis', '--eca-info-pis'], ['infPie', '--eca-info-pie'], ['infPbs', '--eca-info-pbs'], ['infPbe', '--eca-info-pbe']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + 'rem}');
+    });
+    [['L', 'body:not([data-md-color-scheme="slate"])'], ['D', 'body[data-md-color-scheme="slate"]']].forEach(function (m) {
+      if (numDirty('hcS' + m[0])) out.push(m[1] + '{--eca-search-boost:' + num('hcS' + m[0]) + '}');
+      if (numDirty('hcR' + m[0])) out.push(m[1] + '{--eca-hdr-op:' + num('hcR' + m[0]) + '}');
+      if (numDirty('hcH' + m[0])) out.push(m[1] + '{--eca-hdr-hover-op:' + num('hcH' + m[0]) + '}');
     });
     if (numDirty('infBdL')) out.push('body:not([data-md-color-scheme="slate"]){--eca-info-bd:' + num('infBdL') + '}');
     if (numDirty('infBdD')) out.push('body[data-md-color-scheme="slate"]{--eca-info-bd:' + num('infBdD') + '}');

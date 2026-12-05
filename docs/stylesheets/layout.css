@@ -1026,14 +1026,14 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   font-size: var(--eca-header-font-size);
   font-weight: var(--eca-header-font-weight);
   line-height: 2.6rem;
-  opacity: 1;
+  opacity: var(--eca-hdr-op, 0.6);
   padding: 0 0.7rem;
   transition: opacity 0.25s;
   white-space: nowrap;
 }
 
 .eca-header__link:hover {
-  opacity: 0.6;
+  opacity: var(--eca-hdr-hover-op, 1);
 }
 
 /* The up-and-right arrow after the links that leave the site (Plugins,
@@ -1069,7 +1069,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   border: 1px solid currentcolor;
   border-radius: 3px;
   box-sizing: border-box;
-  opacity: 1;
+  opacity: var(--eca-hdr-op, 0.6);
   transition: opacity 0.25s;
 }
 
@@ -1077,7 +1077,20 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 .eca-stars:hover,
 .md-header__button[for=__search]:hover,
 [data-md-toggle=search]:not(:checked) ~ .md-header .md-search__form:hover {
-  opacity: 0.6;
+  opacity: var(--eca-hdr-hover-op, 1);
+}
+
+/* The search field and everything in it gets a baseline boost on top of the header contrast
+   (--eca-hdr-op at rest, --eca-hdr-hover-op on hover), set per mode in the dev panel (Header,
+   Link contrast). 0 means the same contrast as the other header items. */
+.md-header__button[for=__search],
+[data-md-toggle=search]:not(:checked) ~ .md-header .md-search__form {
+  opacity: min(1, calc(var(--eca-hdr-op, 0.6) + var(--eca-search-boost, 0)));
+}
+
+.md-header__button[for=__search]:hover,
+[data-md-toggle=search]:not(:checked) ~ .md-header .md-search__form:hover {
+  opacity: min(1, calc(var(--eca-hdr-hover-op, 1) + var(--eca-search-boost, 0)));
 }
 
 .eca-header__slack,
@@ -1364,7 +1377,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
   color: inherit;
   display: inline-flex;
   height: var(--eca-bare-box);
-  opacity: 1;
+  opacity: var(--eca-hdr-op, 0.6);
   transition: opacity 0.25s;
   font-size: var(--eca-header-font-size);
   font-weight: var(--eca-header-font-weight);
@@ -1380,7 +1393,7 @@ body:not([data-md-color-scheme="slate"]) .eca-header .md-logo svg {
 
 .eca-header__icon:hover,
 .eca-gh:hover {
-  opacity: 0.6;
+  opacity: var(--eca-hdr-hover-op, 1);
 }
 
 .eca-header__icon svg,
