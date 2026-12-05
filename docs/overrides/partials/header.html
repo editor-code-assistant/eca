@@ -181,15 +181,21 @@
     document.dispatchEvent(new CustomEvent('eca-scheme', { detail: scheme }));
   }
   window.ecaSetScheme = set;
-  // No saved choice: follow the operating system, and follow it live when it changes. The moon button saves
-  // a choice, which then wins over the system.
-  var saved = null, system = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  try { saved = localStorage.getItem(KEY); } catch (e) {}
-  function chosen() { try { var v = localStorage.getItem(KEY); return v === 'dark' || v === 'light' ? v : null; } catch (e) { return null; } }
+  // The system theme wins whenever it changes: a switch of the operating system's theme replaces any manual
+  // choice, live while the page is open, and on the next visit if it changed while the site was closed. The
+  // moon button saves a choice that holds until the system theme changes again.
+  var SYS = 'eca-system-scheme', system = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function read(k) { try { var v = localStorage.getItem(k); return v === 'dark' || v === 'light' ? v : null; } catch (e) { return null; } }
+  function write(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function fromSystem() { return system && system.matches ? 'dark' : 'light'; }
-  set(saved === 'dark' || saved === 'light' ? saved : fromSystem(), false);
+  // A saved choice stands unless the system theme differs from the one seen at the last visit (none seen yet counts as the same)
+  var sys = fromSystem(), saved = read(KEY), seen = read(SYS);
+  var start = saved && (!seen || seen === sys) ? saved : sys;
+  set(start, false);
+  write(SYS, sys);
+  if (start !== saved) write(KEY, start);
   if (system && system.addEventListener) {
-    system.addEventListener('change', function () { if (!chosen()) set(fromSystem(), false); });
+    system.addEventListener('change', function () { var v = fromSystem(); write(SYS, v); set(v, true); });
   }
   var toggle = document.querySelector('[data-eca-theme]');
   if (toggle) toggle.addEventListener('click', function () { set(current() === 'dark' ? 'light' : 'dark', true); });
