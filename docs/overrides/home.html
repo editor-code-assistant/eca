@@ -1757,8 +1757,12 @@
     height: calc(var(--eca-dl-logo, 18px) * 0.8);
   }
 
-  .eca-community__contributors {
-    margin-bottom: var(--eca-cm-c-gap, 2rem);
+  /* One gap sets the space between the eyebrow, the avatar row and the Built with
+     line after the block. It is the avatar row's block padding, which also leaves
+     room for the hover scale. The eyebrow has no margin. The phone gap is the dev
+     panel's Community, Contributors tab. */
+  .eca-community__contributors .eca-community__contributors-label {
+    margin-bottom: 0;
   }
 
   .eca-marquee {
@@ -1766,8 +1770,7 @@
     overflow: hidden;
     max-width: 900px;
     margin: 0 auto;
-    /* Room above and below so the hover scale is not clipped */
-    padding: 1rem 0;
+    padding: var(--eca-cm-c-gap, 2rem) 0;
     -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.1) 4%, rgba(0,0,0,0.3) 9%, rgba(0,0,0,0.6) 15%, rgba(0,0,0,0.85) 21%, #000 28%, #000 72%, rgba(0,0,0,0.85) 79%, rgba(0,0,0,0.6) 85%, rgba(0,0,0,0.3) 91%, rgba(0,0,0,0.1) 96%, transparent 100%);
     mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.1) 4%, rgba(0,0,0,0.3) 9%, rgba(0,0,0,0.6) 15%, rgba(0,0,0,0.85) 21%, #000 28%, #000 72%, rgba(0,0,0,0.85) 79%, rgba(0,0,0,0.6) 85%, rgba(0,0,0,0.3) 91%, rgba(0,0,0,0.1) 96%, transparent 100%);
   }
@@ -1778,6 +1781,12 @@
     width: max-content;
     animation: eca-marquee-scroll var(--eca-cm-av-dur, 35s) linear infinite;
     will-change: transform;
+  }
+
+  @media (max-width: 39.984375em) {
+    .eca-marquee {
+      padding-block: var(--eca-cm-c-gap-m, var(--eca-cm-c-gap, 2rem));
+    }
   }
 
   .eca-marquee:hover .eca-marquee__track {

@@ -425,7 +425,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     cmAv:      { name: 'Avatar size',    min: 16,  max: 160, step: 1,    def: 56,   unit: 'px' },
     cmAvGap:   { name: 'Avatar gap',     min: 0,   max: 6,   step: 0.05, def: 1,    unit: 'rem' },
     cmAvDur:   { name: 'Scroll duration', min: 5,  max: 200, step: 1,    def: 35,   unit: 's' },
-    cmCGap:    { name: 'Margin bottom', min: 0, max: 8, step: 0.1, def: 2, unit: 'rem' },
+    cmCGap:    { name: 'Gap',           min: 0, max: 8, step: 0.1, def: 2, unit: 'rem' },
+    cmCGapM:   { name: 'Gap, mobile',   min: 0, max: 8, step: 0.1, def: 2, unit: 'rem' },
     cmLFs:     { name: 'Font size',      min: 0.5, max: 1.6, step: 0.01, def: 0.78, unit: 'rem' },
     cmLFw:     { name: 'Font weight',    min: 100, max: 900, step: 10,   def: 400,  unit: '' },
     cmLSt:     { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
@@ -695,7 +696,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
         ['Trusted by', ['#Section', 'trMt', 'trMb', 'trGap', '#Tiles', 'trW', 'trLogoH', 'trPadB', 'trPadI', 'trLogoOp',
                     '#Eyebrow', 'trText', 'trFs', 'trFw', 'trSt', 'trLs', 'trLh', 'trTt', 'trC'], 'sub'],
         ['Community', ['#Join', 'cmBtnGap',
-                       '#Contributors', 'cmAv', 'cmAvM', 'cmAvGap', 'cmAvDur', 'cmCGap', 'cmLFs', 'cmLFw', 'cmLSt', 'cmLLs', 'cmLLh', 'cmLTt', 'cmLC',
+                       '#Contributors', 'cmAv', 'cmAvM', 'cmAvGap', 'cmAvDur', 'cmCGap', 'cmCGapM', 'cmLFs', 'cmLFw', 'cmLSt', 'cmLLs', 'cmLLh', 'cmLTt', 'cmLC',
                        '#Layout', 'cmGap'], 'sub']
     ], 'group'],
     ['Doc pages', [
@@ -968,7 +969,8 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
  "cmAvM": "On phones, under 40em wide, each avatar is this many times the size above. 1.5 is one and a half times.",
  "cmAvGap": "Space between avatars in the scrolling row.",
  "cmAvDur": "Time one full pass of the avatar row takes. Larger is slower.",
- "cmCGap": "Margin below the whole contributors block (its eyebrow and the avatar row), which is the space before the Built with Clojure line.",
+ "cmCGap": "Space between the eyebrow and the avatar row, and between the row and the Built with Clojure line. It is the avatar row's padding above and below, which also leaves room for the hover scale.",
+ "cmCGapM": "The same gap on phones, under 40em wide. It replaces the desktop value there.",
  "cmLFs": "Font size of the Built with Clojure line.",
  "cmLFw": "Font weight. Inter is a variable font, so any value from 100 to 900 works.",
  "cmLSt": "Normal, italic or oblique.",
@@ -1559,6 +1561,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
      ['cmLLs', '--eca-cm-l-ls', 'em'], ['cmLLh', '--eca-cm-l-lh', ''], ['cmLTt', '--eca-cm-l-tt', '']].forEach(function (m) {
       if (numDirty(m[0])) out.push(':root{' + m[1] + ':' + num(m[0]) + m[2] + '}');
     });
+    if (numDirty('cmCGapM')) out.push('@media (max-width:39.984375em){:root{--eca-cm-c-gap-m:' + num('cmCGapM') + 'rem}}');
     [['cmLC', '--eca-cm-l-c'], ['subC', '--eca-sub-c'], ['h4C', '--eca-h4-c'], ['fcTC', '--eca-fc-t-c']].forEach(function (m) {
       if (!numDirty(m[0])) return;
       ['light', 'dark'].forEach(function (sc) {
