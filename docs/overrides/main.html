@@ -70,8 +70,9 @@
       document.addEventListener("focusout", function (e) { if (target(e)) hide(); });
     })();
   </script>
-  {#- Dev-only tweak panel. `mkdocs serve` sets site_url to the local address, a production build keeps https://eca.dev -#}
+  {#- The dev tweak panel (partials/dev-panel.html) is switched off: nothing here loads it, so its trigger never shows. To use it again, put this back (it only loads under `mkdocs serve`, since a production build keeps site_url https://eca.dev):
   {% if config.site_url and ("127.0.0.1" in config.site_url or "localhost" in config.site_url or "0.0.0.0" in config.site_url) %}
     {% include "partials/dev-panel.html" %}
   {% endif %}
+  -#}
 {% endblock %}

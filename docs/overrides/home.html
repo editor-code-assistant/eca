@@ -2019,6 +2019,32 @@
       font-size: var(--eca-fc-t-size, var(--eca-h4-size, 1.1rem));
     }
   }
+  /* Shared corner radius on mobile (--eca-tile-radius-m, the dev panel's Tiles and
+     buttons tab): the Trusted by tiles, the feature cards and the showcase frames.
+     The frames also clip with clip-path, since mobile Safari lets layers inside
+     them (the blurred effect, the config text cell) show past an overflow: hidden
+     rounded corner. */
+  @media (max-width: 39.984375em) {
+    .eca-frame,
+    .eca-trusted__logos li > a,
+    .eca-feature {
+      border-radius: var(--eca-tile-radius-m, 6px);
+    }
+  }
+
+  /* The clip follows the padding edge (inside the border), with the inner radius
+     that overflow: hidden uses, so a child cannot paint over the border ring at a
+     corner. */
+  .eca-frame {
+    clip-path: inset(var(--eca-stage-bd-w, 1px) round max(0px, calc(var(--eca-tile-radius, 12px) - var(--eca-stage-bd-w, 1px))));
+  }
+
+  @media (max-width: 39.984375em) {
+    .eca-frame {
+      clip-path: inset(var(--eca-stage-bd-w, 1px) round max(0px, calc(var(--eca-tile-radius-m, 6px) - var(--eca-stage-bd-w, 1px))));
+    }
+  }
+
   /* Crop from the bottom (--eca-stage-crop, a number of pixels, 0 for none): the
      showcase frame ends that many pixels higher. The bottom padding goes first,
      then the screenshot is cut off. This comes last so it beats the phone padding. */

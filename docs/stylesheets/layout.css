@@ -1924,6 +1924,7 @@ img.eca-editors__img--cli{--recd-saturate:0.55;--recd-hue:0deg;--recd-brightness
 :root{--eca-grain-size:290px}
 :root{--eca-grain-blur:2px}
 :root{--eca-sec-gap-x:3rem}
+:root{--eca-tile-radius-m:6px}
 @media (max-width:39.984375em){:root{--eca-sec-gap-x:-1.2rem}}
 :root{--eca-why-img:1.3fr}
 :root{--eca-why-gap:0rem}

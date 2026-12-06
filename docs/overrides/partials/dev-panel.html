@@ -487,6 +487,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     pcFs:      { name: 'Font size', min: 10, max: 28, step: 0.5, def: 15, unit: 'px' },
     tileGap:   { name: 'Tile gap',       min: 0,   max: 80,  step: 1,    def: 24,   unit: 'px' },
     tileRad:   { name: 'Border radius, shared',  min: 0,   max: 40,  step: 1,    def: 12,   unit: 'px' },
+    tileRadM:  { name: 'Border radius, shared, mobile',  min: 0,   max: 40,  step: 1,    def: 6,   unit: 'px' },
     h4Fs:      { name: 'Font size',      min: 0.7, max: 2.5, step: 0.01, def: 1.1,  unit: 'rem' },
     h4Fw:      { name: 'Font weight',    min: 100, max: 900, step: 10,   def: 700,  unit: '' },
     h4St:      { name: 'Font style',     opts: ['normal', 'italic', 'oblique'], def: 'normal' },
@@ -668,7 +669,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
           ['CTA buttons', ['#Layout', 'dlFs', 'dlFw', 'dlGap', 'dlLogo', 'btnPb', 'btnPis', 'btnPie', 'btnRad', '#Primary button', 'pcFs', '##Light mode', 'pcBgL', 'pcCL', 'pcHBgL', 'pcHCL', '##Dark mode', 'pcBgD', 'pcCD', 'pcHBgD', 'pcHCD', '#Active (pressed)', 'dlABgL', 'dlABgD', 'dlABdC']]
         ], 'group'],
         ['Page width', ['container']],
-        ['Tiles and buttons', ['#Layout', 'tileGap', 'tileRad', '#Light mode', 'tsBdWL', 'tsBgL', 'tsHBgL', 'btBgL', 'btHBgL', 'tsBdCL', 'tsHBdCL', 'tsBdOL', 'tsHBdOL', '#Dark mode', 'tsBdWD', 'tsBgD', 'tsHBgD', 'btBgD', 'btHBgD', 'tsBdCD', 'tsHBdCD', 'tsBdOD', 'tsHBdOD']],
+        ['Tiles and buttons', ['#Layout', 'tileGap', 'tileRad', 'tileRadM', '#Light mode', 'tsBdWL', 'tsBgL', 'tsHBgL', 'btBgL', 'btHBgL', 'tsBdCL', 'tsHBdCL', 'tsBdOL', 'tsHBdOL', '#Dark mode', 'tsBdWD', 'tsBgD', 'tsHBgD', 'btBgD', 'btHBgD', 'tsBdCD', 'tsHBdCD', 'tsBdOD', 'tsHBdOD']],
         ['Hero', [
           ['Hero text', ['#Section', 'heroMt', 'heroMtM', '#Eyebrow: Editor Code Assistant', 'heroEbText', 'heroEbSize', 'heroEbWt', 'heroEbLs', 'heroEbTt',
                    '#Headline: Pair programming with AI', 'heroTText']],
@@ -1038,6 +1039,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
  "pcFs": "Font size of the primary CTA button, the Install plugin one on the Install page.",
  "tileGap": "Space between tiles, shared by the Trusted by tiles and the Major Features cards, as the column gap and the row gap.",
  "tileRad": "The one corner radius for the Trusted by tiles, the Major Features cards, and the showcase and config frames.",
+ "tileRadM": "The same shared corner radius on phones, under 40em wide. It replaces the desktop value there.",
  "fcBg": "Off removes the card background, and the hover background too, so the cards sit straight on the page. On uses the shared tile background (Landing page, Tiles).",
  "fcShadow": "Off removes the shadow that appears under a card while the pointer is over it.",
  "featLblMb": "Space between the summary under a group heading and the row of cards under it.",
@@ -1477,6 +1479,7 @@ body:not([data-md-color-scheme="slate"]) #eca-dev {
     if (numDirty('featLblMb')) out.push(':root{--eca-feat-lbl-mb:' + num('featLblMb') + 'rem}');
     if (numDirty('tileGap')) out.push(':root{--eca-tile-gap:' + num('tileGap') + 'px}');
     if (numDirty('tileRad')) out.push(':root{--eca-tile-radius:' + num('tileRad') + 'px}');
+    if (numDirty('tileRadM')) out.push('@media (max-width:39.984375em){:root{--eca-tile-radius-m:' + num('tileRadM') + 'px}}');
     // Tiles and buttons: one set of settings for the Trusted by tiles, the Major Features cards and the
     // call-to-action buttons. Each has a light and a dark value, shifted from the page background
     var TS = [['tsBg', '--eca-tile-bg', 1], ['tsHBg', '--eca-tile-hover-bg', 1], ['btBg', '--eca-btn-bg', 1], ['btHBg', '--eca-btn-hover-bg', 1], ['tsBdC', '--eca-tile-bd-c', 1], ['tsHBdC', '--eca-tile-hover-bd-c', 1],
