@@ -4,6 +4,8 @@
 
 - Clarify how the Git tool should avoid index lock conflicts and when to chain commands with `&&`.
 - `tool/serverUpdated` no longer sends a stopped MCP server with the tools, prompts and resources of its last run, which clients listed as still available.
+- Docs: Landing page redesign.
+- Docs: Support light/dark mode.
 
 ## 0.177.0
 
