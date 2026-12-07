@@ -24,11 +24,14 @@
     
     
       
-        <title>Skills - ECA - Editor Code Assistant</title>
+        <title>Skills - ECA</title>
       
     
     
       <link rel="stylesheet" href="../../assets/stylesheets/main.342714a4.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
       
       
 
@@ -47,7 +50,7 @@
       
     
     
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300..700&display=fallback">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&display=fallback">
     
       <link rel="stylesheet" href="../../stylesheets/layout.css">
     
@@ -80,7 +83,7 @@
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Skills - ECA - Editor Code Assistant" />
+  <meta property="og:title" content="Skills - ECA" />
   <meta property="og:description" content="Configure ECA skills: structured knowledge units that teach the LLM task-specific abilities following the agentskills.io spec." />
   <meta property="og:url" content="https://eca.dev/config/skills/" />
   <meta property="og:image" content="https://eca.dev/images/og-image.png" />
@@ -90,14 +93,19 @@
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Skills - ECA - Editor Code Assistant" />
+  <meta name="twitter:title" content="Skills - ECA" />
   <meta name="twitter:description" content="Configure ECA skills: structured knowledge units that teach the LLM task-specific abilities following the agentskills.io spec." />
   <meta name="twitter:image" content="https://eca.dev/images/og-image.png" />
 
   </head>
   
   
-    <body dir="ltr">
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -117,57 +125,106 @@
     
     
       
-
-<header class="md-header" data-md-component="header">
+<header class="md-header md-header--shadow eca-header" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../.." title="ECA - Editor Code Assistant" class="md-header__button md-logo" aria-label="ECA - Editor Code Assistant" data-md-component="logo">
-      
+    <div class="eca-header__left">
+      <a href="../.." title="ECA" class="md-header__button md-logo" aria-label="ECA" data-md-component="logo">
+        
   <img src="../../images/logo.svg" alt="logo">
 
-    </a>
-    <label class="md-header__button md-icon" for="__drawer">
-      
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
-    </label>
-    <div class="md-header__title" data-md-component="header-title">
-      <div class="md-header__ellipsis">
-        <div class="md-header__topic">
-          <span class="md-ellipsis">
-            ECA - Editor Code Assistant
-          </span>
-        </div>
-        <div class="md-header__topic" data-md-component="header-topic">
-          <span class="md-ellipsis">
-            
-              Skills
-            
-          </span>
+      </a>
+      <div class="md-header__title" data-md-component="header-title">
+        <div class="md-header__ellipsis">
+          <div class="md-header__topic">
+            <a href="../.." class="md-ellipsis eca-header__name">
+              ECA
+            </a>
+          </div>
+          <div class="md-header__topic" data-md-component="header-topic">
+            <span class="md-ellipsis">
+              
+                Skills
+              
+            </span>
+          </div>
         </div>
       </div>
-    </div>
-    
-    
-      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
-    
-    
-    
+    </div><div class="eca-header__nav">
+    <div class="eca-header__links" role="navigation" aria-label="Tabs">
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
       
       
-        <label class="md-header__button md-icon" for="__search">
+        
+        
+      
+        
+        
           
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
-        </label>
-        <div class="md-search" data-md-component="search" role="dialog">
+          
+            
+          
+          <a href="../../install/" class="eca-header__link eca-header__link--active">Docs</a>
+        
+      
+        
+        
+          
+          
+            
+          
+          <a href="/protocol/" class="eca-header__link">ECA Protocol</a>
+        
+      
+        
+        
+          
+          
+            
+          
+          <a href="https://plugins.eca.dev" class="eca-header__link" target="_blank" rel="noopener">Plugins<span class="eca-header__link-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 17.59 15.59 7H9V5h10v10h-2V8.41L6.41 19z"/></svg></span></a>
+        
+      
+        
+        
+          
+          
+            
+          
+          <a href="https://github.com/sponsors/editor-code-assistant" class="eca-header__link" target="_blank" rel="noopener">Support Us<span class="eca-header__link-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 17.59 15.59 7H9V5h10v10h-2V8.41L6.41 19z"/></svg></span></a>
+        
+      
+    </div><div class="eca-header__right eca-header__right--bare">
+      
+        
+      
+      
+      
+      
+        
+        
+          <label class="md-header__button md-icon" for="__search" title="Search" aria-label="Search">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+          </label>
+          <div class="md-search" data-md-component="search" role="dialog">
   <label class="md-search__overlay" for="__search"></label>
   <div class="md-search__inner" role="search">
-    <form class="md-search__form" name="search">
-      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+    <form class="md-search__form" name="search"><input type="text" class="md-search__input" name="query" aria-label="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
       <label class="md-search__icon md-icon" for="__search">
         
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
         
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
-      </label>
+      </label><span class="eca-search__label" aria-hidden="true">Search</span><kbd class="eca-kbd eca-search__kbd" aria-hidden="true">⌘K</kbd>
       <nav class="md-search__options" aria-label="Search">
         
         <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
@@ -189,24 +246,120 @@
     </div>
   </div>
 </div>
+        
       
-    
-    
-      <div class="md-header__source">
-        <a href="https://github.com/editor-code-assistant/eca" title="Go to repository" class="md-source" data-md-component="source">
-  <div class="md-source__icon md-icon">
-    
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8M97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
-  </div>
-  <div class="md-source__repository">
-    editor-code-assistant/eca
-  </div>
-</a>
-      </div>
-    
-  </nav>
-  
+      
+        <a href="https://github.com/editor-code-assistant/eca" target="_blank" rel="noopener" title="Star editor-code-assistant/eca on GitHub" aria-label="Star editor-code-assistant/eca on GitHub" class="eca-gh" data-eca-stars="editor-code-assistant/eca">
+          <span class="eca-gh__label">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8M97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+            <span>Star</span>
+          </span>
+          <span class="eca-gh__tag" data-eca-stars-count hidden></span>
+        </a>
+      
+      
+        
+      
+        
+          <a href="https://clojurians.slack.com/archives/C093426FPUG" target="_blank" rel="noopener" aria-label="Discuss on Clojurian Slack" data-tip="Discuss on Clojurian Slack" data-tip-pos="below" class="eca-header__icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M94.12 315.1c0 25.9-21.16 47.06-47.06 47.06S0 341 0 315.1s21.16-47.06 47.06-47.06h47.06zm23.72 0c0-25.9 21.16-47.06 47.06-47.06s47.06 21.16 47.06 47.06v117.84c0 25.9-21.16 47.06-47.06 47.06s-47.06-21.16-47.06-47.06zm47.06-188.98c-25.9 0-47.06-21.16-47.06-47.06S139 32 164.9 32s47.06 21.16 47.06 47.06v47.06zm0 23.72c25.9 0 47.06 21.16 47.06 47.06s-21.16 47.06-47.06 47.06H47.06C21.16 243.96 0 222.8 0 196.9s21.16-47.06 47.06-47.06zm188.98 47.06c0-25.9 21.16-47.06 47.06-47.06S448 171 448 196.9s-21.16 47.06-47.06 47.06h-47.06zm-23.72 0c0 25.9-21.16 47.06-47.06 47.06s-47.06-21.16-47.06-47.06V79.06c0-25.9 21.16-47.06 47.06-47.06s47.06 21.16 47.06 47.06zM283.1 385.88c25.9 0 47.06 21.16 47.06 47.06S309 480 283.1 480s-47.06-21.16-47.06-47.06v-47.06zm0-23.72c-25.9 0-47.06-21.16-47.06-47.06s21.16-47.06 47.06-47.06h117.84c25.9 0 47.06 21.16 47.06 47.06s-21.16 47.06-47.06 47.06z"/></svg>
+          </a>
+        
+      
+        
+      
+      <button type="button" class="eca-header__icon eca-theme" aria-label="Switch to dark mode" data-tip="Switch theme" data-tip-pos="below" data-eca-theme><span class="eca-theme__icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 15" aria-hidden="true"><path transform="translate(15 0) scale(-1 1)" d="M7.85367 1.48956C7.65841 1.29429 7.34182 1.29429 7.14656 1.48956L1.48971 7.14641C1.29445 7.34167 1.29445 7.65825 1.48971 7.85352L7.14656 13.5104C7.34182 13.7056 7.65841 13.7056 7.85367 13.5104L13.5105 7.85352C13.7058 7.65825 13.7058 7.34167 13.5105 7.14641L7.85367 1.48956ZM7.5 2.55033L2.55037 7.49996L7.5 12.4496V2.55033Z" fill="currentColor" stroke="none" fill-rule="evenodd" clip-rule="evenodd"/></svg></span>
+      </button><label class="md-header__button md-icon eca-header__menu" for="__drawer"><svg class="eca-burger" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path class="eca-burger__a" d="M4 9h16"/><path class="eca-burger__b" d="M4 15h16"/></svg>
+      </label>
+    </div>
+    </div></nav>
 </header>
+<script>
+/* Light or dark theme: the moon button in the header switches it, the choice is kept in localStorage and
+   applied here, before the page below the header is drawn. Without a saved choice the theme follows the
+   operating system's. window.ecaSetScheme is
+   also used by the dev panel. */
+(function () {
+  var KEY = 'eca-color-scheme', body = document.body, root = document.documentElement;
+  function current() { return body.getAttribute('data-md-color-scheme') === 'slate' ? 'dark' : 'light'; }
+  function set(scheme, keep) {
+    if (scheme === 'dark') body.setAttribute('data-md-color-scheme', 'slate');
+    else body.removeAttribute('data-md-color-scheme');
+    root.setAttribute('data-eca-scheme', scheme);
+    var button = document.querySelector('[data-eca-theme]');
+    if (button) {
+      var label = scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+      button.setAttribute('aria-label', label);
+    }
+    if (keep) { try { localStorage.setItem(KEY, scheme); } catch (e) {} }
+    document.dispatchEvent(new CustomEvent('eca-scheme', { detail: scheme }));
+  }
+  window.ecaSetScheme = set;
+  // The system theme wins whenever it changes: a switch of the operating system's theme replaces any manual
+  // choice, live while the page is open, and on the next visit if it changed while the site was closed. The
+  // moon button saves a choice that holds until the system theme changes again.
+  var SYS = 'eca-system-scheme', system = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function read(k) { try { var v = localStorage.getItem(k); return v === 'dark' || v === 'light' ? v : null; } catch (e) { return null; } }
+  function write(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function fromSystem() { return system && system.matches ? 'dark' : 'light'; }
+  // A saved choice stands unless the system theme differs from the one seen at the last visit (none seen yet counts as the same)
+  var sys = fromSystem(), saved = read(KEY), seen = read(SYS);
+  var start = saved && (!seen || seen === sys) ? saved : sys;
+  set(start, false);
+  write(SYS, sys);
+  if (start !== saved) write(KEY, start);
+  if (system && system.addEventListener) {
+    system.addEventListener('change', function () { var v = fromSystem(); write(SYS, v); set(v, true); });
+  }
+  var toggle = document.querySelector('[data-eca-theme]');
+  if (toggle) toggle.addEventListener('click', function () { set(current() === 'dark' ? 'light' : 'dark', true); });
+
+  // Closed search field: the word Search shows the last query when there is one, cut with an ellipsis to the
+  // width of the word Search, so the field keeps its size. The input stays over the field, invisible, to take
+  // the click.
+  (function () {
+    var input = document.querySelector('[data-md-component="search-query"]');
+    var label = document.querySelector('.eca-search__label');
+    var open = document.getElementById('__search');
+    if (!input || !label || !open) return;
+    var HINT = label.textContent;
+    function fit() {
+      // The label's width in em, taken from the word Search once the font has loaded, so it follows font size changes
+      var px = parseFloat(getComputedStyle(label).fontSize);
+      if (!label.offsetWidth || !px) return;
+      document.querySelector('.eca-header').style.setProperty('--eca-search-label-w', (label.offsetWidth / px) + 'em');
+    }
+    function show() {
+      var query = input.value.trim();
+      label.textContent = query || HINT;
+      label.classList.toggle('eca-search__label--query', !!query);
+    }
+    function sync() { if (!open.checked) show(); }
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(fit);
+    open.addEventListener('change', sync);
+    input.addEventListener('blur', function () { setTimeout(sync, 0); });
+    input.addEventListener('input', sync);
+    document.addEventListener('click', function () { setTimeout(sync, 0); });
+    show();
+  })();
+
+  // Search shortcut: the chip in the closed search field shows it, and it focuses the search input, which
+  // is what makes Material open the search
+  var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  Array.prototype.forEach.call(document.querySelectorAll('.eca-search__kbd'), function (chip) {
+    chip.textContent = mac ? '\u2318K' : 'Ctrl K';
+  });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {
+      var input = document.querySelector('[data-md-component="search-query"]');
+      if (!input) return;
+      ev.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();
+</script>
     
     <div class="md-container" data-md-component="container">
       
@@ -214,168 +367,6 @@
         
           
             
-<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
-  <div class="md-grid">
-    <ul class="md-tabs__list">
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../.." class="md-tabs__link">
-        
-  
-  
-    
-  
-  Home
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-    
-  
-  
-    
-    
-      <li class="md-tabs__item md-tabs__item--active">
-        <a href="../../install/" class="md-tabs__link">
-          
-  
-  
-  Documentation
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="/install/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  Install
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="/config/introduction/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  Configuration
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="/protocol/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  Protocol
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="/troubleshooting/" class="md-tabs__link">
-        
-  
-  
-    
-  
-  Troubleshooting
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="https://plugins.eca.dev" class="md-tabs__link">
-        
-  
-  
-    
-  
-  Plugins
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="https://github.com/sponsors/editor-code-assistant" class="md-tabs__link">
-        
-  
-  
-    
-  
-  Support Us
-
-      </a>
-    </li>
-  
-
-      
-    </ul>
-  </div>
-</nav>
           
         
       
@@ -395,12 +386,12 @@
 
 <nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../.." title="ECA - Editor Code Assistant" class="md-nav__button md-logo" aria-label="ECA - Editor Code Assistant" data-md-component="logo">
+    <a href="../.." title="ECA" class="md-nav__button md-logo" aria-label="ECA" data-md-component="logo">
       
   <img src="../../images/logo.svg" alt="logo">
 
     </a>
-    ECA - Editor Code Assistant
+    ECA
   </label>
   
     <div class="md-nav__source">
@@ -470,7 +461,7 @@
   
   
   <span class="md-ellipsis">
-    Documentation
+    Docs
     
   </span>
   
@@ -481,7 +472,7 @@
         <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_2">
             <span class="md-nav__icon md-icon"></span>
-            Documentation
+            Docs
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -1201,78 +1192,12 @@
   
   
     <li class="md-nav__item">
-      <a href="/install/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Install
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="/config/introduction/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Configuration
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="/protocol/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    Protocol
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="/troubleshooting/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    Troubleshooting
+    ECA Protocol
     
   </span>
   
@@ -1498,7 +1423,7 @@ Focus on code quality, correctness, and test coverage.
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 12:24:09 UTC">December 7, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 15:44:20 UTC">December 7, 2026</span>
   </span>
 
     
@@ -1528,6 +1453,7 @@ Focus on code quality, correctness, and test coverage.
 
   
   <nav class="md-footer__inner md-grid" aria-label="Footer" >
+    <div class="eca-footer-nav">
     
     <a href="../variants/" class="md-footer__link md-footer__link--prev">
       <div class="md-footer__button md-icon">
@@ -1552,6 +1478,7 @@ Focus on code quality, correctness, and test coverage.
       </div>
     </a>
     
+    </div>
   </nav>
   
 
@@ -1560,7 +1487,7 @@ Focus on code quality, correctness, and test coverage.
       <div class="md-copyright">
         
           <div class="md-copyright__highlight">
-            Copyright &copy; 2026 ECA Contributors. Free & Open Source.
+            Copyright &copy; 2026 ECA Contributors. Free & open-source.
             <span class="eca-footer-credit">Icons courtesy of <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a>.</span>
           </div>
         
@@ -1621,9 +1548,39 @@ Focus on code quality, correctness, and test coverage.
       
         <script src="../../js/toc-hash.js"></script>
       
+        <script src="../../javascripts/gh-stars.js"></script>
+      
     
   
-  
-
+  <div id="eca-tip" class="eca-tip" popover="manual"></div>
+  <script>
+    (function () {
+      var tip = document.getElementById("eca-tip");
+      if (!tip || !tip.showPopover) return;
+      // No tooltips where there is no hover (phones and tablets): a tap would leave it open
+      var noHover = window.matchMedia("(hover: none)");
+      function show(el) {
+        if (noHover.matches) return;
+        var r = el.getBoundingClientRect(), below = el.dataset.tipPos === "below";
+        tip.textContent = el.dataset.tip;
+        tip.classList.toggle("eca-tip--below", below);
+        tip.style.left = r.left + r.width / 2 + "px";
+        tip.style.top = (below ? r.bottom + 8 : r.top - 8) + "px";
+        tip.showPopover();
+        // Keep it inside the viewport: it is centered on the element, so near an edge it is moved in
+        var half = tip.offsetWidth / 2, x = r.left + r.width / 2;
+        tip.style.left = Math.min(Math.max(x, half + 8), document.documentElement.clientWidth - half - 8) + "px";
+      }
+      function hide() { if (tip.matches(":popover-open")) tip.hidePopover(); }
+      function target(e) { return e.target.closest ? e.target.closest("[data-tip]") : null; }
+      document.addEventListener("mouseover", function (e) { var el = target(e); if (el) show(el); });
+      document.addEventListener("mouseout", function (e) {
+        var el = target(e);
+        if (el && !el.contains(e.relatedTarget)) hide();
+      });
+      document.addEventListener("focusin", function (e) { var el = target(e); if (el && el.matches(":focus-visible")) show(el); });
+      document.addEventListener("focusout", function (e) { if (target(e)) hide(); });
+    })();
+  </script>
   </body>
 </html>
