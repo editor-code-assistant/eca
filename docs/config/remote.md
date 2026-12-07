@@ -9,6 +9,9 @@ When enabled, ECA starts an embedded HTTPS server that the web frontend at [web.
 
 Remote is the `eca/remote` [module](./modules.md), off by default: `remote.enabled: true` turns it on. `/modules enable eca/remote` also starts the server for the session, and `/modules disable eca/remote` stops it.
 
+!!! warning "Keep the password secret"
+    The password is all that guards the remote API: whoever has it can prompt the agent and approve its tools, running commands as you. If you set your own, make it long and random; when unset, ECA generates a 12-character one. Run `/remote` to see it.
+
 ![](../images/features/remote.png)
 
 ## Connection Methods
@@ -30,10 +33,10 @@ Remote is the `eca/remote` [module](./modules.md), off by default: `remote.enabl
 
     **Steps:**
 
-    1. Start ECA — it logs a connection URL you can open directly:
+    1. Start ECA and run `/remote` in a chat — it shows a connection URL you can open directly:
 
         ```
-        https://web.eca.dev?host=192-168-1-42.local.eca.dev:7777&pass=a3f8b&protocol=https
+        https://web.eca.dev?host=192-168-1-42.local.eca.dev:7777&pass=k3f9x2mqp7zd&protocol=https
         ```
 
     2. Or open `https://web.eca.dev`, enter your machine's LAN IP (e.g. `192.168.1.42`) and password — the web UI automatically resolves it to the secure `*.local.eca.dev` hostname.
@@ -81,10 +84,10 @@ Remote is the `eca/remote` [module](./modules.md), off by default: `remote.enabl
             HTTP. The `+insecure` flag tells Tailscale to skip certificate verification
             since the local cert won't match your Tailscale hostname.
 
-    3. Start ECA — it logs a connection URL you can open directly:
+    3. Start ECA and run `/remote` in a chat — it shows a connection URL you can open directly:
 
         ```
-        https://web.eca.dev?host=my-machine.tail1234.ts.net:7777&pass=a3f8b&protocol=https
+        https://web.eca.dev?host=my-machine.tail1234.ts.net:7777&pass=k3f9x2mqp7zd&protocol=https
         ```
 
     4. Open `https://web.eca.dev` and enter your Tailscale hostname and password
@@ -142,7 +145,7 @@ Remote is the `eca/remote` [module](./modules.md), off by default: `remote.enabl
     "bindHost": "100.101.146.110",
     // optional — defaults to 7777, auto-increments up to 7796 if busy
     "port": 9876,
-    // optional — auto-generated when unset, supports ${env:MY_PASS}
+    // optional — a random 12-character one when unset (see /remote), supports ${env:MY_PASS}
     "password": "my-secret-token",
     // optional — HTTPS cert for *.local.eca.dev. Fetched from tls.eca.dev and
     // cached by default; supply your own or override the fetch source.
@@ -158,7 +161,7 @@ Remote is the `eca/remote` [module](./modules.md), off by default: `remote.enabl
 
 ## Web UI
 
-The web frontend provides a connect form where you enter the host and password (or use the deep-link URL logged by ECA).
+The web frontend provides a connect form where you enter the host and password (or open the deep-link URL `/remote` shows).
 
 **Auto-discovery** — When you enter a host and click "Discover & Connect", the web UI scans ports `7777`–`7796` in parallel and finds all running ECA instances automatically.
 

@@ -18,12 +18,12 @@
 
 (defn ^:private match-route
   "Simple path-based router. Returns [handler-fn & args] or nil."
-  [components request {:keys [token host* sse-connections*]}]
+  [components request {:keys [sse-connections*]}]
   (let [method (:request-method request)
         segments (path-segments (:uri request))]
     (case segments
       [] (when (= :get method)
-           [m.remote.handlers/handle-root components request {:host @host* :password token}])
+           [m.remote.handlers/handle-root components request])
 
       ["api" "v1" "health"]
       (when (= :get method)
@@ -139,7 +139,7 @@
 (defn create-handler
   "Creates the Ring handler with middleware composition.
    components: the ECA components map {:db* :messenger :metrics :server}
-   opts: {:token :host* :sse-connections*}"
+   opts: {:token :sse-connections*}"
   [components opts]
   (let [token (:token opts)]
     (-> (fn [request]
