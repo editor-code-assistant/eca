@@ -38,4 +38,41 @@
   {% if config.extra.nav_open_first %}
     <script src="{{ 'js/nav-open-first.js' | url }}"></script>
   {% endif %}
+  {#- Tooltip: one popover for every [data-tip] element on the site (the avatars on the home page, the
+      header's Slack and theme icons). Above the element, or below it with data-tip-pos="below". -#}
+  <div id="eca-tip" class="eca-tip" popover="manual"></div>
+  <script>
+    (function () {
+      var tip = document.getElementById("eca-tip");
+      if (!tip || !tip.showPopover) return;
+      // No tooltips where there is no hover (phones and tablets): a tap would leave it open
+      var noHover = window.matchMedia("(hover: none)");
+      function show(el) {
+        if (noHover.matches) return;
+        var r = el.getBoundingClientRect(), below = el.dataset.tipPos === "below";
+        tip.textContent = el.dataset.tip;
+        tip.classList.toggle("eca-tip--below", below);
+        tip.style.left = r.left + r.width / 2 + "px";
+        tip.style.top = (below ? r.bottom + 8 : r.top - 8) + "px";
+        tip.showPopover();
+        // Keep it inside the viewport: it is centered on the element, so near an edge it is moved in
+        var half = tip.offsetWidth / 2, x = r.left + r.width / 2;
+        tip.style.left = Math.min(Math.max(x, half + 8), document.documentElement.clientWidth - half - 8) + "px";
+      }
+      function hide() { if (tip.matches(":popover-open")) tip.hidePopover(); }
+      function target(e) { return e.target.closest ? e.target.closest("[data-tip]") : null; }
+      document.addEventListener("mouseover", function (e) { var el = target(e); if (el) show(el); });
+      document.addEventListener("mouseout", function (e) {
+        var el = target(e);
+        if (el && !el.contains(e.relatedTarget)) hide();
+      });
+      document.addEventListener("focusin", function (e) { var el = target(e); if (el && el.matches(":focus-visible")) show(el); });
+      document.addEventListener("focusout", function (e) { if (target(e)) hide(); });
+    })();
+  </script>
+  {#- The dev tweak panel (partials/dev-panel.html) is switched off: nothing here loads it, so its trigger never shows. To use it again, put this back (it only loads under `mkdocs serve`, since a production build keeps site_url https://eca.dev):
+  {% if config.site_url and ("127.0.0.1" in config.site_url or "localhost" in config.site_url or "0.0.0.0" in config.site_url) %}
+    {% include "partials/dev-panel.html" %}
+  {% endif %}
+  -#}
 {% endblock %}

@@ -1,4 +1,4 @@
-site_name: ECA - Editor Code Assistant
+site_name: ECA
 site_description: ECA is a free, open-source AI pair programming tool that connects any LLM to any editor via a standardized protocol. Works with VS Code, Emacs, Neovim, IntelliJ, Desktop, CLI and supports OpenAI, Anthropic, Copilot, Ollama and more.
 site_url: https://eca.dev
 
@@ -8,10 +8,11 @@ repo_url: https://github.com/editor-code-assistant/eca
 # Internal notes and visual changelog related to developing the docs site, not published
 exclude_docs: |
   evolution/
+  overrides/partials/dev-panel.html
 
 nav:
   - Home: index.md
-  - Documentation:
+  - Docs:
     - Install: install.md
     - Features: features.md
     - Workflows: workflows.md
@@ -39,10 +40,7 @@ nav:
     - ECA Protocol: protocol.md
     - read-chat CLI: read-chat.md
     - Troubleshooting: troubleshooting.md
-  - Install: /install/
-  - Configuration: /config/introduction/
-  - Protocol: /protocol/
-  - Troubleshooting: /troubleshooting/
+  - ECA Protocol: /protocol/
   - Plugins: https://plugins.eca.dev
   - Support Us: https://github.com/sponsors/editor-code-assistant
 
@@ -53,6 +51,15 @@ theme:
   favicon: images/logo.svg
   font:
     text: Inter
+  # One palette: it makes Material load the dark color definitions, but adds
+  # no toggle of its own. The header's moon and sun button switches the theme
+  # (partials/header.html)
+  # primary and accent are custom so Material's indigo presets do not override
+  # the teal and black set in layout.css
+  palette:
+    scheme: default
+    primary: custom
+    accent: custom
   icon:
     repo: fontawesome/brands/github
   features:
@@ -61,7 +68,7 @@ theme:
     - content.code.copy
     - content.code.select
 
-copyright: Copyright &copy; 2026 ECA Contributors. Free & Open Source.
+copyright: Copyright &copy; 2026 ECA Contributors. Free & open-source.
 
 extra:
   # Right-hand table of contents shows only the current section's
@@ -83,16 +90,15 @@ extra:
       link: https://github.com/sponsors/editor-code-assistant
 
 extra_css:
-  # Material loads Inter as separate 300/400/700 files. The site also
-  # uses 500 (sidebar items) and 600 (headings). Inter's variable file
-  # covers 300 to 700 in one face. It is declared after Material's, so
-  # every weight renders from it and none is swapped for a nearby weight
-  # while files load
-  - https://fonts.googleapis.com/css2?family=Inter:wght@300..700&display=fallback
+  # Inter variable from Google Fonts with the weight (100 to 900) and optical
+  # size axes. It is declared after Material's static Inter, so every weight
+  # renders from it
+  - https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&display=fallback
   - stylesheets/layout.css
 
 extra_javascript:
   - js/toc-hash.js
+  - javascripts/gh-stars.js
 
 markdown_extensions:
   - pymdownx.superfences:
@@ -110,8 +116,8 @@ markdown_extensions:
   - attr_list
   - pymdownx.details
   - pymdownx.emoji:
-      emoji_index: !!python/name:materialx.emoji.twemoji
-      emoji_generator: !!python/name:materialx.emoji.to_svg
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - pymdownx.tabbed:
       alternate_style: true
       slugify: !!python/object/apply:pymdownx.slugs.slugify
