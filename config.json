@@ -634,8 +634,8 @@
         },
         "password": {
           "type": "string",
-          "description": "Auth token for Bearer authentication. When unset, a 32-byte hex token is auto-generated and logged to stderr.",
-          "markdownDescription": "Auth token for Bearer authentication. When unset, a 32-byte hex token is auto-generated and logged to stderr."
+          "description": "Password for the remote API, sent by clients as a Bearer token. Anyone with it can control ECA, including running commands, so keep it secret and long. When unset, a random 12-character one is generated; /remote shows it.",
+          "markdownDescription": "Password for the remote API, sent by clients as a Bearer token. Anyone with it can control ECA, including running commands, so keep it secret and long. When unset, a random 12-character one is generated; `/remote` shows it."
         },
         "tls": {
           "type": "object",

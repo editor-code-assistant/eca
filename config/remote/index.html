@@ -1422,6 +1422,10 @@
 <p>ECA Remote lets you control, approve, and observe your ECA session from a web browser.
 When enabled, ECA starts an embedded HTTPS server that the web frontend at <a href="https://web.eca.dev">web.eca.dev</a> connects to in real-time.</p>
 <p>Remote is the <code>eca/remote</code> <a href="../modules/">module</a>, off by default: <code>remote.enabled: true</code> turns it on. <code>/modules enable eca/remote</code> also starts the server for the session, and <code>/modules disable eca/remote</code> stops it.</p>
+<div class="admonition warning">
+<p class="admonition-title">Keep the password secret</p>
+<p>The password is all that guards the remote API: whoever has it can prompt the agent and approve its tools, running commands as you. If you set your own, make it long and random; when unset, ECA generates a 12-character one. Run <code>/remote</code> to see it.</p>
+</div>
 <p><img alt="" src="../../images/features/remote.png" /></p>
 <h2 id="connection-methods">Connection Methods<a class="headerlink" href="#connection-methods" title="Permanent link">#</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="lan--private-ips" name="__tabbed_1" type="radio" /><input id="vpn--tailscale" name="__tabbed_1" type="radio" /><input id="local-docker" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="lan--private-ips">LAN / Private IPs</label><label for="vpn--tailscale">VPN / Tailscale</label><label for="local-docker">Local Docker</label></div>
@@ -1439,8 +1443,8 @@ When enabled, ECA starts an embedded HTTPS server that the web frontend at <a hr
 <p><strong>Steps:</strong></p>
 <ol>
 <li>
-<p>Start ECA — it logs a connection URL you can open directly:</p>
-<div class="highlight"><pre><span></span><code>https://web.eca.dev?host=192-168-1-42.local.eca.dev:7777&amp;pass=a3f8b&amp;protocol=https
+<p>Start ECA and run <code>/remote</code> in a chat — it shows a connection URL you can open directly:</p>
+<div class="highlight"><pre><span></span><code>https://web.eca.dev?host=192-168-1-42.local.eca.dev:7777&amp;pass=k3f9x2mqp7zd&amp;protocol=https
 </code></pre></div>
 </li>
 <li>
@@ -1488,8 +1492,8 @@ since the local cert won't match your Tailscale hostname.</p>
 </div>
 </li>
 <li>
-<p>Start ECA — it logs a connection URL you can open directly:</p>
-<div class="highlight"><pre><span></span><code>https://web.eca.dev?host=my-machine.tail1234.ts.net:7777&amp;pass=a3f8b&amp;protocol=https
+<p>Start ECA and run <code>/remote</code> in a chat — it shows a connection URL you can open directly:</p>
+<div class="highlight"><pre><span></span><code>https://web.eca.dev?host=my-machine.tail1234.ts.net:7777&amp;pass=k3f9x2mqp7zd&amp;protocol=https
 </code></pre></div>
 </li>
 <li>
@@ -1546,7 +1550,7 @@ only that interface:</p>
 <span class="w">    </span><span class="s2">&quot;bindHost&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;100.101.146.110&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="c1">// optional — defaults to 7777, auto-increments up to 7796 if busy</span>
 <span class="w">    </span><span class="s2">&quot;port&quot;</span><span class="o">:</span><span class="w"> </span><span class="mf">9876</span><span class="p">,</span>
-<span class="w">    </span><span class="c1">// optional — auto-generated when unset, supports ${env:MY_PASS}</span>
+<span class="w">    </span><span class="c1">// optional — a random 12-character one when unset (see /remote), supports ${env:MY_PASS}</span>
 <span class="w">    </span><span class="s2">&quot;password&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;my-secret-token&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="c1">// optional — HTTPS cert for *.local.eca.dev. Fetched from tls.eca.dev and</span>
 <span class="w">    </span><span class="c1">// cached by default; supply your own or override the fetch source.</span>
@@ -1560,7 +1564,7 @@ only that interface:</p>
 <span class="p">}</span>
 </code></pre></div>
 <h2 id="web-ui">Web UI<a class="headerlink" href="#web-ui" title="Permanent link">#</a></h2>
-<p>The web frontend provides a connect form where you enter the host and password (or use the deep-link URL logged by ECA).</p>
+<p>The web frontend provides a connect form where you enter the host and password (or open the deep-link URL <code>/remote</code> shows).</p>
 <p><strong>Auto-discovery</strong> — When you enter a host and click "Discover &amp; Connect", the web UI scans ports <code>7777</code>–<code>7796</code> in parallel and finds all running ECA instances automatically.</p>
 <p><strong>Multi-session</strong> — You can connect to multiple ECA instances simultaneously. Each connection appears as a tab in the top bar.</p>
 <p><strong>Voice dictation</strong> — With the <code>eca/transcription</code> module on, the web UI records your microphone and transcribes it (<code>POST /api/v1/transcribe</code>, as editors' <code>audio/transcribe</code>) in the chats whose model's provider can transcribe.</p>
@@ -1584,7 +1588,7 @@ only that interface:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 4, 2026 15:10:00 UTC">December 4, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 12:19:04 UTC">December 7, 2026</span>
   </span>
 
     
