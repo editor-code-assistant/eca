@@ -1,6 +1,7 @@
 (ns eca.modules.remote.routes-test
   (:require
    [cheshire.core :as json]
+   [clojure.string :as string]
    [clojure.test :refer [deftest is testing]]
    [eca.config :as config]
    [eca.modules.remote.routes :as m.remote.routes]
@@ -11,16 +12,30 @@
 
 (h/reset-components-before-test)
 
-(defn- app []
+(defn- app [& [opts]]
   (let [c (h/components)]
     (m.remote.routes/create-handler (assoc c
                                            :config (config/all @(:db* c))
                                            :call-method (partial #'server/call-method c))
-                                    {:token "tok" :host* (atom "localhost:7777") :sse-connections* (atom #{})})))
+                                    (merge {:token "tok" :sse-connections* (atom #{})}
+                                           opts))))
 
 (defn- request [method uri & [body]]
   (cond-> {:request-method method :uri uri :headers {"authorization" "Bearer tok"}}
     body (assoc :body (java.io.ByteArrayInputStream. (.getBytes ^String (json/generate-string body) "UTF-8")))))
+
+(deftest root-route-test
+  (doseq [[kind private?] [["a non-private host, like a Tailscale IP" false]
+                           ["a private LAN host" true]]]
+    (testing (str "GET / needs no token and never reveals the password, for " kind)
+      (swap! (h/db*) assoc :remote-private-host? private?)
+      (let [handler (app {:token "s3cr3t-pass"})
+            response (handler {:request-method :get :uri "/" :headers {}})]
+        (is (= 302 (:status response)))
+        (is (= "https://eca.dev/config/remote" (get-in response [:headers "Location"])))
+        (is (not (string/includes? (pr-str response) "s3cr3t-pass")))
+        (testing "while the API still needs it"
+          (is (= 401 (:status (handler {:request-method :get :uri "/api/v1/session" :headers {}})))))))))
 
 (deftest web-client-routes-test
   (swap! (h/db*) assoc-in [:chats "c1"] {:id "c1"

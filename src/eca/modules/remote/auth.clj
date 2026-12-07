@@ -10,11 +10,12 @@
 (def ^:private alphanumeric "abcdefghijklmnopqrstuvwxyz0123456789")
 
 (defn generate-token
-  "Generates a random 5-character alphanumeric password."
+  "Generates a random 12-character alphanumeric password: ~62 bits, too many
+   to guess over HTTP, which doesn't limit attempts, yet typeable by hand."
   []
   (let [random (SecureRandom.)
         len (count alphanumeric)]
-    (apply str (repeatedly 5 #(nth alphanumeric (.nextInt random len))))))
+    (apply str (repeatedly 12 #(nth alphanumeric (.nextInt random len))))))
 
 (def ^:private unauthorized-response
   {:status 401

@@ -236,11 +236,8 @@
         lan-ip (detect-lan-ip)
         user-port (:port remote-config)
         ssl-context (m.remote.tls/ssl-context remote-config)
-        ;; Use atom so the handler sees host:port after Jetty resolves the actual port
-        host+port* (atom host-base)
         handler (m.remote.routes/create-handler components
                                                 {:token token
-                                                 :host* host+port*
                                                  :sse-connections* sse-connections*})]
     (try
       (if-let [[^Server jetty-server actual-port bind-host]
@@ -263,7 +260,6 @@
                              (ip->sslip-hostname host-base)
                              host-base)
               host-with-port (str display-host ":" actual-port)
-              _ (reset! host+port* host-with-port)
               heartbeat-ch (m.remote.sse/start-heartbeat! sse-connections*)
               localhost-only? (and (= bind-host "127.0.0.1") (not lan-ip))
               protocol (if ssl-context "https" (if private? "http" "https"))
