@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Per-agent `defaultModel` now resolves before being pushed as the selected model: a bare alias stays within the provider the chat's model already uses (or the global `defaultModel`'s one), and an unresolvable alias keeps the chat's model instead of breaking the request with an unknown provider.
+- Switching agent applies that agent's `defaultModel` to the chat when it resolves within the chat's provider, so cycling agents (e.g. code/plan) moves the model within the same provider; an explicit full `provider/model` id still switches providers.
 - Compaction copes with models that skip `compact_chat`: one retry after a reply without it or with a blank summary; failed or broken-off attempts are dropped from history.
 - Compaction prompt: weak models skip `compact_chat` far less; `/compact` without input no longer adds an empty instruction.
 - Modules: a `:chat/compact` `{:request ..}` may give a `:retry-prompt`; a chat it compacted with `/compact` can compact again (it stayed marked as compacting).

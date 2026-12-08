@@ -986,6 +986,27 @@
       (is (= "anthropic/claude-sonnet-4-6"
              (models/full-model-for db nil "anthropic/claude-sonnet-4-6"))))))
 
+(deftest resolve-model-candidate-test
+  (let [db {:models {"github-copilot/explorer-small" {}
+                     "company-litellm/explorer-small" {}
+                     "anthropic/claude-sonnet-4-6" {}}}]
+    (testing "a known full model id passes through"
+      (is (= "anthropic/claude-sonnet-4-6"
+             (models/resolve-model-candidate db "github-copilot/other" "anthropic/claude-sonnet-4-6"))))
+    (testing "an unknown full model id returns nil"
+      (is (nil? (models/resolve-model-candidate db "github-copilot/other" "openai/missing"))))
+    (testing "a bare alias resolves against the anchor model's provider"
+      (is (= "github-copilot/explorer-small"
+             (models/resolve-model-candidate db "github-copilot/other" "explorer-small"))))
+    (testing "a bare alias missing under the anchor provider returns nil (no cross-provider jump)"
+      (is (nil? (models/resolve-model-candidate db "anthropic/claude-sonnet-4-6" "explorer-small"))))
+    (testing "without an anchor only full ids resolve"
+      (is (nil? (models/resolve-model-candidate db nil "explorer-small")))
+      (is (= "anthropic/claude-sonnet-4-6"
+             (models/resolve-model-candidate db nil "anthropic/claude-sonnet-4-6"))))
+    (testing "a nil candidate returns nil"
+      (is (nil? (models/resolve-model-candidate db "github-copilot/other" nil))))))
+
 (deftest api-list-models-test
   (testing "a provider's models come from its API's :list-models, any module's"
     (let [requests* (atom [])
