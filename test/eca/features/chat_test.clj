@@ -2388,7 +2388,7 @@
 (defn ^:private repeated-auto-compact-api-mock
   "API mock for a single long turn that crosses the auto-compact threshold
    again after compacting. `respond` is called with the 1-based LLM call number
-   and the helpers {:usage! :read! :compact! :invalid-compact! :finish! :overflow!}."
+   and the helpers {:usage! :read! :compact! :blank-compact! :invalid-compact! :finish! :overflow!}."
   [api-calls* respond]
   (fn [{:keys [user-messages on-first-response-received on-message-received
                on-prepare-tool-call on-tools-called on-usage-updated on-error]}]
@@ -2404,6 +2404,9 @@
       :compact! (fn [id]
                   (on-prepare-tool-call {:id id :full-name "eca__compact_chat" :arguments-text "{\"summary\":\"Summary\"}"})
                   (on-tools-called [{:id id :full-name "eca__compact_chat" :arguments {"summary" "Summary"}}]))
+      :blank-compact! (fn [id]
+                        (on-prepare-tool-call {:id id :full-name "eca__compact_chat" :arguments-text "{\"summary\":\"\"}"})
+                        (on-tools-called [{:id id :full-name "eca__compact_chat" :arguments {"summary" ""}}]))
       ;; A compact_chat call whose arguments are not valid JSON, as a provider passes it.
       :invalid-compact! (fn [id]
                           (let [arguments-text "{\"summary\":\"Summary</summary>"]
@@ -2524,6 +2527,87 @@
           "the task resumes after the compaction")
       (is (nil? (get-in (h/db) [:chats chat-id :prompt-error])))
       (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
+
+(deftest compact-chat-with-blank-summary-test
+  (testing "a blank summary gets an error, the LLM sends it again and the task resumes"
+    (let [chat-id "blank-compact-summary-chat"
+          api-calls* (atom [])]
+      (repeated-auto-compact-prompt!
+       chat-id api-calls*
+       (fn [call-number {:keys [usage! read! compact! blank-compact! finish!]}]
+         (case call-number
+           ;; Original task: usage crosses the threshold, so the compaction takes over.
+           1 (do (usage! 800)
+                 (is (nil? (read! "call-1"))))
+           ;; Compaction prompt: the first summary is blank, the next one is fine.
+           2 (do (is (some? (blank-compact! "compact-1"))
+                     "the compaction goes on, with the error as the result of the call")
+                 (compact! "compact-2"))
+           ;; Resumed task.
+           3 (finish!))))
+      (is (= 3 (count @api-calls*)))
+      (is (= 1 (count (compact-markers chat-id))))
+      (is (match? (m/embeds [{:role "tool_call_output"
+                              :content {:id "compact-1"
+                                        :output {:error true
+                                                 :contents [{:type :text :text #"The summary is empty"}]}}}
+                             {:role "user"
+                              :content [{:type :text :text "The conversation was compacted/summarized, consider this summary:\nSummary"}]}])
+                  (get-in (h/db) [:chats chat-id :messages])))
+      (is (= :idle (get-in (h/db) [:chats chat-id :status])))))
+
+  (testing "a second blank summary fails the compaction instead of replacing the chat with nothing"
+    (let [chat-id "blank-compact-summary-twice-chat"
+          api-calls* (atom [])]
+      (repeated-auto-compact-prompt!
+       chat-id api-calls*
+       (fn [call-number {:keys [usage! read! blank-compact!]}]
+         (case call-number
+           ;; Original task: usage crosses the threshold, so the compaction takes over.
+           1 (do (usage! 800)
+                 (is (nil? (read! "call-1"))))
+           ;; Compaction prompt: both summaries are blank.
+           2 (do (is (some? (blank-compact! "compact-1")))
+                 (is (nil? (blank-compact! "compact-2"))
+                     "the compaction's request ends")))))
+      (is (= 2 (count @api-calls*))
+          "the task does not resume after a failed compaction")
+      (is (empty? (compact-markers chat-id)))
+      (is (match? [{:role "user" :content [{:type :text :text "Long task"}]}
+                   {:role "tool_call" :content {:id "call-1"}}
+                   {:role "tool_call_output" :content {:id "call-1"}}]
+                  (get-in (h/db) [:chats chat-id :messages]))
+          "the failed compaction's prompt and calls are dropped from the history")
+      (is (match? (m/embeds [{:role :system
+                              :content {:type :text :text #"Compaction failed"}}])
+                  (:chat-content-received (h/messages))))
+      (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
+
+(deftest failed-compaction-at-turn-start-keeps-the-prompt-test
+  (testing "the prompt that started a failed auto-compaction stays in the history"
+    (let [chat-id "failed-turn-start-compaction-chat"
+          api-calls* (atom [])]
+      ;; First turn: the context ends past the threshold.
+      (repeated-auto-compact-prompt!
+       chat-id api-calls*
+       (fn [_ {:keys [usage! finish!]}]
+         (usage! 800)
+         (finish!)))
+      ;; Second turn: it compacts first, and the model writes the summary as a reply.
+      (with-redefs [m.hooks/run-pre-compact-hooks! (constantly {:blocked? false})]
+        (prompt! {:message "Fix X" :chat-id chat-id}
+                 {:all-tools-mock (constantly steered-compact-tools)
+                  :call-tool-mock steered-compact-call-tool-mock
+                  :api-mock (repeated-auto-compact-api-mock api-calls* (fn [_ {:keys [finish!]}] (finish!)))}))
+      (is (match? [{:role "user" :content "Compact the chat as the following instructions say:"}
+                   {:role "user" :content string?}]
+                  (last @api-calls*))
+          "the second turn compacts first")
+      (is (= 2 (count @api-calls*)) "the prompt is not sent after the failed compaction")
+      (is (match? [{:role "user" :content [{:type :text :text "Long task"}]}
+                   {:role "assistant" :content [{:type :text :text "Done"}]}
+                   {:role "user" :content [{:type :text :text "Fix X"}]}]
+                  (get-in (h/db) [:chats chat-id :messages]))))))
 
 (deftest context-overflow-later-in-same-turn-auto-compacts-test
   (testing "a context overflow after the compacted context was accepted compacts again instead of failing"
@@ -2700,7 +2784,7 @@
       (is (= {:trigger "manual" :custom-instructions "Keep only the rename details"}
              @pre-compact-hook-args*)
           "preCompact hooks run as a manual compaction with the steered instructions")
-      (is (match? [{:role "user" :content "Compact the chat following the template:"}
+      (is (match? [{:role "user" :content "Compact the chat as the following instructions say:"}
                    {:role "user" :content #(string/includes? % "Keep only the rename details")}]
                   (second @api-calls*))
           "the compact prompt carries the steered instructions")
@@ -2719,7 +2803,7 @@
                                          {:role "assistant" :content [{:type :text :text "Reading"}]}
                                          {:role "tool_call" :content {:id "call-1"}}
                                          {:role "tool_call_output" :content {:id "call-1"}}
-                                         {:role "user" :content "Compact the chat following the template:"
+                                         {:role "user" :content "Compact the chat as the following instructions say:"
                                           :content-id (get-in steer-echo [:content :content-id])}
                                          {:role "user" :content-id (get-in steer-echo [:content :content-id])}
                                          {:role "tool_call" :content {:id "compact-1"}}
@@ -2779,6 +2863,12 @@
           "a textual response must not create a compact marker")
       (is (not-any? #(string/includes? (pr-str (:content %)) "stale summary") messages)
           "the prior summary must not be inserted into history")
+      (is (match? [{:role "user" :content [{:type :text :text "Rename rfq to query"}]}
+                   {:role "assistant" :content [{:type :text :text "Reading"}]}
+                   {:role "tool_call" :content {:id "call-1"}}
+                   {:role "tool_call_output" :content {:id "call-1"}}]
+                  messages)
+          "the failed compaction is dropped from the history")
       (is (nil? (get-in (h/db) [:chats chat-id :last-summary])))
       (is (nil? (get-in (h/db) [:chats chat-id :compact-done?])))
       (is (nil? (get-in (h/db) [:chats chat-id :auto-compacting?])))

@@ -409,7 +409,8 @@
             (logger/info logger-tag "Compacting chat" {:chat-id chat-id :trigger trigger})
             (swap! db* assoc-in [:chats chat-id :auto-compacting?] true)
             ((:continue-turn-fn chat-ctx)
-             [{:role "user" :content "Compact the chat following the template:"}
+             ;; not "template": weak models then write the summary as a reply
+             [{:role "user" :content "Compact the chat as the following instructions say:"}
               {:role "user" :content compact-prompt}]
              :auto-compact
              (assoc chat-ctx

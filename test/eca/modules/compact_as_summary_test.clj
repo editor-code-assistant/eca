@@ -50,23 +50,23 @@
         (is (= test-summary (:last-summary chat-state)))
         (is (true? (:compact-done? chat-state))))))
 
-  (testing "Handles empty summary"
+  (testing "A blank summary gets an error once, so the model sends the summary again"
     (let [db* (h/db*)
           chat-id "test-chat-456"
-          empty-summary ""]
-      (swap! db* assoc-in [:chats chat-id :compacting?] true)
-      
-      (let [result ((get-in m.compact-as-summary/definitions ["compact_chat" :handler])
-                    {"summary" empty-summary}
-                    {:db* db* :chat-id chat-id})]
-        (is (match?
-             {:contents [{:type :text :text "Compacted successfully!"}]}
-             result))
-        
-        (let [chat-state (get-in @db* [:chats chat-id])]
-          (is (= false (:compacting? chat-state)))
-          (is (= empty-summary (:last-summary chat-state)))
-          (is (= true (:compact-done? chat-state))))))))
+          handler (get-in m.compact-as-summary/definitions ["compact_chat" :handler])]
+      (doseq [arguments [{"summary" ""} {"summary" "  \n"} {} {"summary" {"objective" "x"}}]]
+        (swap! db* assoc-in [:chats chat-id] {:compacting? true})
+        (is (match? {:error true
+                     :contents [{:type :text :text "The summary is empty. Call `eca__compact_chat` again with the complete summary as `summary`."}]}
+                    (handler arguments {:db* db* :chat-id chat-id}))
+            (str "arguments: " (pr-str arguments)))
+        (is (true? (get-in @db* [:chats chat-id :compacting?])) "the compaction goes on")
+        (is (nil? (get-in @db* [:chats chat-id :compact-done?]))))
+      (is (match? {:contents [{:type :text :text "Compacted successfully!"}]}
+                  (handler {"summary" "The summary"} {:db* db* :chat-id chat-id}))
+          "a summary sent again finishes the compaction")
+      (is (match? {:compact-done? true :last-summary "The summary"}
+                  (get-in @db* [:chats chat-id]))))))
 
 (deftest compact-chat-requires-active-compaction-test
   (let [db* (h/db*)
@@ -104,6 +104,56 @@
       (is (contains? (:properties params) "summary"))
       (is (= "string" (get-in params [:properties "summary" :type])))
       (is (= ["summary"] (:required params))))))
+
+(def ^:private task-messages
+  [{:role "user" :content [{:type :text :text "Rename rfq to query"}] :content-id "task"}
+   {:role "tool_call" :content {:id "call-1" :full-name "eca__read_file"}}
+   {:role "tool_call_output" :content {:id "call-1" :full-name "eca__read_file"}}])
+
+(def ^:private summary-prompt
+  [{:role "user" :content "Compact the chat as the following instructions say:" :content-id "task"}
+   {:role "user" :content "Summarize the chat." :content-id "task"}])
+
+(defn ^:private fail-summary-request!
+  "Runs a summary request that adds `request-messages` and fails. Returns the
+   history after it."
+  [request-messages]
+  (let [db* (h/db*)
+        chat-id "failed-summary-chat"]
+    (swap! db* assoc-in [:chats chat-id] {:messages task-messages})
+    (#'m.compact-as-summary/summarize {:db* db* :chat-id chat-id :config {} :agent "code"} {})
+    (swap! db* update-in [:chats chat-id :messages] into request-messages)
+    (#'m.compact-as-summary/apply-summary! {:db* db* :chat-id chat-id :messenger (h/messenger)} "auto")
+    (get-in @db* [:chats chat-id :messages])))
+
+(deftest failed-summary-request-is-dropped-from-history-test
+  (testing "a reply and its reasoning are dropped"
+    (is (= task-messages
+           (fail-summary-request! (concat summary-prompt
+                                          [{:role "reason" :content {:id "r1" :text "Thinking"}}
+                                           {:role "assistant" :content [{:type :text :text "<eca__compact_chat> summary> ..."}]}]))))))
+
+(deftest failed-summary-request-is-kept-in-history-test
+  (testing "kept when another tool ran: it may have changed files"
+    (let [request (concat summary-prompt
+                          [{:role "tool_call" :content {:id "call-2" :full-name "eca__write_file"}}
+                           {:role "tool_call_output" :content {:id "call-2" :full-name "eca__write_file"}}
+                           {:role "assistant" :content [{:type :text :text "Renamed it in b.clj"}]}])]
+      (is (= (into task-messages request) (fail-summary-request! request)))))
+
+  (testing "kept when the user sent a message meanwhile"
+    (let [request (concat summary-prompt
+                          [{:role "tool_call" :content {:id "compact-1" :full-name "eca__compact_chat"}}
+                           {:role "tool_call_output" :content {:id "compact-1" :full-name "eca__compact_chat"}}
+                           {:role "user" :content [{:type :text :text "Also rename rfqs"}] :content-id "steered"}
+                           {:role "assistant" :content [{:type :text :text "Summary as text"}]}])]
+      (is (= (into task-messages request) (fail-summary-request! request)))))
+
+  (testing "kept when a message of another prompt came in before the request's prompt"
+    (let [request (concat [{:role "user" :content [{:type :text :text "Unanswered prompt"}] :content-id "superseded"}]
+                          summary-prompt
+                          [{:role "assistant" :content [{:type :text :text "Summary as text"}]}])]
+      (is (= (into task-messages request) (fail-summary-request! request))))))
 
 (defn- db-with [usage model-caps]
   {:chats {chat-id {:usage usage}}
