@@ -2579,8 +2579,9 @@
                   (get-in (h/db) [:chats chat-id :messages]))
           "the failed compaction's prompt and calls are dropped from the history")
       (is (match? (m/embeds [{:role :system
-                              :content {:type :text :text #"Compaction failed"}}])
-                  (:chat-content-received (h/messages))))
+                              :content {:type :text :text #"^\n\nCompaction failed"}}])
+                  (:chat-content-received (h/messages)))
+          "not glued to the model's text")
       (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
 
 (deftest failed-compaction-at-turn-start-keeps-the-prompt-test
