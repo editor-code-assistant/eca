@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compaction copes better with models that skip `compact_chat`: clearer prompt, a retry for a blank summary, failed attempts dropped from history (keeping the user's prompt).
+
 ## 0.177.1
 
 - Security: the remote `GET /` no longer reveals the password on non-LAN hosts (e.g. Tailscale), letting anyone reaching it run commands; generated passwords are now 12 chars.
