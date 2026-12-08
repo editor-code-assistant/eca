@@ -261,7 +261,7 @@
         (drop-failed-summary-request! chat-ctx)
         (f.chat.lifecycle/send-content! chat-ctx :system
                                         {:type :text
-                                         :text "Compaction failed: the model did not submit a summary with `compact_chat`. The conversation was not compacted."})
+                                         :text "\n\nCompaction failed: the model did not submit a summary with `compact_chat`. The conversation was not compacted."})
         nil))))
 
 (defn ^:private summarize
