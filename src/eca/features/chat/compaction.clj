@@ -375,11 +375,13 @@
    turn goes on and its result is returned. Then the module answering
    `:chat/compact` compacts; the turn then resumes, unless it says
    `:resume? false`. Its answer may also be a request of the chat that
-   compacts it, `{:request {:prompt :done? :apply!}}`: the prompt, `(prompt
-   instructions all-tools)`, is sent under :auto-compacting?, so finishing it
-   does not end the turn; after tool calls `(done? chat-ctx)` says whether it
-   finished; the finish side-effect applies the compaction with `(apply!
-   chat-ctx trigger)` and the after-finish continuation resumes the task.
+   compacts it, `{:request {:prompt :done? :apply! :retry-prompt}}`: the prompt,
+   `(prompt instructions all-tools)`, is sent under :auto-compacting?, so
+   finishing it does not end the turn; after tool calls `(done? chat-ctx)`
+   says whether it finished; a response without them that leaves it not done
+   gets the optional `:retry-prompt` once; the finish side-effect applies the
+   compaction with `(apply! chat-ctx trigger)` and the after-finish
+   continuation resumes the task.
    `event-trigger` is the trigger compaction events report, e.g. :overflow.
    Returns nil when it took over the turn."
   [{:keys [db* chat-id] :as chat-ctx}
@@ -404,7 +406,7 @@
       (let [answer (compact-with-module! compact-ctx trigger instructions)]
         (cond
           (:request answer)
-          (let [{:keys [prompt done? apply!]} (:request answer)
+          (let [{:keys [prompt done? apply! retry-prompt]} (:request answer)
                 compact-prompt (prompt instructions all-tools)]
             (logger/info logger-tag "Compacting chat" {:chat-id chat-id :trigger trigger})
             (swap! db* assoc-in [:chats chat-id :auto-compacting?] true)
@@ -413,6 +415,7 @@
              :auto-compact
              (assoc chat-ctx
                     :compaction-done? done?
+                    :compaction-retry-prompt retry-prompt
                     :on-finished-side-effect #(compact-finished-side-effect! compact-ctx trigger apply!)
                     :on-after-finish! #(resume-after-compact! chat-ctx user-messages)))
             nil)

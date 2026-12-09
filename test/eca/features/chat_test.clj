@@ -2528,6 +2528,32 @@
       (is (nil? (get-in (h/db) [:chats chat-id :prompt-error])))
       (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
 
+(deftest compaction-retry-prompt-test
+  (testing "a reply without compact_chat gets the module's retry prompt once, then the summary is written and the task resumes"
+    (let [chat-id "compaction-retry-prompt-chat"
+          api-calls* (atom [])]
+      (repeated-auto-compact-prompt!
+       chat-id api-calls*
+       (fn [call-number {:keys [usage! read! compact! finish!]}]
+         (case call-number
+           ;; Original task: usage crosses the threshold, so the compaction takes over.
+           1 (do (usage! 800)
+                 (is (nil? (read! "call-1"))))
+           ;; Compaction prompt: the model replies with text.
+           2 (finish!)
+           ;; The retry prompt.
+           3 (compact! "compact-1")
+           ;; Resumed task.
+           4 (finish!))))
+      (is (= 4 (count @api-calls*)))
+      (is (match? [{:role "user" :content [{:type :text :text #"^Your reply was not an `eca__compact_chat` call"}]}]
+                  (nth @api-calls* 2)))
+      (is (= 1 (count (compact-markers chat-id))))
+      (is (match? [{:role "user" :content [{:type :text :text "Continue with the task. The previous user request was:"}]}
+                   {:role "user" :content [{:type :text :text "Long task"}]}]
+                  (nth @api-calls* 3)))
+      (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
+
 (deftest compact-chat-with-blank-summary-test
   (testing "a blank summary gets an error, the LLM sends it again and the task resumes"
     (let [chat-id "blank-compact-summary-chat"
@@ -2601,9 +2627,9 @@
                   :call-tool-mock steered-compact-call-tool-mock
                   :api-mock (repeated-auto-compact-api-mock api-calls* (fn [_ {:keys [finish!]}] (finish!)))}))
       (is (match? [{:role "user" :content "Summarize the chat."}]
-                  (last @api-calls*))
+                  (nth @api-calls* 1))
           "the second turn compacts first")
-      (is (= 2 (count @api-calls*)) "the prompt is not sent after the failed compaction")
+      (is (= 3 (count @api-calls*)) "after the retry, the prompt is not sent after the failed compaction")
       (is (match? [{:role "user" :content [{:type :text :text "Long task"}]}
                    {:role "assistant" :content [{:type :text :text "Done"}]}
                    {:role "user" :content [{:type :text :text "Fix X"}]}]
@@ -2848,14 +2874,17 @@
                 (on-tools-called [{:id "call-1"
                                    :full-name "eca__read_file"
                                    :arguments {"path" "/foo"}}]))
-            2 (do
-                (on-first-response-received)
-                (on-message-received {:type :text :text "A summary without the compact tool call."})
-                (on-message-received {:type :finish}))))}))
+            ;; the reply, then the reply to the retry prompt
+            (2 3) (do
+                    (on-first-response-received)
+                    (on-message-received {:type :text :text "A summary without the compact tool call."})
+                    (on-message-received {:type :finish}))))}))
     (let [messages (get-in (h/db) [:chats chat-id :messages])
           content (:chat-content-received (h/messages))]
-      (is (= 2 (count @api-calls*))
-          "the original task must not resume after a failed compaction")
+      (is (= 3 (count @api-calls*))
+          "the retry prompt goes once, and the original task must not resume after a failed compaction")
+      (is (match? [{:role "user" :content [{:type :text :text #"^Your reply was not an `eca__compact_chat` call"}]}]
+                  (nth @api-calls* 2)))
       (is (not-any? #(= "compact_marker" (:role %)) messages)
           "a textual response must not create a compact marker")
       (is (not-any? #(string/includes? (pr-str (:content %)) "stale summary") messages)

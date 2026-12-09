@@ -217,6 +217,10 @@
   [{:keys [db* chat-id]}]
   (get-in @db* [:chats chat-id :compact-done?]))
 
+(def ^:private retry-prompt
+  "What ECA sends once when the model's reply didn't submit the summary."
+  "Your reply was not an `eca__compact_chat` call, so it was discarded. Call `eca__compact_chat` now with the whole summary as its `summary` argument.")
+
 (defn ^:private message-text
   "The text a history message starts with."
   [{:keys [content]}]
@@ -224,7 +228,7 @@
 
 (defn ^:private summary-request-messages?
   "True if `messages` are only the summary request's own: its `prompt`, then
-   the model's text, reasoning and `compact_chat` calls."
+   the model's text, reasoning and `compact_chat` calls, and the retry prompt."
   [prompt messages]
   (let [[first-message & replies] messages]
     ;; by its text: a turn's prompt recorded after an early error shares its
@@ -232,10 +236,11 @@
     (and (string? prompt)
          (= "user" (:role first-message))
          (= prompt (message-text first-message))
-         (every? (fn [{:keys [role content]}]
+         (every? (fn [{:keys [role content] :as message}]
                    (case role
                      ("assistant" "reason") true
                      ("tool_call" "tool_call_output") (= "eca__compact_chat" (:full-name content))
+                     "user" (= retry-prompt (message-text message))
                      false))
                  replies))))
 
@@ -295,6 +300,8 @@
                          (swap! db* assoc-in [:chats chat-id :summary-request-prompt] prompt)
                          prompt))
              :done? summary-written?
+             ;; weak models often write the summary as a reply
+             :retry-prompt retry-prompt
              :apply! apply-summary!}})
 
 (def module

@@ -496,13 +496,14 @@
 
       ;; the module compacts with a request of the chat
       (:request answer)
-      (let [{:keys [prompt done? apply!]} (:request answer)
+      (let [{:keys [prompt done? apply! retry-prompt]} (:request answer)
             compact-prompt (prompt instructions all-tools)]
         (swap! db* assoc-in [:chats chat-id :compacting?] true)
         {:type :send-prompt
          ;; a compaction's prompt, not a user request for modules
          :compaction? true
          :compaction-done? done?
+         :compaction-retry-prompt retry-prompt
          :on-finished-side-effect #(let [{:keys [compacted? stop-turn?] :as result}
                                          (f.chat.compaction/complete-compaction! chat-ctx "manual" apply!)]
                                      (when stop-turn?

@@ -113,21 +113,40 @@
 (defn ^:private finish-response!
   "The response ended: its text goes to the history and the request
    finishes, or, when the response looks cut (premature, or an unclosed code
-   fence), the model is asked to go on (auto-continue)."
+   fence), the model is asked to go on (auto-continue). A compaction's
+   request that isn't done gets its module's retry prompt first, once."
   [{:keys [chat-ctx received-msgs* auto-continue-count* auto-continue-limit add-to-history!]} msg]
-  (let [{:keys [db* chat-id] :as chat-ctx} (assoc chat-ctx :auto-continue-count @auto-continue-count*)
+  (let [{:keys [db* chat-id compaction-retry-prompt] done? :compaction-done? :as chat-ctx}
+        (assoc chat-ctx :auto-continue-count @auto-continue-count*)
         response-text @received-msgs*
         stopping? (identical? :stopping (get-in @db* [:chats chat-id :status]))]
     (when-not (string/blank? response-text)
       (add-to-history! {:role "assistant"
                         :content [{:type :text :text response-text}]}))
-    (if (and (not stopping?)
-             (not (string/blank? response-text))
-             (or (:premature? msg)
-                 (truncated-response? response-text))
-             (< (:auto-continue-count chat-ctx 0) auto-continue-limit)
-             (not (or (:on-finished-side-effect chat-ctx)
-                      (:on-after-finish! chat-ctx))))
+    (cond
+      (and compaction-retry-prompt
+           ;; without done?, ECA can't tell the result is in
+           done?
+           (not stopping?)
+           (not (done? chat-ctx)))
+      (do
+        (logger/info logger-tag "Compaction not done after the response, sending the module's retry prompt"
+                     {:chat-id chat-id})
+        (f.chat.lifecycle/send-content! chat-ctx :system
+                                        {:type :progress :state :running
+                                         :text "Compaction not done, asking the model again..."})
+        (f.chat.recovery/continue-turn! chat-ctx
+                                        [(f.chat.recovery/user-message compaction-retry-prompt)]
+                                        :auto-compact
+                                        (dissoc chat-ctx :compaction-retry-prompt)))
+
+      (and (not stopping?)
+           (not (string/blank? response-text))
+           (or (:premature? msg)
+               (truncated-response? response-text))
+           (< (:auto-continue-count chat-ctx 0) auto-continue-limit)
+           (not (or (:on-finished-side-effect chat-ctx)
+                    (:on-after-finish! chat-ctx))))
       (do
         (logger/info logger-tag "Truncated or premature response detected, auto-continuing"
                      {:chat-id chat-id
@@ -143,6 +162,8 @@
                                         [(f.chat.recovery/user-message f.chat.recovery/interrupted-text)]
                                         :auto-continue
                                         (update chat-ctx :auto-continue-count (fnil inc 0))))
+
+      :else
       (f.chat.lifecycle/finish-chat-prompt!
        :idle
        (assoc-some chat-ctx :response (some-> response-text string/trim not-empty))))))

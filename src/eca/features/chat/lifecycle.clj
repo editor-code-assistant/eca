@@ -488,7 +488,7 @@
         ;; a request of its own: else a failed compaction's apply! runs again
         ;; when the follow-up finishes
         (on-follow-up follow-up-text (dissoc chat-ctx :on-finished-side-effect :on-after-finish!
-                                             :compaction? :compaction-done?)))
+                                             :compaction? :compaction-done? :compaction-retry-prompt)))
 
       (and (not (or follow-up-text stop-after-finish?)) on-after-finish!)
       (on-after-finish!))))

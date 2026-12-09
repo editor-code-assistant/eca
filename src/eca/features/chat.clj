@@ -118,7 +118,8 @@
                                                                :on-finished-side-effect on-finished-side-effect
                                                                :on-after-finish! on-after-finish!
                                                                :compaction? (:compaction? result)
-                                                               :compaction-done? (:compaction-done? result))))
+                                                               :compaction-done? (:compaction-done? result)
+                                                               :compaction-retry-prompt (:compaction-retry-prompt result))))
       ;; an MCP prompt's messages
       :send-messages (f.chat.turn/prompt-messages! (:messages result) source-type chat-ctx)
       ;; e.g. why an MCP prompt failed; unlike :chat-messages, the post-request hooks run
