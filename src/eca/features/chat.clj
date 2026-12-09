@@ -118,7 +118,8 @@
                                                                :on-finished-side-effect on-finished-side-effect
                                                                :on-after-finish! on-after-finish!
                                                                :compaction? (:compaction? result)
-                                                               :compaction-done? (:compaction-done? result))))
+                                                               :compaction-done? (:compaction-done? result)
+                                                               :compaction-retry-prompt (:compaction-retry-prompt result))))
       ;; an MCP prompt's messages
       :send-messages (f.chat.turn/prompt-messages! (:messages result) source-type chat-ctx)
       ;; e.g. why an MCP prompt failed; unlike :chat-messages, the post-request hooks run
@@ -658,7 +659,7 @@
                      :variant (get-in @db* [:chats chat-id :variant])}
                     db* messenger config metrics)))
         (when (identical? :running (get-in @db* [:chats chat-id :status]))
-          (if-let [command (f.chat.steer/steer-refused-command message @db* config)]
+          (if-let [command (f.chat.steer/steer-refused-command message @db* config chat-id)]
             (do
               (logger/info logger-tag "Steer message refused, command can't run while the prompt is running" {:chat-id chat-id :command command})
               (f.chat.lifecycle/send-content! {:chat-id chat-id

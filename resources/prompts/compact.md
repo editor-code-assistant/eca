@@ -96,4 +96,4 @@ An earlier summary appears in the history. You are writing its replacement. It i
 
 {{additionalUserInput}}
 
-Now you must call `eca__compact_chat` with the whole summary as its `summary` argument. A summary written as a reply is discarded.
+Your whole reply must be one `eca__compact_chat` call, with the whole summary as its `summary` argument. A summary written as a reply is discarded.

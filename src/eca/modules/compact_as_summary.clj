@@ -28,18 +28,17 @@
   (let [chat (get-in @db* [:chats chat-id])
         summary (shared/not-blank (get arguments "summary"))]
     (cond
-      (not (or (:compacting? chat) (:auto-compacting? chat)))
+      ;; only while this module's summary request runs; its start mark alone
+      ;; outlives a request an API error or a stop ended
+      (not (and (:summary-request-start chat)
+                (or (:compacting? chat) (:auto-compacting? chat))))
       (tools.util/single-text-content
        "Chat compaction is not active for this request. This tool is available only while chat compaction is in progress. To compact manually, the user must use the `/compact` command; compaction may also start automatically when context usage reaches the configured threshold."
        :error)
 
       summary
       (do
-        (swap! db* update-in [:chats chat-id]
-               assoc
-               :compacting? false
-               :last-summary summary
-               :compact-done? true)
+        (swap! db* update-in [:chats chat-id] assoc :last-summary summary :compact-done? true)
         (tools.util/single-text-content "Compacted successfully!"))
 
       (not (:blank-summary-retried? chat))
@@ -51,7 +50,7 @@
 
       :else
       (do
-        (swap! db* update-in [:chats chat-id] assoc :compacting? false :compact-done? true)
+        (swap! db* assoc-in [:chats chat-id :compact-done?] true)
         (tools.util/single-text-content "The summary is empty again, so the compaction failed." :error)))))
 
 (def definitions
@@ -126,14 +125,18 @@
   (when-let [percentage (auto-compact-threshold config agent context-limit)]
     {:auto-compact-percentage percentage}))
 
+(declare drop-failed-summary-request!)
+
 (defn ^:private compact-before-request
   "`:chat/before-request`: a chat already past the threshold at the user's
    request (resumed after a restart, a lowered threshold) compacts first;
-   one no longer past it drops the compaction asked for before. A summary
-   left from a compaction stopped before it was written goes."
+   one no longer past it drops the compaction asked for before. What a
+   compaction that broke off (an API error, a stop) left goes: its summary
+   and its request."
   [{:keys [db* config chat-id agent full-model] :as ctx} _event]
   (when (get-in @db* [:chats chat-id :compact-done?])
     (swap! db* update-in [:chats chat-id] dissoc :compact-done?))
+  (drop-failed-summary-request! ctx)
   (if (chat-past-threshold? chat-id agent full-model config @db*)
     (eca/request-compaction! ctx {:trigger :auto})
     (eca/cancel-compaction! ctx))
@@ -214,31 +217,46 @@
   [{:keys [db* chat-id]}]
   (get-in @db* [:chats chat-id :compact-done?]))
 
+(def ^:private retry-prompt
+  "What ECA sends once when the model's reply didn't submit the summary."
+  "Your reply was not an `eca__compact_chat` call, so it was discarded. Call `eca__compact_chat` now with the whole summary as its `summary` argument.")
+
+(defn ^:private message-text
+  "The text a history message starts with."
+  [{:keys [content]}]
+  (if (string? content) content (some-> content first :text)))
+
 (defn ^:private summary-request-messages?
-  "True if `messages` are only the summary request's own: its prompt, then
-   the model's text, reasoning and `compact_chat` calls."
-  [messages]
-  (let [[prompt replies] (split-with #(= "user" (:role %)) messages)]
-    ;; the request adds its prompt under one content id
-    (and (<= (count (distinct (map :content-id prompt))) 1)
-         (every? (fn [{:keys [role content]}]
+  "True if `messages` are only the summary request's own: its `prompt`, then
+   the model's text, reasoning and `compact_chat` calls, and the retry prompt."
+  [prompt messages]
+  (let [[first-message & replies] messages]
+    ;; by its text: a turn's prompt recorded after an early error shares its
+    ;; content id
+    (and (string? prompt)
+         (= "user" (:role first-message))
+         (= prompt (message-text first-message))
+         (every? (fn [{:keys [role content] :as message}]
                    (case role
                      ("assistant" "reason") true
                      ("tool_call" "tool_call_output") (= "eca__compact_chat" (:full-name content))
+                     "user" (= retry-prompt (message-text message))
                      false))
                  replies))))
 
 (defn ^:private drop-failed-summary-request!
-  "Cuts the history back to where the failed summary request started, so the
-   next compaction can't copy its reply. Keeps it when anything else came in
-   meanwhile, e.g. another tool's call or a user message."
+  "Cuts the history back to where a summary request that failed or broke off
+   started, so the next compaction can't copy its reply. Keeps it when
+   anything else came in meanwhile, e.g. another tool's call or a user
+   message."
   [{:keys [db* chat-id]}]
   (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
     (let [[old-db new-db] (swap-vals! db* update-in [:chats chat-id]
-                                      (fn [{:keys [messages summary-request-start] :as chat}]
-                                        (cond-> (dissoc chat :summary-request-start)
+                                      (fn [{:keys [messages summary-request-start summary-request-prompt] :as chat}]
+                                        (cond-> (dissoc chat :summary-request-start :summary-request-prompt)
                                           (and summary-request-start
-                                               (summary-request-messages? (drop summary-request-start messages)))
+                                               (summary-request-messages? summary-request-prompt
+                                                                          (drop summary-request-start messages)))
                                           (assoc :messages (into [] (take summary-request-start) messages)))))
           dropped (- (count (get-in old-db [:chats chat-id :messages]))
                      (count (get-in new-db [:chats chat-id :messages])))]
@@ -253,7 +271,8 @@
   (let [{:keys [compact-done? last-summary]} (get-in @db* [:chats chat-id])]
     (if (and compact-done? (string? last-summary))
       (do
-        (swap! db* update-in [:chats chat-id] dissoc :compact-done? :blank-summary-retried? :summary-request-start)
+        (swap! db* update-in [:chats chat-id] dissoc :compact-done? :blank-summary-retried?
+               :summary-request-start :summary-request-prompt)
         (write-summary! chat-ctx (= "auto" trigger))
         last-summary)
       (do
@@ -267,15 +286,22 @@
 (defn ^:private summarize
   "`:chat/compact`: the summary is a request of the chat, where the chat
    model writes it with `compact_chat`."
-  [{:keys [db* chat-id config agent]} _event]
+  [{:keys [db* chat-id config agent] :as ctx} _event]
+  ;; a request that broke off (an API error, a stop) never got to apply!
+  (drop-failed-summary-request! ctx)
   (swap! db* update-in [:chats chat-id]
          #(-> %
               (dissoc :last-summary :compact-done? :blank-summary-retried?)
               ;; for drop-failed-summary-request!
               (assoc :summary-request-start (count (:messages %)))))
   {:request {:prompt (fn [instructions all-tools]
-                       (compact-prompt instructions all-tools agent config @db*))
+                       (let [prompt (compact-prompt instructions all-tools agent config @db*)]
+                         ;; for drop-failed-summary-request!
+                         (swap! db* assoc-in [:chats chat-id :summary-request-prompt] prompt)
+                         prompt))
              :done? summary-written?
+             ;; weak models often write the summary as a reply
+             :retry-prompt retry-prompt
              :apply! apply-summary!}})
 
 (def module

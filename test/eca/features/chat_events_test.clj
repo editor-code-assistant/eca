@@ -106,7 +106,7 @@
           (reset! events* [])
           (reset! hooks* [])
           (let [{:keys [requests]} (prompt! {:message "/compact" :chat-id chat-id})]
-            (is (= 1 (count requests)) "the summary request was sent")
+            (is (= 2 (count requests)) "the summary request, then its retry after the text reply")
             (is (not (string/includes? (request-text (first requests)) "Notes index.")))
             (is (empty? @events*))
             (is (= [[:preRequest "guard"]] @hooks*) "the preRequest hooks still run, as before modules")
@@ -116,6 +116,30 @@
             (let [{:keys [requests]} (prompt! {:message "go on" :chat-id chat-id})]
               (is (string/includes? (request-text (first requests)) "Notes index."))
               (is (= 1 (count @events*))))))))))
+
+(deftest compaction-from-a-text-reply-test
+  (testing "a module that takes the summary from the reply gets no retry"
+    (with-module! {:chat/compact (fn [ctx _]
+                                   {:request {:prompt (constantly "Summarize the chat as text.")
+                                              :done? (constantly false)
+                                              :apply! (fn [_ _]
+                                                        (eca/checkpoint! ctx {:messages [{:role "user" :content "ok"}]})
+                                                        "ok")}})})
+    (let [{:keys [chat-id]} (prompt! {:message "hi"})
+          {:keys [requests]} (prompt! {:message "/compact" :chat-id chat-id})]
+      (is (= 1 (count requests)))
+      (is (some #(= "compact_marker" (:role %)) (get-in (h/db) [:chats chat-id :messages])))))
+  (testing "nor one that gives a retry prompt without done?: ECA can't tell the result is in"
+    (h/reset-messenger!)
+    (with-module! {:chat/compact (fn [ctx _]
+                                   {:request {:prompt (constantly "Summarize the chat as text.")
+                                              :retry-prompt "Call the tool."
+                                              :apply! (fn [_ _]
+                                                        (eca/checkpoint! ctx {:messages [{:role "user" :content "ok"}]})
+                                                        "ok")}})})
+    (let [{:keys [chat-id]} (prompt! {:message "hi"})
+          {:keys [requests]} (prompt! {:message "/compact" :chat-id chat-id})]
+      (is (= 1 (count requests))))))
 
 (deftest chat-started-test
   (testing "the first prompt of a chat starts it, with the module's context"
