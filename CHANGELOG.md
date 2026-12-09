@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Compaction copes with models that skip `compact_chat`: one retry after a reply without it or with a blank summary; failed or broken-off attempts are dropped from history.
-- Compaction prompt: weak models skip `compact_chat` far less (38% to 2% in replays with Qwen); `/compact` without input no longer adds an empty instruction.
+- Compaction prompt: weak models skip `compact_chat` far less; `/compact` without input no longer adds an empty instruction.
 - Modules: a `:chat/compact` `{:request ..}` may give a `:retry-prompt`; a chat it compacted with `/compact` can compact again (it stayed marked as compacting).
 
 ## 0.177.1
