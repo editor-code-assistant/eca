@@ -21,7 +21,7 @@ Look at the start of the conversation above. If it already contains an earlier h
 
 ## Output
 
-Call `eca__compact_chat` with the whole summary as its `summary` argument. Write nothing to the user. Do not offer to compact again in the future. Ignore the tool result.
+Respond only by calling `eca__compact_chat` with the whole summary as its `summary` argument.
 
 The summary must begin with exactly this block, then the sections that follow:
 
@@ -96,4 +96,4 @@ An earlier summary appears in the history. You are writing its replacement. It i
 
 {{additionalUserInput}}
 
-Now call `eca__compact_chat` with the whole summary as its `summary` argument. A summary written as a reply is discarded.
+Now you must call `eca__compact_chat` with the whole summary as its `summary` argument. A summary written as a reply is discarded.

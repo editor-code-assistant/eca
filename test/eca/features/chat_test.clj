@@ -2600,8 +2600,7 @@
                  {:all-tools-mock (constantly steered-compact-tools)
                   :call-tool-mock steered-compact-call-tool-mock
                   :api-mock (repeated-auto-compact-api-mock api-calls* (fn [_ {:keys [finish!]}] (finish!)))}))
-      (is (match? [{:role "user" :content "Compact the chat as the following instructions say:"}
-                   {:role "user" :content string?}]
+      (is (match? [{:role "user" :content "Summarize the chat."}]
                   (last @api-calls*))
           "the second turn compacts first")
       (is (= 2 (count @api-calls*)) "the prompt is not sent after the failed compaction")
@@ -2785,8 +2784,7 @@
       (is (= {:trigger "manual" :custom-instructions "Keep only the rename details"}
              @pre-compact-hook-args*)
           "preCompact hooks run as a manual compaction with the steered instructions")
-      (is (match? [{:role "user" :content "Compact the chat as the following instructions say:"}
-                   {:role "user" :content #(string/includes? % "Keep only the rename details")}]
+      (is (match? [{:role "user" :content #(string/includes? % "Keep only the rename details")}]
                   (second @api-calls*))
           "the compact prompt carries the steered instructions")
       (is (match? [{:role "user" :content [{:type :text :text "Continue with the task. The previous user request was:"}]}
@@ -2804,8 +2802,6 @@
                                          {:role "assistant" :content [{:type :text :text "Reading"}]}
                                          {:role "tool_call" :content {:id "call-1"}}
                                          {:role "tool_call_output" :content {:id "call-1"}}
-                                         {:role "user" :content "Compact the chat as the following instructions say:"
-                                          :content-id (get-in steer-echo [:content :content-id])}
                                          {:role "user" :content-id (get-in steer-echo [:content :content-id])}
                                          {:role "tool_call" :content {:id "compact-1"}}
                                          {:role "tool_call_output" :content {:id "compact-1"}}
