@@ -186,6 +186,17 @@
       (is (nil? (get-in @(:db* ctx) [:chats chat-id :auto-compacting?])))
       (is (nil? (get-in @(:db* ctx) [:chats chat-id :compacting?])))))
 
+  (testing "the follow-up's request leaves out the finished request's finish and compaction"
+    (let [follow-up-ctx* (atom nil)]
+      (#'f.chat.lifecycle/dispatch-finish-callbacks!
+       (dispatch-ctx (atom []) {:compaction? true
+                                :compaction-done? (constantly false)
+                                :on-follow-up (fn [_ ctx] (reset! follow-up-ctx* ctx))})
+       {:follow-up-text "do more"})
+      (is (= chat-id (:chat-id @follow-up-ctx*)))
+      (is (empty? (select-keys @follow-up-ctx* [:on-finished-side-effect :on-after-finish!
+                                                :compaction? :compaction-done?])))))
+
   (testing "stop-turn? takes precedence over follow-up text"
     (let [calls* (atom [])]
       (#'f.chat.lifecycle/dispatch-finish-callbacks! (dispatch-ctx calls* {})

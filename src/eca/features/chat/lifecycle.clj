@@ -485,7 +485,10 @@
       (do
         (swap! db* update-in [:chats chat-id] dissoc :auto-compacting? :continuing? :compacting?)
         (swap! db* assoc-in [:chats chat-id :follow-up-active?] true)
-        (on-follow-up follow-up-text chat-ctx))
+        ;; a request of its own: else a failed compaction's apply! runs again
+        ;; when the follow-up finishes
+        (on-follow-up follow-up-text (dissoc chat-ctx :on-finished-side-effect :on-after-finish!
+                                             :compaction? :compaction-done?)))
 
       (and (not (or follow-up-text stop-after-finish?)) on-after-finish!)
       (on-after-finish!))))
