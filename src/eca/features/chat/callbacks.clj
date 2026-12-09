@@ -269,12 +269,18 @@
       ;; with its instructions, then the task resumes. Checked before the
       ;; threshold so the chat is not compacted twice. #600
       (if-let [{:keys [custom-instructions content-id]} (f.chat.steer/consume-steered-compact! chat-id db* chat-ctx)]
-        (f.chat.compaction/trigger-compact! (assoc chat-ctx :user-content-id content-id)
-                                            tc-all-tools
-                                            tc-user-messages
-                                            {:trigger "manual"
-                                             :custom-instructions custom-instructions
-                                             :on-blocked continue-round})
+        (if (:compaction-done? chat-ctx)
+          ;; steered before this compaction started: nested, it would abandon it
+          (do (f.chat.lifecycle/send-content! chat-ctx :system
+                                              {:type :text
+                                               :text "`/compact` can't run while the chat is working; run it after the current turn finishes.\n"})
+              (continue-round))
+          (f.chat.compaction/trigger-compact! (assoc chat-ctx :user-content-id content-id)
+                                              tc-all-tools
+                                              tc-user-messages
+                                              {:trigger "manual"
+                                               :custom-instructions custom-instructions
+                                               :on-blocked continue-round}))
         (do
           ;; Other steered native commands safe to run mid-turn execute here
           ;; and the task resumes, so the LLM never sees them as text. #610

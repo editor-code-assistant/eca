@@ -659,7 +659,7 @@
                      :variant (get-in @db* [:chats chat-id :variant])}
                     db* messenger config metrics)))
         (when (identical? :running (get-in @db* [:chats chat-id :status]))
-          (if-let [command (f.chat.steer/steer-refused-command message @db* config)]
+          (if-let [command (f.chat.steer/steer-refused-command message @db* config chat-id)]
             (do
               (logger/info logger-tag "Steer message refused, command can't run while the prompt is running" {:chat-id chat-id :command command})
               (f.chat.lifecycle/send-content! {:chat-id chat-id
