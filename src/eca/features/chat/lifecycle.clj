@@ -523,8 +523,12 @@
    Skips postRequest hooks and strips finish side-effect callbacks so no
    postRequest / followUp / continuation fires — the turn ends cleanly and the
    user can start a new prompt. Use this for every hook turn-stop so they behave
-   consistently (preRequest, preToolCall, postToolCall, ...)."
-  [status chat-ctx]
+   consistently (preRequest, preToolCall, postToolCall, ...). A compaction it
+   halts ends too."
+  [status {:keys [db* chat-id prompt-id] :as chat-ctx}]
+  ;; the stripped finish callbacks would clear them; not a superseded request's
+  (when-not (and prompt-id (not= prompt-id (get-in @db* [:chats chat-id :prompt-id])))
+    (swap! db* update-in [:chats chat-id] dissoc :auto-compacting? :compacting?))
   (finish-chat-prompt! status
                        (-> chat-ctx
                            (assoc :skip-post-request-hooks? true)

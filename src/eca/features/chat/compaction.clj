@@ -164,21 +164,21 @@
 
 (defn complete-compaction!
   "Once the request of a compaction (see `trigger-compact!`) finished: the
-   module's `apply!` writes the checkpoint and returns the summary, then
-   `run-after-compact!` runs with it; nil from `apply!` means the compaction
-   failed. Returns `{:compacted? :stop-turn? :stop-reason :ended-by}`, and
-   `:stop-after-finish?` when it failed."
+   chat stops compacting, the module's `apply!` writes the checkpoint and
+   returns the summary, then `run-after-compact!` runs with it; nil from
+   `apply!` means the compaction failed. Returns `{:compacted? :stop-turn?
+   :stop-reason :ended-by}`, and `:stop-after-finish?` when it failed."
   [{:keys [db* chat-id] :as chat-ctx} trigger apply!]
+  ;; else a chat compacted with /compact refuses later compactions
+  (swap! db* update-in [:chats chat-id] dissoc :auto-compacting? :compacting?)
   (if-let [summary (apply! chat-ctx trigger)]
     (do
       (when-let [{:keys [marker messages]} (last-checkpoint (get-in @db* [:chats chat-id :messages]))]
         (f.chat.lifecycle/emit-messages-added! chat-ctx (cons marker messages)))
       (assoc (run-after-compact! chat-ctx trigger summary)
              :compacted? true))
-    (do
-      (swap! db* update-in [:chats chat-id] dissoc :auto-compacting? :compacting?)
-      {:compacted? false
-       :stop-after-finish? true})))
+    {:compacted? false
+     :stop-after-finish? true}))
 
 (defn ^:private checkpoint-message
   "A message given to `write-checkpoint!` as the history keeps it, or nil

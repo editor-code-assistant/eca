@@ -54,6 +54,19 @@
                                           (string/includes? % "The conversation was not compacted."))}}]
                   (:chat-content-received (h/messages)))))))
 
+(deftest compact-command-success-stops-compacting-test
+  (testing "a /compact that got its summary leaves the chat free to compact again"
+    (h/reset-components!)
+    (h/config! {:prompts {:compact "Summarize the chat."}})
+    (let [chat-id "compact-command-success-chat"
+          db* (h/db*)]
+      (swap! db* assoc-in [:chats chat-id] {:id chat-id :messages []})
+      (let [{:keys [on-finished-side-effect]} (f.commands/handle-command! "compact" [] (command-context chat-id))]
+        ;; what the module's tool stores when the summary arrives
+        (swap! db* update-in [:chats chat-id] assoc :compact-done? true :last-summary "The summary")
+        (is (match? {:stop-after-finish? false} (on-finished-side-effect)))
+        (is (nil? (get-in @db* [:chats chat-id :compacting?])))))))
+
 (deftest prompt-show-text-test
   (testing "uses compact section headings and omits the /prompt-show command itself"
     (let [result (#'m.core/prompt-show-text

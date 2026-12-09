@@ -35,11 +35,7 @@
 
       summary
       (do
-        (swap! db* update-in [:chats chat-id]
-               assoc
-               :compacting? false
-               :last-summary summary
-               :compact-done? true)
+        (swap! db* update-in [:chats chat-id] assoc :last-summary summary :compact-done? true)
         (tools.util/single-text-content "Compacted successfully!"))
 
       (not (:blank-summary-retried? chat))
@@ -51,7 +47,7 @@
 
       :else
       (do
-        (swap! db* update-in [:chats chat-id] assoc :compacting? false :compact-done? true)
+        (swap! db* assoc-in [:chats chat-id :compact-done?] true)
         (tools.util/single-text-content "The summary is empty again, so the compaction failed." :error)))))
 
 (def definitions

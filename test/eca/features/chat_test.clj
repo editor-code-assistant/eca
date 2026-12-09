@@ -2912,6 +2912,8 @@
                   @continuation*)
           "the LLM loop continues with the tool results instead of ending the turn")
       (is (nil? (get-in (h/db) [:chats chat-id :compact-done?])))
+      (is (nil? (get-in (h/db) [:chats chat-id :compacting?]))
+          "the stopped /compact no longer blocks compactions")
       (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
 
 (deftest steered-compact-blocked-by-hook-test

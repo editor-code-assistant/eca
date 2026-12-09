@@ -30,8 +30,6 @@
         
         (testing "updates database state correctly"
           (let [chat-state (get-in @db* [:chats chat-id])]
-            (is (= false (:compacting? chat-state))
-                "Should set compacting? to false")
             (is (= test-summary (:last-summary chat-state))
                 "Should save the summary as last-summary")
             (is (= true (:compact-done? chat-state))

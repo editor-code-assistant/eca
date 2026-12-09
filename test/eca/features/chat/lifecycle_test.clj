@@ -218,6 +218,7 @@
         (f.chat.lifecycle/finish-chat-prompt-stopped!
          :idle
          {:chat-id "c1"
+          :db* (atom {:chats {"c1" {}}})
           :skip-post-request-hooks? false
           :on-finished-side-effect (fn [])
           :on-after-finish! (fn [])
