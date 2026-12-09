@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Compaction copes better with models that skip `compact_chat`: clearer prompt, a retry for a blank summary, failed attempts dropped from history (keeping the user's prompt).
+- Compaction prompt: weak models skip `compact_chat` far less (38% to 2% in replays with Qwen); `/compact` without input no longer adds an empty instruction.
 
 ## 0.177.1
 

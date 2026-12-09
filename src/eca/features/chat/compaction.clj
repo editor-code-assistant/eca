@@ -78,12 +78,12 @@
   "Runs the `:chat/before-compact` event, the preCompact shell hooks last
    (4.17). Returns `{:blocked? :stop-turn? :reason :ended-by :instructions}`:
    a `:block` skips the compaction, a `:stop` ends the turn too, `:ended-by`
-   says who did, and `:instructions` are what the handlers left."
+   says who did, and `:instructions` are what the handlers left, nil when blank."
   [chat-ctx trigger instructions]
   (let [event (events/emit! chat-ctx :chat/before-compact
                             (f.chat.lifecycle/chat-event chat-ctx {:trigger (compact-event-trigger chat-ctx trigger)
                                                                    :instructions (shared/not-blank instructions)}))
-        instructions (if (string? (:instructions event)) (:instructions event) instructions)]
+        instructions (shared/not-blank (if (string? (:instructions event)) (:instructions event) instructions))]
     (cond
       (contains? event :stop)
       {:blocked? true :stop-turn? true :reason (shared/not-blank (:stop event)) :ended-by (f.chat.lifecycle/ended-by event)
@@ -405,13 +405,11 @@
         (cond
           (:request answer)
           (let [{:keys [prompt done? apply!]} (:request answer)
-                compact-prompt (prompt (shared/not-blank instructions) all-tools)]
+                compact-prompt (prompt instructions all-tools)]
             (logger/info logger-tag "Compacting chat" {:chat-id chat-id :trigger trigger})
             (swap! db* assoc-in [:chats chat-id :auto-compacting?] true)
             ((:continue-turn-fn chat-ctx)
-             ;; not "template": weak models then write the summary as a reply
-             [{:role "user" :content "Compact the chat as the following instructions say:"}
-              {:role "user" :content compact-prompt}]
+             [{:role "user" :content compact-prompt}]
              :auto-compact
              (assoc chat-ctx
                     :compaction-done? done?

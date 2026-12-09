@@ -111,8 +111,7 @@
    {:role "tool_call_output" :content {:id "call-1" :full-name "eca__read_file"}}])
 
 (def ^:private summary-prompt
-  [{:role "user" :content "Compact the chat as the following instructions say:" :content-id "task"}
-   {:role "user" :content "Summarize the chat." :content-id "task"}])
+  [{:role "user" :content "Summarize the chat." :content-id "task"}])
 
 (defn ^:private fail-summary-request!
   "Runs a summary request that adds `request-messages` and fails. Returns the

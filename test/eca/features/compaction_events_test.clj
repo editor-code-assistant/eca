@@ -158,6 +158,11 @@
       (is (string/includes? prompt "summarization: keep the plan."))
       (is (match? [[:chat/before-compact {:instructions "focus"}]] @events*)))))
 
+(deftest compact-command-without-instructions-test
+  (testing "/compact without arguments adds no instructions to the prompt"
+    (setup-chat!)
+    (is (= "Summarize. " (:prompt (f.commands/handle-command! "compact" [] (ctx)))))))
+
 (deftest built-in-compaction-test
   (testing "the built-in summary sends :chat/after-compact too, and a module may stop the turn there"
     (setup-chat!)
