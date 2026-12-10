@@ -156,6 +156,7 @@
                                                   {:variants {"low" {:a 1} "medium" {:a 2} "high" {:a 3}}}}}}
                 :agent {"custom" {:defaultModel "anthropic/claude-sonnet-4-5"
                                   :variant "medium"}}})
+    (swap! (h/db*) assoc :models {"anthropic/claude-sonnet-4-5" {}})
 
     (handlers/chat-selected-agent-changed (h/components)
                                           {:agent "custom"})
@@ -167,7 +168,9 @@
 
   (testing "Switching to agent with defaultModel without variants sends empty variants"
     (h/reset-components!)
-    (h/config! {:agent {"custom" {:defaultModel "openai/gpt-4.1"}}})
+    (h/config! {:providers {"openai" {:models {"gpt-4.1" {}}}}
+                :agent {"custom" {:defaultModel "openai/gpt-4.1"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
 
     (handlers/chat-selected-agent-changed (h/components)
                                           {:agent "custom"})
@@ -181,6 +184,7 @@
     (h/reset-components!)
     (h/config! {:defaultModel "claude-opus-4"
                 :agent {"plan" {}}})
+    (swap! (h/db*) assoc :models {"claude-opus-4" {}})
     (handlers/chat-selected-agent-changed (h/components)
                                           {:agent "plan"})
     (is (match? {:config-updated [{:chat {:select-model "claude-opus-4"}}]
@@ -205,6 +209,7 @@
   (testing "Switching to undefined agent uses defaults"
     (h/reset-components!)
     (h/config! {:defaultModel "fallback-model"})
+    (swap! (h/db*) assoc :models {"fallback-model" {}})
     (handlers/chat-selected-agent-changed (h/components)
                                           {:agent "nonexistent"})
     (is (match? {:config-updated [{:chat {:select-model "fallback-model"}}]
@@ -213,11 +218,13 @@
 
   (testing "Backward compat: accepts 'behavior' param"
     (h/reset-components!)
-    (h/config! {:agent {"custom" {:defaultModel "gpt-4.1"}}})
+    (h/config! {:providers {"openai" {:models {"gpt-4.1" {}}}}
+                :agent {"custom" {:defaultModel "openai/gpt-4.1"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
 
     (handlers/chat-selected-agent-changed (h/components)
                                           {:behavior "custom"})
-    (is (match? {:config-updated [{:chat {:select-model "gpt-4.1"}}]
+    (is (match? {:config-updated [{:chat {:select-model "openai/gpt-4.1"}}]
                  :tool-server-update [{}]}
                 (h/messages)))))
 
@@ -542,6 +549,7 @@
     (h/reset-components!)
     (h/config! {:providers {"openai" {:models {"gpt-4.1" {:variants {"low" {:a 1} "high" {:a 2}}}}}}
                 :agent {"plan" {:defaultModel "openai/gpt-4.1" :variant "high"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
     (swap! (h/db*) assoc :chats {"c1" {:id "c1"} "c2" {:id "c2"}})
     (handlers/chat-selected-agent-changed
      (h/components)
@@ -562,7 +570,9 @@
   (testing "Without chat-id, the legacy session-wide path is used
             (no :chat-id in payload, no per-chat persistence)"
     (h/reset-components!)
-    (h/config! {:agent {"plan" {:defaultModel "openai/gpt-4.1"}}})
+    (h/config! {:providers {"openai" {:models {"gpt-4.1" {}}}}
+                :agent {"plan" {:defaultModel "openai/gpt-4.1"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
     (swap! (h/db*) assoc :chats {"c1" {:id "c1"}})
     (handlers/chat-selected-agent-changed
      (h/components)
@@ -574,7 +584,9 @@
 
   (testing "Unknown chat-id falls through to legacy session-wide path"
     (h/reset-components!)
-    (h/config! {:agent {"plan" {:defaultModel "openai/gpt-4.1"}}})
+    (h/config! {:providers {"openai" {:models {"gpt-4.1" {}}}}
+                :agent {"plan" {:defaultModel "openai/gpt-4.1"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
     (handlers/chat-selected-agent-changed
      (h/components)
      {:chat-id "ghost-chat" :agent "plan"})
@@ -582,24 +594,31 @@
     (let [[broadcast] (:config-updated (h/messages))]
       (is (nil? (:chat-id broadcast)))))
 
-  (testing "Per-chat agent change does not mutate other chats' :agent / :model"
+  (testing "Per-chat agent change does not mutate other chats' :agent / :model
+            (bare aliases resolve within each chat's own provider)"
     (h/reset-components!)
-    (h/config! {:agent {"plan" {:defaultModel "openai/gpt-4.1"}
-                        "code" {:defaultModel "anthropic/claude-sonnet-4-5"}}})
-    (swap! (h/db*) assoc :chats {"c1" {:id "c1" :agent "code" :model "anthropic/claude-sonnet-4-5"}
-                                 "c2" {:id "c2" :agent "code" :model "anthropic/claude-sonnet-4-5"}})
+    (h/config! {:providers {"openai" {:models {"code-model" {} "plan-model" {}}}
+                            "anthropic" {:models {"code-model" {}}}}
+                :agent {"plan" {:defaultModel "plan-model"}
+                        "code" {:defaultModel "code-model"}}})
+    (swap! (h/db*) assoc :models {"openai/code-model" {} "openai/plan-model" {}
+                                  "anthropic/code-model" {}})
+    (swap! (h/db*) assoc :chats {"c1" {:id "c1" :agent "code" :model "openai/code-model"}
+                                 "c2" {:id "c2" :agent "code" :model "anthropic/code-model"}})
     (handlers/chat-selected-agent-changed
      (h/components)
      {:chat-id "c1" :agent "plan"})
     (is (= "plan" (get-in (h/db) [:chats "c1" :agent])))
-    (is (= "anthropic/claude-sonnet-4-5" (get-in (h/db) [:chats "c1" :model]))
-        "established model is kept when switching agent")
+    (is (= "openai/plan-model" (get-in (h/db) [:chats "c1" :model]))
+        "the agent's bare alias resolves within c1's own provider")
     (is (= "code" (get-in (h/db) [:chats "c2" :agent])))
-    (is (= "anthropic/claude-sonnet-4-5" (get-in (h/db) [:chats "c2" :model]))))
+    (is (= "anthropic/code-model" (get-in (h/db) [:chats "c2" :model]))))
 
   (testing "Tool-server-update is emitted in both legacy and per-chat paths"
     (h/reset-components!)
-    (h/config! {:agent {"plan" {:defaultModel "openai/gpt-4.1"}}})
+    (h/config! {:providers {"openai" {:models {"gpt-4.1" {}}}}
+                :agent {"plan" {:defaultModel "openai/gpt-4.1"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
     (swap! (h/db*) assoc :chats {"c1" {:id "c1"}})
     (handlers/chat-selected-agent-changed (h/components) {:chat-id "c1" :agent "plan"})
     (is (= 1 (count (:tool-server-update (h/messages)))))
@@ -615,6 +634,7 @@
     (h/config! {:providers {"openai" {:models {"gpt-4.1"
                                                {:variants {"low" {:a 1} "high" {:a 2}}}}}}
                 :agent {"plan" {:defaultModel "openai/gpt-4.1"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
     (swap! (h/db*) assoc :chats {"c1" {:id "c1" :variant "low"}})
     (handlers/chat-selected-agent-changed
      (h/components)
@@ -633,6 +653,7 @@
     (h/config! {:providers {"openai" {:models {"gpt-4.1"
                                                {:variants {"low" {:a 1} "high" {:a 2}}}}}}
                 :agent {"plan" {:defaultModel "openai/gpt-4.1" :variant "high"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
     (swap! (h/db*) assoc :chats {"c1" {:id "c1" :variant "low"}})
     (handlers/chat-selected-agent-changed
      (h/components)
@@ -648,6 +669,7 @@
     (h/config! {:providers {"openai" {:models {"gpt-4.1"
                                                {:variants {"low" {:a 1} "high" {:a 2}}}}}}
                 :agent {"plan" {:defaultModel "openai/gpt-4.1"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
     ;; Chat had `:variant "max"` (e.g. from a prior model); not in new model's variants.
     (swap! (h/db*) assoc :chats {"c1" {:id "c1" :variant "max"}})
     (handlers/chat-selected-agent-changed
@@ -659,31 +681,74 @@
                 (h/messages)))))
 
 (deftest chat-selected-agent-changed-keeps-established-model-test
-  (testing "Chat with an established :model keeps it when switching agent;
-            variants are computed for the kept model and the agent's variant
-            applies when valid for it"
+  (testing "The chat keeps its model when the agent's defaultModel is a bare
+            alias unknown to the chat's provider (variants are computed for the
+            kept model and the agent's variant applies when valid for it)"
     (h/reset-components!)
     (h/config! {:providers {"openai" {:models {"gpt-4.1"
-                                               {:variants {"low" {:a 1} "high" {:a 2}}}}}}
-                :agent {"plan" {:defaultModel "anthropic/claude-sonnet-4-5" :variant "high"}}})
+                                               {:variants {"low" {:a 1} "high" {:a 2}}}}}
+                            "anthropic" {:models {"plan-model" {}}}}
+                :agent {"plan" {:defaultModel "plan-model" :variant "high"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {} "anthropic/plan-model" {}})
     (swap! (h/db*) assoc :chats {"c1" {:id "c1" :agent "code" :model "openai/gpt-4.1" :variant "low"}})
     (handlers/chat-selected-agent-changed
      (h/components)
      {:chat-id "c1" :agent "plan"})
     (is (= "plan" (get-in (h/db) [:chats "c1" :agent])))
     (is (= "openai/gpt-4.1" (get-in (h/db) [:chats "c1" :model]))
-        "started chat's model is not reset to the agent's defaultModel")
+        "the alias cannot resolve within the chat's provider, so the model is kept
+         (no silent provider jump)")
     (is (match? {:config-updated [{:chat-id "c1"
                                    :chat {:select-model "openai/gpt-4.1"
                                           :variants ["high" "low"]
                                           :select-variant "high"}}]}
                 (h/messages))))
 
-  (testing "Agent variant invalid for the kept model → chat's variant is preserved"
+  (testing "The model re-aims within the chat's provider when the agent's
+            defaultModel is a bare alias known to that provider"
+    (h/reset-components!)
+    (h/config! {:providers {"openai" {:models {"gpt-4.1" {}
+                                               "gpt-4.1-mini" {}}}}
+                :agent {"plan" {:defaultModel "gpt-4.1-mini"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {} "openai/gpt-4.1-mini" {}})
+    (swap! (h/db*) assoc :chats {"c1" {:id "c1" :agent "code" :model "openai/gpt-4.1"}})
+    (handlers/chat-selected-agent-changed
+     (h/components)
+     {:chat-id "c1" :agent "plan"})
+    (is (= "openai/gpt-4.1-mini" (get-in (h/db) [:chats "c1" :model]))
+        "same provider, just the agent's preferred model")
+    (is (match? {:config-updated [{:chat-id "c1"
+                                   :chat {:select-model "openai/gpt-4.1-mini"
+                                          :variants []
+                                          :select-variant nil}}]}
+                (h/messages))))
+
+  (testing "A full provider-qualified defaultModel is applied even when it
+            crosses providers (an explicit provider switch)"
+    (h/reset-components!)
+    (h/config! {:providers {"openai" {:models {"gpt-4.1" {}}}
+                            "anthropic" {:models {"claude-sonnet-4-5" {}}}}
+                :agent {"plan" {:defaultModel "anthropic/claude-sonnet-4-5"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {} "anthropic/claude-sonnet-4-5" {}})
+    (swap! (h/db*) assoc :chats {"c1" {:id "c1" :agent "code" :model "openai/gpt-4.1" :variant "low"}})
+    (handlers/chat-selected-agent-changed
+     (h/components)
+     {:chat-id "c1" :agent "plan"})
+    (is (= "anthropic/claude-sonnet-4-5" (get-in (h/db) [:chats "c1" :model])))
+    (is (match? {:config-updated [{:chat-id "c1"
+                                   :chat {:select-model "anthropic/claude-sonnet-4-5"
+                                          :variants []
+                                          :select-variant nil}}]}
+                (h/messages))))
+
+  (testing "The chat keeps its model and its variant when the agent's
+            defaultModel cannot resolve, even when the agent's variant is
+            invalid for it"
     (h/reset-components!)
     (h/config! {:providers {"openai" {:models {"gpt-4.1"
                                                {:variants {"low" {:a 1} "high" {:a 2}}}}}}
-                :agent {"plan" {:defaultModel "anthropic/claude-sonnet-4-5" :variant "max"}}})
+                :agent {"plan" {:defaultModel "plan-model" :variant "max"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {}})
     (swap! (h/db*) assoc :chats {"c1" {:id "c1" :model "openai/gpt-4.1" :variant "low"}})
     (handlers/chat-selected-agent-changed
      (h/components)
@@ -694,7 +759,102 @@
                                    :chat {:select-model "openai/gpt-4.1"
                                           :variants ["high" "low"]
                                           :select-variant "low"}}]}
+                (h/messages))))
+
+  (testing "An agent without defaultModel never moves an established chat's
+            model, not even to the global defaultModel"
+    (h/reset-components!)
+    (h/config! {:defaultModel "openai/plan-model"
+                :providers {"openai" {:models {"plan-model" {} "code-model" {}}}
+                            "work-hosted" {:models {"plan-model" {}}}}
+                :agent {"plan" {:defaultModel "plan-model"}
+                        "code" {}}})
+    (swap! (h/db*) assoc :models {"openai/plan-model" {} "openai/code-model" {}
+                                  "work-hosted/plan-model" {}})
+    (swap! (h/db*) assoc :chats {"c1" {:id "c1" :agent "plan" :model "work-hosted/plan-model"}})
+    (handlers/chat-selected-agent-changed
+     (h/components)
+     {:chat-id "c1" :agent "code"})
+    (is (= "work-hosted/plan-model" (get-in (h/db) [:chats "c1" :model]))
+        "the global defaultModel must not pull the chat back to its provider")
+    (is (match? {:config-updated [{:chat-id "c1"
+                                   :chat {:select-model "work-hosted/plan-model"
+                                          :variants []
+                                          :select-variant nil}}]}
                 (h/messages)))))
+
+(deftest chat-selected-agent-changed-provider-relative-alias-test
+  (testing "Fresh chat (unknown chat-id): a bare-alias agent defaultModel resolves
+            against the global defaultModel's provider instead of being pushed verbatim"
+    (h/reset-components!)
+    (h/config! {:defaultModel "openai/gpt-4.1"
+                :providers {"openai" {:models {"plan-model" {} "code-model" {}}}
+                            "anthropic" {:models {"plan-model" {}}}}
+                :agent {"plan" {:defaultModel "plan-model"}
+                        "code" {:defaultModel "code-model"}}})
+    (swap! (h/db*) assoc :models {"openai/plan-model" {} "openai/code-model" {}
+                                  "anthropic/plan-model" {}})
+    ;; emacs mints the chat id before the first prompt, so the server doesn't
+    ;; know the chat yet: the session-wide path runs (the exact bug scenario).
+    (handlers/chat-selected-agent-changed
+     (h/components)
+     {:chat-id "fresh-chat" :agent "plan"})
+    (let [[broadcast] (:config-updated (h/messages))]
+      (is (nil? (:chat-id broadcast)) "session-wide path: no :chat-id in the payload")
+      (is (match? {:chat {:select-model "openai/plan-model"
+                          :variants []
+                          :select-variant nil}}
+                  broadcast))))
+
+  (testing "Same config, per-chat path: a bare alias resolves within the chat's own provider"
+    (h/reset-components!)
+    (h/config! {:providers {"openai" {:models {"plan-model" {} "code-model" {}}}
+                            "anthropic" {:models {"plan-model" {}}}}
+                :agent {"plan" {:defaultModel "plan-model"}
+                        "code" {:defaultModel "code-model"}}})
+    (swap! (h/db*) assoc :models {"openai/plan-model" {} "openai/code-model" {}
+                                  "anthropic/plan-model" {}})
+    (swap! (h/db*) assoc :chats {"c1" {:id "c1" :model "openai/code-model"}})
+    (handlers/chat-selected-agent-changed
+     (h/components)
+     {:chat-id "c1" :agent "plan"})
+    (is (= "openai/plan-model" (get-in (h/db) [:chats "c1" :model]))
+        "stays within openai, the provider of the chat's current model")
+    (is (match? {:config-updated [{:chat-id "c1"
+                                   :chat {:select-model "openai/plan-model"
+                                          :variants []
+                                          :select-variant nil}}]}
+                (h/messages))))
+
+  (testing "Known chat without a model: the bare alias resolves against the
+            global defaultModel's provider (same anchor as the session-wide path)"
+    (h/reset-components!)
+    (h/config! {:defaultModel "openai/gpt-4.1"
+                :providers {"openai" {:models {"gpt-4.1" {} "plan-model" {}}}
+                            "anthropic" {:models {"plan-model" {}}}}
+                :agent {"plan" {:defaultModel "plan-model"}}})
+    (swap! (h/db*) assoc :models {"openai/gpt-4.1" {} "openai/plan-model" {}
+                                  "anthropic/plan-model" {}})
+    (swap! (h/db*) assoc :chats {"c1" {:id "c1"}})
+    (handlers/chat-selected-agent-changed
+     (h/components)
+     {:chat-id "c1" :agent "plan"})
+    (is (= "openai/plan-model" (get-in (h/db) [:chats "c1" :model]))
+        "modelless chat takes the agent's alias within the global default's provider")
+    (is (match? {:config-updated [{:chat-id "c1"
+                                   :chat {:select-model "openai/plan-model"
+                                          :variants []
+                                          :select-variant nil}}]}
+                (h/messages))))
+
+  (testing "Fresh chat, unresolvable alias and no global default: no model is pushed"
+    (h/reset-components!)
+    (h/config! {:agent {"plan" {:defaultModel "plan-model"}}})
+    (handlers/chat-selected-agent-changed
+     (h/components)
+     {:agent "plan"})
+    (is (nil? (:config-updated (h/messages)))
+        "a broken alias must not reach the client as select-model")))
 
 (defn ^:private seed-chats!
   "Seed the test db with a map of chats keyed by id."

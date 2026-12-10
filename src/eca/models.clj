@@ -648,6 +648,17 @@
         (and alias-model (contains? models alias-model)) alias-model
         (contains? models model-id) model-id))))
 
+(defn resolve-model-candidate
+  "Resolve a configured model candidate (e.g. `defaultModel`) to a full
+   \"provider/model\" key in `db`'s `:models`, or nil when unresolvable.
+   A bare alias resolves only against `anchor-model`'s provider."
+  [db anchor-model candidate]
+  (when candidate
+    (if (string/includes? candidate "/")
+      (when (contains? (:models db) candidate)
+        candidate)
+      (full-model-for db (some-> anchor-model shared/full-model->provider+model first) candidate))))
+
 (defn ^:private run-resolve-event
   "Runs the `:models/resolve` event on the model list, full model name →
    capabilities: modules may change it, e.g. to add virtual models."

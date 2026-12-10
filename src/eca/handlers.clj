@@ -491,34 +491,65 @@
   "Updates the selected model and variants based on agent configuration.
    When `chat-id` is provided AND that chat exists in the db, the change
    is persisted on that chat record and the broadcast is scoped via
-   `:chat-id`. A chat with an already established `:model` (set by a
-   prompt, the /model command or chat/selectedModelChanged) keeps it:
-   switching agent never resets a started chat's model; the agent/global
-   default only applies to chats without a model yet.
+   `:chat-id`. The agent's `defaultModel` (or the global one) must
+   resolve to a known model: a bare alias stays within the provider the
+   chat's current model already uses, so switching agents re-aims the
+   model inside that provider instead of jumping to another one. An
+   unresolvable default (alias unknown to that provider, unknown full
+   id) keeps the chat's current model. Chats without a model get the
+   global default (resolved against its own provider), never the agent's
+   alias blindly.
    When `chat-id` is unknown or absent, falls back to the
    session-wide path so we never broadcast per-chat state for a chat the
    server does not recognize."
   ([agent-config config messenger db*]
    (update-agent-model-and-variants! agent-config config messenger db* nil))
   ([agent-config config messenger db* chat-id]
-   (when-let [default-model (or (:defaultModel agent-config)
-                                (:defaultModel config))]
-     (let [chat-model (when chat-id (get-in @db* [:chats chat-id :model]))
-           model (or chat-model default-model)
-           variants (model-variants config @db* model)
-           agent-variant (select-variant agent-config variants)
-           ;; CAS: only mutate the chat record if it still exists at swap
-           ;; time, avoiding TOCTOU resurrection when chat/delete races us.
-           ;; Note: when the new agent has no `:variant` configured,
-           ;; `agent-variant` is nil so the cond-> below leaves the chat's
-           ;; previously persisted `:variant` intact.
-           [old-db _new-db] (when chat-id
-                              (swap-vals! db* update-in [:chats chat-id]
-                                          (fn [c]
-                                            (when c
-                                              (cond-> (assoc c :model model)
-                                                agent-variant (assoc :variant agent-variant))))))
-           chat-existed? (and chat-id (some? (get-in old-db [:chats chat-id])))]
+   (let [agent-default (:defaultModel agent-config)
+         chat (when chat-id (get-in @db* [:chats chat-id]))
+         chat-model (:model chat)
+         model
+         (cond
+           chat
+           (if agent-default
+             ;; The agent's own default wins when it resolves within the
+             ;; chat's provider; a chat without a model anchors on the
+             ;; global default's provider, like the session-wide path.
+             ;; Otherwise the chat keeps its model.
+             (if-let [resolved (models/resolve-model-candidate
+                                @db* (or chat-model (:defaultModel config)) agent-default)]
+               resolved
+               (do (when chat-model
+                     (logger/with-chat-context chat-id (:parent-chat-id chat)
+                       (logger/warn "[handlers]"
+                                    (format "Could not resolve agent defaultModel '%s' for the chat's provider; keeping the chat's model"
+                                            agent-default))))
+                   chat-model))
+             ;; No agent default: an established chat keeps its model;
+             ;; a chat without one gets the global default.
+             (or chat-model
+                 (models/resolve-model-candidate
+                  @db* (:defaultModel config) (:defaultModel config))))
+           ;; Session-wide path (no chat-id or an unknown one).
+           :else
+           (models/resolve-model-candidate
+            @db* (:defaultModel config)
+            (or agent-default (:defaultModel config))))
+         variants (model-variants config @db* model)
+         agent-variant (select-variant agent-config variants)
+         ;; CAS: only mutate the chat record if it still exists at swap
+         ;; time, avoiding TOCTOU resurrection when chat/delete races us.
+         ;; Note: when the new agent has no `:variant` configured,
+         ;; `agent-variant` is nil so the cond-> below leaves the chat's
+         ;; previously persisted `:variant` intact.
+         [old-db _new-db] (when (and chat-id model)
+                            (swap-vals! db* update-in [:chats chat-id]
+                                        (fn [c]
+                                          (when c
+                                            (cond-> (assoc c :model model)
+                                              agent-variant (assoc :variant agent-variant))))))
+         chat-existed? (and chat-id (some? (get-in old-db [:chats chat-id])))]
+     (when model
        (if chat-existed?
          ;; Per-chat path: prefer the new agent's configured variant when
          ;; valid for the kept/new model; otherwise fall back to the chat's
@@ -533,12 +564,12 @@
                                :variants (or variants [])
                                :select-variant selected-variant}}]
            (config/notify-fields-changed-only! payload messenger db* chat-id))
-         ;; Session-wide path: recompute against the default model so a
+         ;; Session-wide path: recompute against the resolved model so a
          ;; chat deleted between the read above and the swap can't leak
          ;; its model session-wide.
-         (let [variants (model-variants config @db* default-model)
+         (let [variants (model-variants config @db* model)
                agent-variant (select-variant agent-config variants)
-               payload {:chat {:select-model default-model
+               payload {:chat {:select-model model
                                :variants (or variants [])
                                :select-variant agent-variant}}]
            (config/notify-fields-changed-only! payload messenger db*)))))))
@@ -610,4 +641,3 @@
           (when (and variant (not (some #{variant} variants)))
             (swap! db* assoc-in [:last-config-notified :chat :select-variant] variant))
           (config/notify-fields-changed-only! payload messenger db*))))))
-
