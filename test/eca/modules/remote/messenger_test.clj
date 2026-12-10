@@ -3,6 +3,7 @@
    [clojure.test :refer [deftest is testing]]
    [eca.messenger :as messenger]
    [eca.modules.remote.messenger :as m.remote.messenger]
+   [eca.modules.remote.push-store :as m.remote.push-store]
    [eca.modules.remote.sse :as m.remote.sse]
    [eca.test-helper :as h]))
 
@@ -519,3 +520,169 @@
       (Thread/sleep 50)
       (is (empty? @(:pending-questions* broadcast-messenger))
           "answering via the editor must clear the SSE pending entry so a late /answer is a no-op"))))
+
+;;; Push notifications
+
+(defmacro with-captured-pushes
+  "Runs body with the events m.remote.push-store/notify-chat-event! gets
+   captured into `pushes*`."
+  [pushes* & body]
+  `(with-redefs [m.remote.push-store/notify-chat-event! (fn [event#]
+                                                          (swap! ~pushes* conj event#)
+                                                          nil)]
+     ~@body))
+
+(defn- push-db []
+  (atom {:remote-host "exp.example"
+         :workspace-folders [{:name "ws" :uri "file:///ws"}]
+         :chats {"c1" {:id "c1" :title " Fix the build "}
+                 "c2" {:id "c2"}
+                 "inline" {:id "inline" :kind :inline}
+                 "orphan" {:id "orphan" :subagent true :parent-chat-id "gone"}
+                 "sub" {:id "sub" :subagent true :parent-chat-id "c1"}}}))
+
+(defn- push-messenger [db*]
+  (m.remote.messenger/make-broadcast-messenger (h/messenger) (m.remote.sse/create-connections) db*))
+
+(defn- tool-call-run [chat-id id manual & {:as more}]
+  (merge {:chat-id chat-id :role :assistant
+          :content (merge {:type :toolCallRun :id id :name "eca__shell_command" :manual-approval manual} more)}
+         (when (= "sub" chat-id) {:parent-chat-id "c1"})))
+
+(deftest push-on-finished-test
+  (let [pushes* (atom [])
+        m (push-messenger (push-db))]
+    (with-captured-pushes pushes*
+      (testing "a chat going idle from running pushes finished, with what the notification shows"
+        (messenger/chat-status-changed m {:chat-id "c1" :status :running})
+        (messenger/chat-status-changed m {:chat-id "c1" :status :idle})
+        (is (= [{:chat-id "c1" :kind :finished :title "Fix the build" :workspace "ws" :host "exp.example"}]
+               @pushes*)))
+      (testing "going idle when it wasn't busy (e.g. after a login) doesn't push"
+        (reset! pushes* [])
+        (messenger/chat-status-changed m {:chat-id "c1" :status :idle})
+        (is (= [] @pushes*)))
+      (testing "a stopped chat finishes too"
+        (messenger/chat-status-changed m {:chat-id "c1" :status :stopping})
+        (messenger/chat-status-changed m {:chat-id "c1" :status :idle})
+        (is (= [:finished] (mapv :kind @pushes*))))
+      (testing "a subagent finishing is its parent's business: no push"
+        (reset! pushes* [])
+        (messenger/chat-status-changed m {:chat-id "sub" :status :running})
+        (messenger/chat-status-changed m {:chat-id "sub" :status :idle})
+        (is (= [] @pushes*)))
+      (testing "an inline chat's answer shows in the editor: no push"
+        (messenger/chat-status-changed m {:chat-id "inline" :status :running})
+        (messenger/chat-status-changed m {:chat-id "inline" :status :idle})
+        (is (= [] @pushes*)))
+      (testing "idle chats are forgotten, so the state stays bounded"
+        (doseq [i (range 50)]
+          (messenger/chat-status-changed m {:chat-id (str "sub-" i) :status :running})
+          (messenger/chat-status-changed m {:chat-id (str "sub-" i) :status :idle}))
+        (is (empty? (:statuses @(:push-state* m))))
+        (reset! pushes* []))
+      (testing "a deleted chat's status is forgotten"
+        (messenger/chat-status-changed m {:chat-id "c2" :status :running})
+        (messenger/chat-deleted m {:chat-id "c2"})
+        (is (not (contains? (:statuses @(:push-state* m)) "c2")))
+        (messenger/chat-status-changed m {:chat-id "c2" :status :idle})
+        (is (= [] @pushes*))))))
+
+(deftest push-on-approval-needed-test
+  (let [pushes* (atom [])
+        m (push-messenger (push-db))]
+    (with-captured-pushes pushes*
+      (testing "a tool call starting to wait on approval pushes, with its summary"
+        (messenger/chat-content-received m (tool-call-run "c1" "t1" true :summary "Run the tests"))
+        (is (= [{:chat-id "c1" :kind :approval :title "Fix the build" :workspace "ws"
+                 :detail "Run the tests" :host "exp.example"}]
+               @pushes*)))
+      (testing "another one while the chat already waits doesn't push again"
+        (messenger/chat-content-received m (tool-call-run "c1" "t2" true))
+        (is (= 1 (count @pushes*))))
+      (testing "auto-approved tool calls and other content don't push, even in a chat nothing waits in"
+        (messenger/chat-content-received m (tool-call-run "c2" "t3" false))
+        (messenger/chat-content-received m {:chat-id "c2" :role :assistant :content {:type :text :text "hello"}})
+        (is (= 1 (count @pushes*)))
+        (is (empty? (get-in @(:push-state* m) [:waiting "c2"]))))
+      (testing "once nothing waits, the next approval pushes again, named by its tool without a summary"
+        (messenger/chat-content-received m {:chat-id "c1" :role :assistant :content {:type :toolCallRunning :id "t1"}})
+        (messenger/chat-content-received m {:chat-id "c1" :role :assistant :content {:type :toolCallRejected :id "t2"}})
+        (messenger/chat-content-received m (tool-call-run "c1" "t4" true))
+        (is (= ["eca__shell_command"] (mapv :detail (rest @pushes*)))))
+      (testing "a called tool stops waiting too"
+        (messenger/chat-content-received m {:chat-id "c1" :role :assistant :content {:type :toolCalled :id "t4"}})
+        (messenger/chat-content-received m (tool-call-run "c1" "t5" true))
+        (is (= 3 (count @pushes*))))
+      (testing "a deleted chat's waiting calls are forgotten"
+        (messenger/chat-deleted m {:chat-id "c1"})
+        (is (not (contains? (:waiting @(:push-state* m)) "c1"))))
+      (testing "a subagent's tool call waits on behalf of its parent chat"
+        (reset! pushes* [])
+        (messenger/chat-status-changed m {:chat-id "c1" :status :running})
+        (messenger/chat-status-changed m {:chat-id "c1" :status :idle})
+        (reset! pushes* [])
+        (messenger/chat-content-received m (tool-call-run "sub" "s1" true))
+        (is (= [["c1" :approval]] (mapv (juxt :chat-id :kind) @pushes*)))))))
+
+(deftest push-on-ask-question-test
+  (let [pushes* (atom [])
+        m (push-messenger (push-db))]
+    (with-captured-pushes pushes*
+      (testing "a question pushes even with no SSE clients connected, for the chat that asks it"
+        ;; As ask_user sends them: the protocol's names.
+        (messenger/ask-question m {:chatId "sub" :question "Which branch?" :request-id "r1"})
+        (is (= [{:chat-id "c1" :kind :question :title "Fix the build" :workspace "ws"
+                 :detail "Which branch?" :host "exp.example"}]
+               @pushes*))))))
+
+(deftest push-inline-chats-test
+  (let [pushes* (atom [])
+        m (push-messenger (push-db))]
+    (with-captured-pushes pushes*
+      (testing "an inline chat never pushes: approvals and questions are answered in the editor"
+        (messenger/chat-content-received m (tool-call-run "inline" "t1" true))
+        (messenger/ask-question m {:chatId "inline" :question "Which branch?" :request-id "r1"})
+        (is (= [] @pushes*))))))
+
+(deftest push-owner-fallback-test
+  (let [pushes* (atom [])
+        m (push-messenger (push-db))]
+    (with-captured-pushes pushes*
+      (testing "a chat db doesn't have yet is its event's parent's"
+        (messenger/chat-content-received m {:chat-id "ghost" :parent-chat-id "c1" :role :assistant
+                                            :content {:type :toolCallRun :id "g1" :name "x" :manual-approval true}})
+        (is (= ["c1"] (mapv :chat-id @pushes*))))
+      (testing "a subagent whose parent db lacks is that parent's"
+        (reset! pushes* [])
+        (messenger/ask-question m {:chatId "orphan" :question "Which branch?" :request-id "r2"})
+        (messenger/chat-content-received m {:chat-id "orphan" :parent-chat-id "gone" :role :assistant
+                                            :content {:type :toolCallRun :id "o1" :name "x" :manual-approval true}})
+        (is (= [["gone" :question] ["gone" :approval]] (mapv (juxt :chat-id :kind) @pushes*)))))))
+
+(deftest push-only-with-remote-server-test
+  (let [pushes* (atom [])]
+    (with-captured-pushes pushes*
+      (testing "with the eca/remote server off (no :remote-host), nothing pushes"
+        (let [m (push-messenger (doto (push-db) (swap! dissoc :remote-host)))]
+          (messenger/chat-status-changed m {:chat-id "c1" :status :running})
+          (messenger/chat-status-changed m {:chat-id "c1" :status :idle})
+          (messenger/chat-content-received m (tool-call-run "c1" "t1" true))
+          (messenger/ask-question m {:chatId "c1" :question "Which branch?" :request-id "r1"})
+          (is (= [] @pushes*))))
+      (testing "without the session's db, no remote server is known: nothing pushes"
+        (let [m (m.remote.messenger/make-broadcast-messenger (h/messenger) (m.remote.sse/create-connections))]
+          (messenger/chat-status-changed m {:chat-id "c1" :status :running})
+          (messenger/chat-status-changed m {:chat-id "c1" :status :idle})
+          (is (= [] @pushes*)))))))
+
+(deftest push-failure-test
+  (testing "a failing push never breaks the chat event it hooks"
+    (let [inner (h/messenger)
+          m (m.remote.messenger/make-broadcast-messenger inner (m.remote.sse/create-connections) (push-db))]
+      (with-redefs [m.remote.push-store/notify-chat-event! (fn [_] (throw (ex-info "boom" {})))]
+        (messenger/chat-status-changed m {:chat-id "c1" :status :running})
+        (messenger/chat-status-changed m {:chat-id "c1" :status :idle})
+        (messenger/chat-content-received m (tool-call-run "c1" "t1" true)))
+      (is (= 2 (count (:chat-status-changed (h/messages)))))
+      (is (= 1 (count (:chat-content-received (h/messages))))))))

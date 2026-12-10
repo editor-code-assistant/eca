@@ -61,6 +61,20 @@
       (when (= :post method)
         [m.remote.handlers/handle-transcribe components request])
 
+      ["api" "v1" "push" "vapid-public-key"]
+      (when (= :get method)
+        [m.remote.handlers/handle-push-vapid-public-key components request])
+
+      ["api" "v1" "push" "config"]
+      (when (= :get method)
+        [m.remote.handlers/handle-push-config components request])
+
+      ["api" "v1" "push" "subscribe"]
+      (case method
+        :post [m.remote.handlers/handle-push-subscribe components request]
+        :delete [m.remote.handlers/handle-push-unsubscribe components request]
+        nil)
+
       ;; Dynamic routes with path params
       (when (and (>= (count segments) 4)
                  (= "api" (nth segments 0))

@@ -5,6 +5,7 @@
 - Compaction copes with models that skip `compact_chat`: one retry after a reply without it or with a blank summary; failed or broken-off attempts are dropped from history.
 - Compaction prompt: weak models skip `compact_chat` far less; `/compact` without input no longer adds an empty instruction.
 - Modules: a `:chat/compact` `{:request ..}` may give a `:retry-prompt`; a chat it compacted with `/compact` can compact again (it stayed marked as compacting).
+- Add Web Push notifications to the remote API: web clients subscribe a device (`/api/v1/push/*`), and while the remote server runs ECA pushes end-to-end encrypted notifications when a chat finishes, a tool call waits on approval or the agent asks a question. `remote.push.kinds` sets the kinds a device gets unless it chooses.
 
 ## 0.177.1
 
