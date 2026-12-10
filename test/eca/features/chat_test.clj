@@ -5144,6 +5144,35 @@
       (#'m.compact-as-summary/drop-failed-summary-request! {:db* (h/db*) :chat-id chat-id})
       (is (not-any? compaction-message? (messages))))))
 
+(deftest prompt-output-limit-note-test
+  (testing "a response cut by the output or context limit tells the user"
+    (h/reset-components!)
+    (let [{:keys [chat-id]}
+          (prompt! {:message "Explain"}
+                   {:all-tools-mock (constantly [])
+                    :api-mock (fn [{:keys [on-first-response-received on-message-received]}]
+                                (on-first-response-received {:type :text})
+                                (on-message-received {:type :text :text "It works by"})
+                                (on-message-received {:type :finish :finish-reason "length" :output-limit? true}))})]
+      (is (match? {:chat-content-received
+                   (m/embeds [{:role :assistant :content {:type :text :text "It works by"}}
+                              {:role :system
+                               :content {:type :text
+                                         :text "\n\nResponse cut off: the model reached its output or context limit.\n\n"}}])}
+                  (h/messages)))
+      (is (= :idle (get-in (h/db) [:chats chat-id :status])))))
+
+  (testing "a complete response gets no note"
+    (h/reset-components!)
+    (prompt! {:message "Explain"}
+             {:all-tools-mock (constantly [])
+              :api-mock (fn [{:keys [on-first-response-received on-message-received]}]
+                          (on-first-response-received {:type :text})
+                          (on-message-received {:type :text :text "Done."})
+                          (on-message-received {:type :finish :finish-reason "stop"}))})
+    (is (not-any? #(string/includes? (str (get-in % [:content :text])) "Response cut off")
+                  (:chat-content-received (h/messages))))))
+
 (deftest fork-chat-paging-test
   (h/reset-components!)
   (swap! (h/db*) assoc-in [:chats "c1"]

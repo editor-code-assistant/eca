@@ -125,6 +125,11 @@
     (when-not (string/blank? response-text)
       (add-to-history! {:role "assistant"
                         :content [{:type :text :text response-text}]}))
+    ;; the provider tells when the model hit its output or context limit
+    (when (and (:output-limit? msg) (not stopping?))
+      (f.chat.lifecycle/send-content! chat-ctx :system
+                                      {:type :text
+                                       :text "\n\nResponse cut off: the model reached its output or context limit.\n\n"}))
     (cond
       (and compaction-retry-prompt
            ;; without done?, ECA can't tell the result is in

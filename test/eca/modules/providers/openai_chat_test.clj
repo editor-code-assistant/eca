@@ -209,7 +209,7 @@
             :user-messages [{:role "user" :content "hello"}]}
            {:on-message-received (fn [msg]
                                    (when (= :finish (:type msg))
-                                     (swap! events* conj [:finish (:finish-reason msg)])))
+                                     (swap! events* conj [:finish (:finish-reason msg) (:output-limit? msg)])))
             :on-error (fn [error] (swap! events* conj [:error error]))
             :on-prepare-tool-call (fn [_])
             :on-tools-called (fn [_] (swap! events* conj :tools))
@@ -218,7 +218,8 @@
         (is (= (cond-> []
                  (or early-usage? final-usage?)
                  (conj [:usage {:input-tokens 10 :output-tokens 2 :input-cache-read-tokens nil}])
-                 true (conj [:finish finish-reason]))
+                 ;; only the output limit is flagged
+                 true (conj [:finish finish-reason (when (= "length" finish-reason) true)]))
                @events*))))))
 
 (deftest chat-completion-stream-reasoning-before-text-test
