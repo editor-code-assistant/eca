@@ -734,7 +734,9 @@
                                   (on-message-received {:type :finish :finish-reason "stop"}))
                                 (when-let [finish-reason (:finish-reason data)]
                                   (when (not= finish-reason "tool_calls")
-                                    (on-message-received {:type :finish :finish-reason finish-reason})))))
+                                    ;; "length": the max tokens or a full context (OpenAI, llama.cpp)
+                                    (on-message-received (cond-> {:type :finish :finish-reason finish-reason}
+                                                           (= "length" finish-reason) (assoc :output-limit? true)))))))
                             (when (seq (:choices data))
                               (doseq [choice (:choices data)]
                                 (let [delta (:delta choice)

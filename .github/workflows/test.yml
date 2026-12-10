@@ -22,7 +22,7 @@ env:
   # Single source of truth for the Clojure tooling, also part of the dependency
   # cache keys so bumping it refreshes ~/.deps.clj (bb's own Clojure tools).
   CLOJURE_CLI_VERSION: '1.12.0.1530'
-  BB_VERSION: '1.12.200'
+  BB_VERSION: '1.13.229'
 
 jobs:
   unit-test:

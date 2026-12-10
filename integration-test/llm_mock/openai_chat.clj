@@ -201,6 +201,97 @@
                                    :task "find files"
                                    :activity "exploring"})))))
 
+(def thinking-loop-block
+  "Let me check the config file again to see whether the parser handles this case. Wait, maybe not. ")
+
+(def thinking-loop-total-chunks
+  "Chunks, one `thinking-loop-block` each, a looping stream sends at most."
+  3000)
+
+(defonce ^:private thinking-loop-streams* (atom []))
+(defonce ^:private thinking-loop-requests* (atom []))
+
+(defn reset-thinking-loop!
+  "Forgets the recorded thinking-loop streams and requests."
+  []
+  (reset! thinking-loop-streams* [])
+  (reset! thinking-loop-requests* []))
+
+(defn thinking-loop-streams
+  "For each looping stream that ended, the chunks it sent before the client
+   closed the connection (`thinking-loop-total-chunks` when it never did)."
+  []
+  @thinking-loop-streams*)
+
+(defn thinking-loop-requests
+  "The raw messages of each request of the thinking-loop cases, title
+   requests excluded."
+  []
+  @thinking-loop-requests*)
+
+(defn ^:private content-text [content]
+  (cond
+    (string? content) content
+    (sequential? content) (->> content (keep :text) (string/join "\n"))
+    :else ""))
+
+(defn ^:private thinking-loop-nudged?
+  "Whether the last user message is ECA's nudge after a thinking loop."
+  [messages]
+  (let [last-user (last (filter #(= "user" (:role %)) messages))]
+    (string/includes? (content-text (:content last-user)) "stuck in a loop while thinking")))
+
+(defn ^:private stream-thinking-loop!
+  "Streams thinking made of `thinking-loop-block` repeated, a chunk every
+   ~2 ms, until the client closes the connection (`hk/send!` returns false)
+   or all chunks went out. Runs on its own thread, not blocking the server's."
+  [ch]
+  (let [tag *thinking-tag*]
+    (future
+      (let [sent (if (send-sse! ch {:choices [{:delta {:content (str "<" tag ">")}}]})
+                   (loop [n 0]
+                     (if (and (< n thinking-loop-total-chunks)
+                              (send-sse! ch {:choices [{:delta {:content thinking-loop-block}}]}))
+                       (do (Thread/sleep 2)
+                           (recur (inc n)))
+                       n))
+                   0)]
+        (swap! thinking-loop-streams* conj sent)
+        ;; the client never closed it: end the response properly
+        (when (= sent thinking-loop-total-chunks)
+          (send-sse! ch {:choices [{:delta {:content (str "</" tag ">")}}]})
+          (send-sse! ch {:choices [{:delta {} :finish_reason "stop"}]})
+          (hk/close ch))))))
+
+(defn ^:private thinking-loop-once [ch messages]
+  (if (thinking-loop-nudged? messages)
+    (send-text-response! ch "Recovered after the loop.")
+    (stream-thinking-loop! ch)))
+
+(defn ^:private subagent-thinking-loop-0
+  "The parent spawns a subagent, whose first request loops while thinking;
+   nudged, the subagent answers, then so does the parent."
+  [ch messages]
+  (let [tool-ids (tool-call-ids messages)
+        first-user-text (some #(when (= "user" (:role %)) (content-text (:content %))) messages)
+        subagent-call? (and (empty? tool-ids)
+                            (string/includes? (or first-user-text "") "find files"))]
+    (cond
+      (contains? tool-ids "tool-1")
+      (send-text-response! ch "Final answer")
+
+      (and subagent-call? (thinking-loop-nudged? messages))
+      (send-text-response! ch "Subagent recovered")
+
+      subagent-call?
+      (stream-thinking-loop! ch)
+
+      :else
+      (send-tool-call-response! ch "tool-1" "eca__spawn_agent"
+                                {:agent "explorer"
+                                 :task "find files"
+                                 :activity "exploring"}))))
+
 (defn handle-openai-chat [req]
   ;; Capture and normalize the request body for assertions in tests
   (let [body (some-> (slurp (:body req)) (json/parse-string true))
@@ -225,6 +316,8 @@
                        (do
                          (llm.mocks/set-req-body! llm.mocks/*case* normalized-body)
                          (llm.mocks/set-raw-messages! llm.mocks/*case* messages)
+                         (when (#{:thinking-loop-once :subagent-thinking-loop-0} llm.mocks/*case*)
+                           (swap! thinking-loop-requests* conj messages))
                          (let [has-tool-message? (some #(= "tool" (:role %)) messages)]
                            (case llm.mocks/*case*
                              :simple-text-0 (simple-text-0 ch)
@@ -237,6 +330,8 @@
                                (tool-calling-with-thought-signature-1 ch)
                                (tool-calling-with-thought-signature-0 ch (h/project-path->canon-path "resources")))
                              :subagent-bad-gateway-0 (subagent-bad-gateway-0 ch messages)
+                             :thinking-loop-once (thinking-loop-once ch messages)
+                             :subagent-thinking-loop-0 (subagent-thinking-loop-0 ch messages)
                              ;; default fallback
                              (do
                                (send-sse! ch {:choices [{:delta {:content "hello"}}]})

@@ -6,8 +6,10 @@
   (:require
    [cheshire.core :as json]
    [clojure.string :as string]
+   [eca.db :as db]
    [eca.features.chat.compaction :as f.chat.compaction]
    [eca.features.chat.lifecycle :as f.chat.lifecycle]
+   [eca.features.chat.loop-guard :as f.chat.loop-guard]
    [eca.features.chat.recovery :as f.chat.recovery]
    [eca.features.chat.steer :as f.chat.steer]
    [eca.features.chat.tool-batch :as f.chat.tool-batch]
@@ -123,6 +125,11 @@
     (when-not (string/blank? response-text)
       (add-to-history! {:role "assistant"
                         :content [{:type :text :text response-text}]}))
+    ;; the provider tells when the model hit its output or context limit
+    (when (and (:output-limit? msg) (not stopping?))
+      (f.chat.lifecycle/send-content! chat-ctx :system
+                                      {:type :text
+                                       :text "\n\nResponse cut off: the model reached its output or context limit.\n\n"}))
     (cond
       (and compaction-retry-prompt
            ;; without done?, ECA can't tell the result is in
@@ -291,8 +298,67 @@
             result
             (continue-round)))))))
 
+(def ^:private thinking-loop-nudge
+  "Your previous response got stuck in a loop while thinking and was discarded. Avoid repeating yourself and continue.")
+
+(defn ^:private thinking-loop!
+  "The model's reasoning `id` ends in one block repeated back to back
+   (`f.chat.loop-guard`): the looped reasoning is dropped, never reaching
+   the history, and the request ends. The model is asked to continue in a
+   new request once per turn, or once per compaction; then the turn stops."
+  [{:keys [chat-ctx reasonings* received-msgs* add-to-history!]} id period]
+  (let [{:keys [db* chat-id]} chat-ctx
+        chat (get-in @db* [:chats chat-id])
+        compacting? (boolean (or (:compacting? chat) (:auto-compacting? chat)))
+        ;; a compaction's request is its module's: it gets the module's retry
+        ;; prompt, as a response that leaves it not done (`finish-response!`)
+        retry-text (if compacting?
+                     (:compaction-retry-prompt chat-ctx)
+                     (when-not (:thinking-loop-nudged? chat-ctx) thinking-loop-nudge))]
+    (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
+      (logger/info logger-tag "Thinking loop detected" {:chat-id chat-id
+                                                        :period period
+                                                        :compaction? compacting?
+                                                        :action (if retry-text :retry :stop)})
+      (let [start-time (get-in @reasonings* [id :start-time])]
+        (f.chat.lifecycle/send-content! chat-ctx :assistant
+                                        {:type :reasonFinished
+                                         :id id
+                                         :total-time-ms (if start-time (- (System/currentTimeMillis) start-time) 0)}))
+      (swap! reasonings* dissoc id)
+      (let [partial-text @received-msgs*]
+        (when-not (string/blank? partial-text)
+          (add-to-history! {:role "assistant"
+                            :content [{:type :text :text partial-text}]})
+          (reset! received-msgs* "")))
+      (f.chat.recovery/reject-active-tool-calls!
+       db* chat-ctx {:code :interrupted
+                     :text "Tool call interrupted because the model got stuck in a thinking loop"})
+      (if retry-text
+        (do
+          (f.chat.lifecycle/send-content! chat-ctx :system
+                                          {:type :text
+                                           :text "\n\nModel got stuck in a thinking loop. Discarded its thinking and asked it to continue.\n\n"})
+          (f.chat.recovery/continue-turn! chat-ctx
+                                          [(f.chat.recovery/user-message retry-text)]
+                                          :thinking-loop
+                                          (-> chat-ctx
+                                              (assoc :thinking-loop-nudged? true)
+                                              (dissoc :compaction-retry-prompt))))
+        (let [message "Model got stuck in a thinking loop. Stopped."]
+          (swap! db* assoc-in [:chats chat-id :prompt-error] {:message message
+                                                              :error-type :thinking-loop})
+          (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text (str "\n\n" message)})
+          (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)))
+      ;; The old stream must be closed, or the server keeps generating. A
+      ;; `:silent?` exception aborts it like `assert-chat-not-stopped!` does:
+      ;; llm-api and `request-threw!` ignore it. `continue-turn!` already set
+      ;; the next request's prompt-id, so this request's end is a no-op.
+      (throw (ex-info "Thinking loop, the request ends"
+                      {:silent? true :chat-id chat-id})))))
+
 (defn ^:private on-reason
-  [{:keys [chat-ctx reasonings* add-to-history!]} {:keys [status id text external-id delta-reasoning? redacted? data]}]
+  [{:keys [chat-ctx reasonings* add-to-history!] :as turn} {:keys [status id text external-id delta-reasoning? redacted? data]}]
   (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
   (case status
     :started  (do (swap! reasonings* assoc-in [id :start-time] (System/currentTimeMillis))
@@ -300,8 +366,10 @@
                     (swap! reasonings* assoc-in [id :redacted?] true)
                     (swap! reasonings* assoc-in [id :data] data))
                   (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :reasonStarted :id id}))
-    :thinking (do (swap! reasonings* update-in [id :text] str text)
-                  (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :reasonText :id id :text text}))
+    :thinking (let [reasoning (get-in (swap! reasonings* update-in [id :text] str text) [id :text])]
+                (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :reasonText :id id :text text})
+                (when-let [{:keys [period]} (f.chat.loop-guard/repeating-tail reasoning)]
+                  (thinking-loop! turn id period)))
     :finished (when-let [start-time (get-in @reasonings* [id :start-time])]
                 (let [total-time-ms (- (System/currentTimeMillis) start-time)
                       reasoning (get @reasonings* id)]
