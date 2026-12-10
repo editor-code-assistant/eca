@@ -378,8 +378,9 @@
    compacts it, `{:request {:prompt :done? :apply! :retry-prompt}}`: the prompt,
    `(prompt instructions all-tools)`, is sent under :auto-compacting?, so
    finishing it does not end the turn; after tool calls `(done? chat-ctx)`
-   says whether it finished; a response without them that leaves it not done
-   gets the optional `:retry-prompt` once; the finish side-effect applies the
+   says whether it finished; a response without them that leaves it not done,
+   or one discarded in a thinking loop, gets the optional `:retry-prompt`
+   once; the finish side-effect applies the
    compaction with `(apply! chat-ctx trigger)` and the after-finish
    continuation resumes the task.
    `event-trigger` is the trigger compaction events report, e.g. :overflow.

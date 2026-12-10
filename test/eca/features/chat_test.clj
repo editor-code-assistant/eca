@@ -2397,15 +2397,17 @@
 (defn ^:private repeated-auto-compact-api-mock
   "API mock for a single long turn that crosses the auto-compact threshold
    again after compacting. `respond` is called with the 1-based LLM call number
-   and the helpers {:usage! :read! :compact! :blank-compact! :invalid-compact! :finish! :overflow!}."
+   and the helpers {:usage! :read! :compact! :blank-compact! :invalid-compact! :finish! :overflow!}
+   plus the raw `:on-reason` callback."
   [api-calls* respond]
   (fn [{:keys [user-messages on-first-response-received on-message-received
-               on-prepare-tool-call on-tools-called on-usage-updated on-error]}]
+               on-prepare-tool-call on-tools-called on-usage-updated on-error on-reason]}]
     (swap! api-calls* conj user-messages)
     (on-first-response-received)
     (respond
      (count @api-calls*)
-     {:usage! (fn [input-tokens]
+     {:on-reason on-reason
+      :usage! (fn [input-tokens]
                 (on-usage-updated {:input-tokens input-tokens :output-tokens 0}))
       :read! (fn [id]
                (on-prepare-tool-call {:id id :full-name "eca__read_file" :arguments-text "{\"path\":\"/foo\"}"})
@@ -5007,6 +5009,140 @@
                     {:role :system :content {:type :progress :state :finished}}]}
                   (h/messages)))
       (is (nil? (get-in (h/db) [:chats chat-id :reason-group]))))))
+
+(def ^:private looped-block
+  "100 chars a model stuck in its thinking repeats."
+  (let [s "OK.\n\nLet me write the tool call.\n\nNow.\n\nWriting...\n\n"]
+    (subs (str s s) 0 100)))
+
+(def ^:private looped-thinking
+  "Thinking stuck in a loop: `looped-block` over 10000 chars, past the 8000
+   the guard waits for."
+  (apply str (repeat 100 looped-block)))
+
+(defn ^:private stream-thinking!
+  "Streams `text` as the thinking of reasoning `id`, in 10-char pieces."
+  [on-reason id text]
+  (on-reason {:status :started :id id})
+  (doseq [piece (map #(apply str %) (partition-all 10 text))]
+    (on-reason {:status :thinking :id id :text piece})))
+
+(def ^:private thinking-loop-nudge-text
+  "Your previous response got stuck in a loop while thinking and was discarded. Avoid repeating yourself and continue.")
+
+(deftest prompt-thinking-loop-test
+  (testing "a thinking loop is dropped and the model asked to continue, once"
+    (h/reset-components!)
+    (let [requests* (atom [])
+          api-mock (fn [{:keys [user-messages on-first-response-received on-message-received on-reason]}]
+                     (if (= 1 (count (swap! requests* conj user-messages)))
+                       (do (on-first-response-received {:type :reason})
+                           (stream-thinking! on-reason "r1" looped-thinking))
+                       (do (on-first-response-received {:type :text})
+                           (on-message-received {:type :text :text "Done"})
+                           (on-message-received {:type :finish}))))
+          {:keys [chat-id]} (prompt! {:message "Write the file"}
+                                     {:all-tools-mock (constantly [])
+                                      :api-mock api-mock})
+          chat (get-in (h/db) [:chats chat-id])]
+      (is (= 2 (count @requests*)))
+      (is (match? [{:role "user" :content [{:type :text :text thinking-loop-nudge-text}]}]
+                  (second @requests*)))
+      (is (match? [{:role "user" :content [{:type :text :text "Write the file"}]}
+                   {:role "user" :content [{:type :text :text thinking-loop-nudge-text}]}
+                   {:role "assistant" :content [{:type :text :text "Done"}]}]
+                  (:messages chat)))
+      (is (not-any? #(= "reason" (:role %)) (:messages chat)))
+      (is (match? {:chat-content-received
+                   (m/embeds [{:role :system
+                               :content {:type :text
+                                         :text "\n\nModel got stuck in a thinking loop. Discarded its thinking and asked it to continue.\n\n"}}])}
+                  (h/messages)))
+      (is (= :idle (:status chat)))
+      (is (nil? (:prompt-error chat)))))
+
+  (testing "a second thinking loop in the turn stops it"
+    (h/reset-components!)
+    (let [requests* (atom [])
+          api-mock (fn [{:keys [user-messages on-first-response-received on-reason]}]
+                     (swap! requests* conj user-messages)
+                     (on-first-response-received {:type :reason})
+                     (stream-thinking! on-reason "r1" looped-thinking))
+          {:keys [chat-id]} (prompt! {:message "Write the file"}
+                                     {:all-tools-mock (constantly [])
+                                      :api-mock api-mock})
+          chat (get-in (h/db) [:chats chat-id])]
+      (is (= 2 (count @requests*)))
+      (is (not-any? #(= "reason" (:role %)) (:messages chat)))
+      (is (match? {:chat-content-received
+                   (m/embeds [{:role :system
+                               :content {:type :text
+                                         :text "\n\nModel got stuck in a thinking loop. Stopped."}}])}
+                  (h/messages)))
+      (is (match? {:message "Model got stuck in a thinking loop. Stopped."
+                   :error-type :thinking-loop}
+                  (:prompt-error chat)))
+      (is (= :idle (:status chat))))))
+
+(deftest thinking-loop-during-compaction-test
+  (testing "a loop in a compaction's reply gets the module's retry prompt: the summary is written and the task resumes"
+    (let [chat-id "thinking-loop-compaction-chat"
+          api-calls* (atom [])]
+      (repeated-auto-compact-prompt!
+       chat-id api-calls*
+       (fn [call-number {:keys [usage! read! compact! finish! on-reason]}]
+         (case call-number
+           ;; Original task: usage crosses the threshold, so the compaction takes over.
+           1 (do (usage! 800)
+                 (is (nil? (read! "call-1"))))
+           ;; Compaction prompt: the model loops while thinking.
+           2 (stream-thinking! on-reason "r1" looped-thinking)
+           ;; The module's retry prompt: the summary is written.
+           3 (compact! "compact-1")
+           ;; Resumed task.
+           4 (finish!))))
+      (is (= 4 (count @api-calls*)) "task, compaction (looped), its retry, resumed task")
+      (is (match? [{:role "user" :content [{:type :text :text #"^Your reply was not an `eca__compact_chat` call"}]}]
+                  (nth @api-calls* 2)))
+      (is (= 1 (count (compact-markers chat-id))))
+      (is (not-any? #(= "reason" (:role %)) (get-in (h/db) [:chats chat-id :messages])))
+      (is (match? [{:role "user" :content [{:type :text :text "Continue with the task. The previous user request was:"}]}
+                   {:role "user" :content [{:type :text :text "Long task"}]}]
+                  (nth @api-calls* 3))
+          "the task resumes after the compaction")
+      (is (nil? (get-in (h/db) [:chats chat-id :prompt-error])))
+      (is (= :idle (get-in (h/db) [:chats chat-id :status])))))
+
+  (testing "a loop in the retry too stops the turn, and the next request drops what the compaction left"
+    (let [chat-id "thinking-loop-compaction-twice-chat"
+          api-calls* (atom [])
+          compaction-message? (fn [{:keys [role content]}]
+                                (let [text (if (string? content) content (some-> content first :text))]
+                                  (and (= "user" role)
+                                       (or (= "Summarize the chat." text)
+                                           (string/starts-with? (str text) "Your reply was not an `eca__compact_chat` call")))))
+          messages #(get-in (h/db) [:chats chat-id :messages])]
+      (repeated-auto-compact-prompt!
+       chat-id api-calls*
+       (fn [call-number {:keys [usage! read! on-reason]}]
+         (case call-number
+           ;; Original task: usage crosses the threshold, so the compaction takes over.
+           1 (do (usage! 800)
+                 (is (nil? (read! "call-1"))))
+           ;; The compaction loops, and so does its retry.
+           (2 3) (stream-thinking! on-reason "r1" looped-thinking))))
+      (is (= 3 (count @api-calls*)) "task, compaction (looped), its retry (looped): one retry only")
+      (is (empty? (compact-markers chat-id)))
+      (is (match? {:message "Model got stuck in a thinking loop. Stopped."
+                   :error-type :thinking-loop}
+                  (get-in (h/db) [:chats chat-id :prompt-error])))
+      (is (not (get-in (h/db) [:chats chat-id :auto-compacting?])))
+      (is (= :idle (get-in (h/db) [:chats chat-id :status])))
+      (is (= 2 (count (filter compaction-message? (messages))))
+          "the compaction prompt and its retry")
+      ;; what the module does before the next request
+      (#'m.compact-as-summary/drop-failed-summary-request! {:db* (h/db*) :chat-id chat-id})
+      (is (not-any? compaction-message? (messages))))))
 
 (deftest fork-chat-paging-test
   (h/reset-components!)
