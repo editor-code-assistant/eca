@@ -6,7 +6,8 @@
    [clojure.test :refer [deftest is testing]]
    [eca.cache :as cache]
    [eca.modules.remote.push :as m.remote.push]
-   [eca.modules.remote.push-store :as m.remote.push-store])
+   [eca.modules.remote.push-store :as m.remote.push-store]
+   [eca.test-helper :as h])
   (:import
    [java.nio.file Files LinkOption]
    [java.nio.file.attribute FileAttribute PosixFilePermissions]))
@@ -52,8 +53,9 @@
 (defn- permissions [^java.io.File f]
   (PosixFilePermissions/toString (Files/getPosixFilePermissions (.toPath f) (make-array LinkOption 0))))
 
-(deftest files-owner-only-test
-  (when-not (string/starts-with? (System/getProperty "os.name") "Windows")
+;; POSIX permissions; on Windows the test doesn't exist (one without assertions fails)
+(when-not h/windows?
+  (deftest files-owner-only-test
     (with-temp-store
       (testing "the VAPID keys and the subscriptions are readable by their owner only"
         (m.remote.push-store/vapid-keys!)
