@@ -1027,9 +1027,10 @@
             (if http-client
               (try (pp/stop! http-client) (catch Exception _))
               (try (pp/stop-client-transport! (pcs/?transport client) false) (catch Exception _))))))
-      (swap! db* assoc-in [:mcp-clients name :status] :stopped)
-      (on-server-updated (->server name server-config :stopped @db*))
+      ;; Forget the client first: a stopped server has no tools, prompts or
+      ;; resources, and clients would show those of its last run.
       (swap! db* update :mcp-clients dissoc name)
+      (on-server-updated (->server name server-config :stopped @db*))
       (logger/info logger-tag (format "Stopped MCP server %s" name)))))
 
 (defn start-server! [name db* config metrics {:keys [on-server-updated]}]

@@ -78,12 +78,12 @@
   "Runs the `:chat/before-compact` event, the preCompact shell hooks last
    (4.17). Returns `{:blocked? :stop-turn? :reason :ended-by :instructions}`:
    a `:block` skips the compaction, a `:stop` ends the turn too, `:ended-by`
-   says who did, and `:instructions` are what the handlers left."
+   says who did, and `:instructions` are what the handlers left, nil when blank."
   [chat-ctx trigger instructions]
   (let [event (events/emit! chat-ctx :chat/before-compact
                             (f.chat.lifecycle/chat-event chat-ctx {:trigger (compact-event-trigger chat-ctx trigger)
                                                                    :instructions (shared/not-blank instructions)}))
-        instructions (if (string? (:instructions event)) (:instructions event) instructions)]
+        instructions (shared/not-blank (if (string? (:instructions event)) (:instructions event) instructions))]
     (cond
       (contains? event :stop)
       {:blocked? true :stop-turn? true :reason (shared/not-blank (:stop event)) :ended-by (f.chat.lifecycle/ended-by event)
@@ -164,21 +164,21 @@
 
 (defn complete-compaction!
   "Once the request of a compaction (see `trigger-compact!`) finished: the
-   module's `apply!` writes the checkpoint and returns the summary, then
-   `run-after-compact!` runs with it; nil from `apply!` means the compaction
-   failed. Returns `{:compacted? :stop-turn? :stop-reason :ended-by}`, and
-   `:stop-after-finish?` when it failed."
+   chat stops compacting, the module's `apply!` writes the checkpoint and
+   returns the summary, then `run-after-compact!` runs with it; nil from
+   `apply!` means the compaction failed. Returns `{:compacted? :stop-turn?
+   :stop-reason :ended-by}`, and `:stop-after-finish?` when it failed."
   [{:keys [db* chat-id] :as chat-ctx} trigger apply!]
+  ;; else a chat compacted with /compact refuses later compactions
+  (swap! db* update-in [:chats chat-id] dissoc :auto-compacting? :compacting?)
   (if-let [summary (apply! chat-ctx trigger)]
     (do
       (when-let [{:keys [marker messages]} (last-checkpoint (get-in @db* [:chats chat-id :messages]))]
         (f.chat.lifecycle/emit-messages-added! chat-ctx (cons marker messages)))
       (assoc (run-after-compact! chat-ctx trigger summary)
              :compacted? true))
-    (do
-      (swap! db* update-in [:chats chat-id] dissoc :auto-compacting? :compacting?)
-      {:compacted? false
-       :stop-after-finish? true})))
+    {:compacted? false
+     :stop-after-finish? true}))
 
 (defn ^:private checkpoint-message
   "A message given to `write-checkpoint!` as the history keeps it, or nil
@@ -375,11 +375,13 @@
    turn goes on and its result is returned. Then the module answering
    `:chat/compact` compacts; the turn then resumes, unless it says
    `:resume? false`. Its answer may also be a request of the chat that
-   compacts it, `{:request {:prompt :done? :apply!}}`: the prompt, `(prompt
-   instructions all-tools)`, is sent under :auto-compacting?, so finishing it
-   does not end the turn; after tool calls `(done? chat-ctx)` says whether it
-   finished; the finish side-effect applies the compaction with `(apply!
-   chat-ctx trigger)` and the after-finish continuation resumes the task.
+   compacts it, `{:request {:prompt :done? :apply! :retry-prompt}}`: the prompt,
+   `(prompt instructions all-tools)`, is sent under :auto-compacting?, so
+   finishing it does not end the turn; after tool calls `(done? chat-ctx)`
+   says whether it finished; a response without them that leaves it not done
+   gets the optional `:retry-prompt` once; the finish side-effect applies the
+   compaction with `(apply! chat-ctx trigger)` and the after-finish
+   continuation resumes the task.
    `event-trigger` is the trigger compaction events report, e.g. :overflow.
    Returns nil when it took over the turn."
   [{:keys [db* chat-id] :as chat-ctx}
@@ -404,16 +406,16 @@
       (let [answer (compact-with-module! compact-ctx trigger instructions)]
         (cond
           (:request answer)
-          (let [{:keys [prompt done? apply!]} (:request answer)
-                compact-prompt (prompt (shared/not-blank instructions) all-tools)]
+          (let [{:keys [prompt done? apply! retry-prompt]} (:request answer)
+                compact-prompt (prompt instructions all-tools)]
             (logger/info logger-tag "Compacting chat" {:chat-id chat-id :trigger trigger})
             (swap! db* assoc-in [:chats chat-id :auto-compacting?] true)
             ((:continue-turn-fn chat-ctx)
-             [{:role "user" :content "Compact the chat following the template:"}
-              {:role "user" :content compact-prompt}]
+             [{:role "user" :content compact-prompt}]
              :auto-compact
              (assoc chat-ctx
                     :compaction-done? done?
+                    :compaction-retry-prompt retry-prompt
                     :on-finished-side-effect #(compact-finished-side-effect! compact-ctx trigger apply!)
                     :on-after-finish! #(resume-after-compact! chat-ctx user-messages)))
             nil)

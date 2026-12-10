@@ -5,10 +5,10 @@
    [eca.modules.remote.auth :as m.remote.auth]))
 
 (deftest generate-token-test
-  (testing "generates a 5-character alphanumeric string"
+  (testing "generates a 12-character alphanumeric string"
     (let [token (m.remote.auth/generate-token)]
-      (is (= 5 (count token)))
-      (is (re-matches #"[a-z0-9]{5}" token))))
+      (is (= 12 (count token)))
+      (is (re-matches #"[a-z0-9]{12}" token))))
 
   (testing "generates unique tokens"
     (let [tokens (repeatedly 10 m.remote.auth/generate-token)]

@@ -2,8 +2,18 @@
 
 ## Unreleased
 
-- Clarify how the Git tool should avoid index lock conflicts and when to chain commands with `&&`.
+- Compaction copes with models that skip `compact_chat`: one retry after a reply without it or with a blank summary; failed or broken-off attempts are dropped from history.
+- Compaction prompt: weak models skip `compact_chat` far less; `/compact` without input no longer adds an empty instruction.
+- Modules: a `:chat/compact` `{:request ..}` may give a `:retry-prompt`; a chat it compacted with `/compact` can compact again (it stayed marked as compacting).
 - Add Web Push notifications to the remote API: web clients subscribe a device (`/api/v1/push/*`), and while the remote server runs ECA pushes end-to-end encrypted notifications when a chat finishes, a tool call waits on approval or the agent asks a question. `remote.push.kinds` sets the kinds a device gets unless it chooses.
+
+## 0.177.1
+
+- Security: the remote `GET /` no longer reveals the password on non-LAN hosts (e.g. Tailscale), letting anyone reaching it run commands; generated passwords are now 12 chars.
+- Clarify how the Git tool should avoid index lock conflicts and when to chain commands with `&&`.
+- `tool/serverUpdated` no longer sends a stopped MCP server with the tools, prompts and resources of its last run, which clients listed as still available.
+- Docs: Landing page redesign.
+- Docs: Support light/dark mode.
 
 ## 0.177.0
 

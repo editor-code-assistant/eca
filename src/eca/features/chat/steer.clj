@@ -179,12 +179,15 @@
 (defn steer-refused-command
   "Returns the command name when the steered message is a native command that
    can't run while a prompt is in flight because it would change the chat or
-   start another prompt (e.g. /model, /agent, /resume); nil otherwise. #610"
-  [message db config]
-  (let [{:keys [type command command-type]} (message->decision message db config)]
+   start another prompt (e.g. /model, /agent, /resume), or a `/compact` while
+   the chat compacts; nil otherwise. #610"
+  [message db config chat-id]
+  (let [{:keys [type command command-type]} (message->decision message db config)
+        chat (get-in db [:chats chat-id])]
     (when (and (= :eca-command type)
                (= :native command-type)
-               (not= "compact" command)
+               ;; a /compact inside a compaction's request would abandon it
+               (or (not= "compact" command) (:compacting? chat) (:auto-compacting? chat))
                (not (contains? steer-divertible-commands command))
                (not (contains? steer-boundary-commands command)))
       command)))

@@ -163,13 +163,15 @@
      ;; know them too. Its presence tells them POST /api/v1/transcribe exists.
      :transcription {:providers (or (get-in last-config [:chat :transcription :providers]) [])}}))
 
-(defn handle-root [{:keys [db*]} _request {:keys [host password]}]
-  (let [url (if (:remote-private-host? @db*)
-              "https://eca.dev/config/remote"
-              (str "https://web.eca.dev?host=" host "&pass=" password))]
-    {:status 302
-     :headers {"Location" url}
-     :body nil}))
+(defn handle-root
+  "Sends whoever opens the server in a browser to the setup guide. Like
+   health, it needs no token, so it must never answer the password: anyone
+   who reaches the port could read it, and it is all that guards the API,
+   which runs the agent's tools. `/remote` shows it to the user instead."
+  [_components _request]
+  {:status 302
+   :headers {"Location" "https://eca.dev/config/remote"}
+   :body nil})
 
 (defn handle-health [_components _request]
   (json-response {:status "ok" :version (config/eca-version)}))

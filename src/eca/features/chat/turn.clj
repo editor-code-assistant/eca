@@ -14,7 +14,8 @@
    - `:auto-compactions`, `:auto-compacted?` (a compaction was blocked: no more in
      the turn), `:post-compact-guard*`, `:compact-trigger`: `f.chat.compaction`'s;
    - `:compaction?`: a `/compact` prompt, not a user request; `:compaction-done?`:
-     whether a compaction's request is done, after its tool calls;
+     the module's `done?`, a function saying whether a compaction's request is
+     done; `:compaction-retry-prompt`: sent once when a response leaves it not done;
    - `:on-finished-side-effect`, `:on-after-finish!`: what finishing the request
      runs (compaction, commands, `continue-turn!`); `:skip-post-request-hooks?`."
   (:require
