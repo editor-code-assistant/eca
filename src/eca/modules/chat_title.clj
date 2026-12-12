@@ -57,34 +57,27 @@
    so far."
   [{:keys [db* config provider model full-model agent]} {:keys [messages prompt-messages prompt-count title]}]
   (let [retitle? (= prompt-count 3)]
-    (when (and (get-in config [:chat :title])
-               (or (and (not title) (not retitle?))
-                   retitle?))
-      ;; On retitle, flatten the conversation into a single user message
-      ;; instead of replaying it as role-structured past-messages. This
-      ;; prevents the title model (notably Opus) from mimicking the prior
-      ;; assistant's style and emitting section-header titles like "Understand".
-      (let [title-user-messages (if retitle?
-                                  [{:role "user"
-                                    :content [{:type :text
-                                               :text (str "Summarize the following conversation as a thread title.\n"
-                                                          "Follow the rules from the system prompt. Output only the title.\n\n"
-                                                          "Conversation:\n"
-                                                          (conversation->title-transcript messages))}]}]
-                                  prompt-messages)
-            db @db*]
-        (when-let [output-text (:output-text (llm-api/sync-prompt!
-                                              {:provider provider
-                                               :model model
-                                               :model-capabilities
-                                               (assoc (get-in db [:models full-model]) :reason? false :tools false :web-search false)
-                                               :instructions (f.prompt/get-config-prompt :chatTitle agent config)
-                                               :past-messages nil
-                                               :user-messages title-user-messages
-                                               :config config
-                                               :provider-auth (get-in db [:auth provider])
-                                               :subagent? true}))]
-          {:title output-text})))))
+    (when (and (get-in config [:chat :title]) (or (not title) retitle?))
+      ;; Don't send attachments a second time just to name the chat.
+      (when-let [prompt (if retitle?
+                          (when-let [transcript (not-empty (conversation->title-transcript messages))]
+                            (str "Summarize the following conversation as a thread title.\n"
+                                 "Follow the rules from the system prompt. Output only the title.\n\n"
+                                 "Conversation:\n" transcript))
+                          (not-empty (string/join "\n" (keep message-text-content prompt-messages))))]
+        (let [db @db*]
+          (when-let [output-text (:output-text (llm-api/sync-prompt!
+                                                {:provider provider
+                                                 :model model
+                                                 :model-capabilities
+                                                 (assoc (get-in db [:models full-model]) :reason? false :tools false :web-search false)
+                                                 :instructions (f.prompt/get-config-prompt :chatTitle agent config)
+                                                 :past-messages nil
+                                                 :user-messages [{:role "user" :content [{:type :text :text prompt}]}]
+                                                 :config config
+                                                 :provider-auth (get-in db [:auth provider])
+                                                 :subagent? true}))]
+            {:title output-text}))))))
 
 (def module
   {:id :eca/chat-title

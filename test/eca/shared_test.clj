@@ -210,6 +210,25 @@
                              chat-ctx)
     (is (nil? (get-in @db* [:chats "c1" :usage :last-output-tps])))))
 
+(deftest cache-usage-after-model-switch-test
+  (let [db* (atom {})
+        ctx {:chat-id "c1" :db* db*}
+        report (fn [model cache]
+                 (:session-tokens (shared/usage-msg->usage (merge {:input-tokens 200 :output-tokens 20} cache)
+                                                           model ctx)))]
+    (testing "cache totals stay absent until reported"
+      (is (= 220 (report "ollama/local" {})))
+      (is (empty? (select-keys (get-in @db* [:chats "c1" :usage])
+                               [:total-input-cache-read-tokens :total-input-cache-creation-tokens]))))
+    (is (= 8320 (report "anthropic/claude" {:input-cache-read-tokens 8000 :input-cache-creation-tokens 100})))
+    (testing "a provider reporting only reads does not inherit the previous write"
+      (is (= 260 (report "openai/gpt" {:input-cache-read-tokens 40}))))
+    (testing "a provider reporting neither counter gets just its own input and output"
+      (is (= 220 (report "ollama/local" {}))))
+    (testing "switching models keeps the cumulative cache usage"
+      (is (match? {:total-input-cache-read-tokens 8040 :total-input-cache-creation-tokens 100}
+                  (get-in @db* [:chats "c1" :usage]))))))
+
 (deftest add-turn-usage-test
   (testing "the first request reporting usage adds to the turn, cache reads and writes counting as input"
     (is (= {:started-at 1000 :model "openai/gpt-5.2" :input-tokens 35 :output-tokens 20 :cost 0.5}
@@ -480,6 +499,32 @@
     "" 0
     "abcd" 1
     "abcdefgh" 2))
+
+(deftest context-breakdown-active-history-test
+  (let [current {:role "user" :content "Continue after compaction"}
+        history [{:role "user" :content "Old request"}
+                 {:role "compact_marker"}
+                 {:role "tool_call_output" :content {:output "Old tool result"}}
+                 {:role "compact_marker"}
+                 current]
+        expected (shared/estimate-tokens (pr-str (:content current)))]
+    (is (match? {:used-tokens expected :categories [{:name "Conversation" :tokens expected}]}
+                (shared/context-breakdown {:messages history})))))
+
+(deftest context-breakdown-image-test
+  (let [image {:type :image :media-type "image/png"}
+        large (assoc image :base64 (apply str (repeat 1024 "YWJj")))
+        breakdown (fn [attachment result total]
+                    (shared/context-breakdown
+                     {:messages [{:role "user" :content [{:type :text :text "Inspect this"} attachment]}
+                                 {:role "tool_call_output" :content {:output {:contents [{:type :text :text "Result"} result]}}}]
+                      :session-tokens total}))]
+    (testing "image bytes do not inflate text estimates or distort the provider's total across categories"
+      (doseq [total [nil 800]]
+        (let [expected (breakdown image image total)]
+          (is (= #{"Conversation" "Tool calls"} (set (map :name (:categories expected)))))
+          (is (= expected (breakdown large image total)))
+          (is (= expected (breakdown image large total))))))))
 
 (deftest context-breakdown-test
   (testing "categories present and free = limit - used (estimate-based)"

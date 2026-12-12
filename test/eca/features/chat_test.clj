@@ -2308,6 +2308,26 @@
           (is (= "two" (request-text user-msgs* 1))
               "not sent twice"))))))
 
+(deftest title-generation-image-test
+  (testing "the title gets the text, but the chat keeps the attached image"
+    (h/reset-components!)
+    (let [calls* (atom [])
+          {:keys [chat-id]} (prompt-with-title!
+                             {:message "Explain this screenshot"
+                              :contexts [{:type "image" :media-type "image/png" :base64 "YWJj"}]}
+                             {:sync-prompt-mock (fn [params]
+                                                  (swap! calls* conj (:user-messages params))
+                                                  {:output-text "Screenshot"})})]
+      (is (= [[{:role "user" :content [{:type :text :text "Explain this screenshot"}]}]] @calls*))
+      (is (match? [{:type :text} {:type :image :base64 "YWJj"}]
+                  (get-in (h/db) [:chats chat-id :messages 0 :content])))))
+  (testing "an image without text skips the title request, even on the third prompt"
+    (let [messages [{:role "user" :content [{:type :text :text " "} {:type :image :media-type "image/png" :base64 "YWJj"}]}]]
+      (with-redefs [llm-api/sync-prompt! (fn [_] (is false "Unexpected title request"))]
+        (doseq [n [1 3]]
+          (is (nil? (#'m.chat-title/model-title {:db* (atom {}) :config {:chat {:title true}}}
+                                                {:prompt-count n :messages messages :prompt-messages messages}))))))))
+
 (deftest title-generation-skips-attached-contexts-test
   (testing "the first title request gets the prompt but not the attached contexts (#683)"
     (h/reset-components!)
