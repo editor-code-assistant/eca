@@ -1516,7 +1516,10 @@
                                                  :supported_reasoning_levels [{:effort "low"}
                                                                               {:effort "max"}]}
                                                 {:slug "gpt-5.6-terra"
-                                                 :use_responses_lite false}]}})]
+                                                 :use_responses_lite false}
+                                                {:slug "gpt-6.3-astra"
+                                                 :context_window 500000
+                                                 :max_context_window 872000}]}})]
         (let [result (#'m.openai/fetch-oauth-models
                       "oauth-token" "account-1" {"gpt-5.5" {}})
               client-version (second (re-find #"client_version=(\d+\.\d+\.\d+)"
@@ -1531,6 +1534,8 @@
           (is (= "account-1" (get-in @request* [1 :headers "ChatGPT-Account-ID"])))
           (is (= 272000 (get-in result ["gpt-5.5" :limit :context])))
           (is (= 128000 (get-in result ["gpt-5.5" :limit :output])))
+          (is (= 500000 (get-in result ["gpt-6.3-astra" :limit :context]))
+              "Uses the live context_window, not the fallback or max_context_window")
           (is (true? (get-in result ["gpt-5.6-sol" :discovered-provider-data :responses-lite?])))
           (is (false? (get-in result ["gpt-5.6-terra" :discovered-provider-data :responses-lite?])))
           (is (= "low" (get-in result ["gpt-5.6-sol" :discovered-provider-data :default-reasoning-effort])))
@@ -1558,11 +1563,11 @@
           (is (zero? @calls*)))))))
 
 (deftest codex-client-version-test
-  (testing "presents a Codex version the backend lists gpt-6.2 models for (minimal_client_version 0.166.0)"
+  (testing "presents a released Codex version whose live /models lists gpt-6.3-astra"
     (let [client-version (second (re-find #"client_version=(\d+\.\d+\.\d+)"
                                           @#'m.openai/codex-models-url))]
       (is (<= 0 (compare (mapv parse-long (string/split client-version #"\."))
-                         [0 166 0]))
+                         [0 177 1]))
           client-version))))
 
 (deftest codex-turn-context-headers-test
@@ -1643,12 +1648,12 @@
 
 (deftest codex-model-fallback-discovery-test
   (testing "all current Lite Codex models retain Lite metadata without /models"
-    (doseq [model ["gpt-5.6-sol" "gpt-5.6-terra" "gpt-5.6-luna" "gpt-6-astra" "gpt-6.2-astra" "gpt-6.2-sol"]]
+    (doseq [model ["gpt-5.6-sol" "gpt-5.6-terra" "gpt-5.6-luna" "gpt-6-astra" "gpt-6.2-astra" "gpt-6.3-astra" "gpt-6.2-sol"]]
       (is (true? (get-in (#'m.openai/codex-model-fallback-discovery model)
                          [:discovered-provider-data :responses-lite?]))
           model)))
-  (testing "gpt-6-astra and gpt-6.2 models default to low effort and have no none variant"
-    (doseq [model ["gpt-6-astra" "gpt-6.2-astra" "gpt-6.2-sol"]]
+  (testing "gpt-6-astra, gpt-6.2 and gpt-6.3 models default to low effort and have no none variant"
+    (doseq [model ["gpt-6-astra" "gpt-6.2-astra" "gpt-6.3-astra" "gpt-6.2-sol"]]
       (let [discovery (#'m.openai/codex-model-fallback-discovery model)]
         (is (= "low" (get-in discovery [:discovered-provider-data :default-reasoning-effort])) model)
         (is (= #{"low" "medium" "high" "xhigh" "max"}
@@ -1656,9 +1661,10 @@
             model))))
   (testing "gpt-6 models keep their Codex context caps without /models"
     (let [models (#'m.openai/fetch-oauth-models nil {})]
-      (is (= 272000 (get-in models ["gpt-6-astra" :limit :context])))
-      (is (= 272000 (get-in models ["gpt-6.2-astra" :limit :context])))
-      (is (= 500000 (get-in models ["gpt-6.2-sol" :limit :context])))))
+      (doseq [model ["gpt-6-astra" "gpt-6-sol" "gpt-6-luna" "gpt-6.2-astra" "gpt-6.3-astra"]]
+        (is (= 272000 (get-in models [model :limit :context])) model))
+      (doseq [model ["gpt-6.1-sol" "gpt-6.1-terra" "gpt-6.2-sol"]]
+        (is (= 500000 (get-in models [model :limit :context])) model))))
   (testing "model matching is case-insensitive"
     (is (true? (get-in (#'m.openai/codex-model-fallback-discovery "GPT-5.6-SOL")
                        [:discovered-provider-data :responses-lite?])))))

@@ -25,10 +25,9 @@
 (def ^:private responses-path "/v1/responses")
 (def ^:private codex-models-timeout-ms 10000)
 
-;; OpenAI OAuth requests go through the ChatGPT Codex backend, whose context
-;; windows differ from the direct OpenAI API catalog (models.dev). Used as a
-;; fallback when the Codex /models endpoint is unreachable so e.g. gpt-5.5
-;; reports 272k instead of the direct API's 1.05M window.
+;; OpenAI OAuth uses the ChatGPT Codex backend. Fall back to the Codex catalog's
+;; default `context_window`, not its opt-in `max_context_window` or the direct
+;; OpenAI API window (models.dev).
 (def ^:private codex-context-fallback
   {"gpt-5.1-codex-max" 272000
    "gpt-5.1-codex-mini" 272000
@@ -43,7 +42,12 @@
    "gpt-5.6-terra" 272000
    "gpt-5.6-luna" 272000
    "gpt-6-astra" 272000
+   "gpt-6-sol" 272000
+   "gpt-6-luna" 272000
+   "gpt-6.1-sol" 500000
+   "gpt-6.1-terra" 500000
    "gpt-6.2-astra" 272000
+   "gpt-6.3-astra" 272000
    "gpt-6.2-sol" 500000
    "gpt-5" 272000})
 
@@ -52,7 +56,7 @@
 ;; for some models. All Codex specifics live in the `codex-` fns below.
 
 ;; Keep >= the newest model's `minimal_client_version`; the live gate is stricter than the catalog, so pin a recent released Codex version.
-(def ^:private codex-compatibility-version "0.170.0")
+(def ^:private codex-compatibility-version "0.177.1")
 
 (def ^:private codex-responses-url "https://chatgpt.com/backend-api/codex/responses")
 
@@ -129,6 +133,8 @@
    "gpt-6-astra" {:default-reasoning-effort "low"
                   :supported-reasoning-efforts ["low" "medium" "high" "xhigh" "max"]}
    "gpt-6.2-astra" {:default-reasoning-effort "low"
+                    :supported-reasoning-efforts ["low" "medium" "high" "xhigh" "max"]}
+   "gpt-6.3-astra" {:default-reasoning-effort "low"
                     :supported-reasoning-efforts ["low" "medium" "high" "xhigh" "max"]}
    "gpt-6.2-sol" {:default-reasoning-effort "low"
                   :supported-reasoning-efforts ["low" "medium" "high" "xhigh" "max"]}})
@@ -1383,6 +1389,7 @@
     "gpt-5.6-sol"
     "gpt-6-astra"
     "gpt-6.2-astra"
+    "gpt-6.3-astra"
     "gpt-6.2-sol"
     "o3"})
 
@@ -1411,6 +1418,7 @@
     "gpt-6-sol"
     "gpt-6-luna"
     "gpt-6.2-astra"
+    "gpt-6.3-astra"
     "gpt-6.2-sol"
     "o3"
     "o3-mini"
@@ -1447,4 +1455,5 @@
                                                     "gpt-5-mini" {}
                                                     "gpt-5.2" {}
                                                     "gpt-5.3-codex" {}
-                                                    "gpt-6.2-sol" {}}}}}})
+                                                    "gpt-6.2-sol" {}
+                                                    "gpt-6.3-astra" {}}}}}})
