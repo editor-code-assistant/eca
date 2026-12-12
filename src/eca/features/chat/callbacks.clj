@@ -424,14 +424,18 @@
     (- (System/currentTimeMillis) start-time)
     0))
 
+(defn ^:private server-tool-name [{:keys [db* chat-id]} id]
+  (:name (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
+
 (defn ^:private server-tool-finished!
   "A tool the LLM provider runs itself finished, see `server-tool-started!`."
-  [{:keys [chat-ctx]} id {:keys [default-name outputs total-time-ms summary]}]
-  (let [{:keys [db* chat-id]} chat-ctx
-        tool-name (get-in (f.chat.tool-calls/get-tool-call-state @db* chat-id id) [:name] default-name)]
+  [{:keys [chat-ctx]} id {:keys [outputs total-time-ms summary]}]
+  (let [{:keys [db*]} chat-ctx
+        tool-name (server-tool-name chat-ctx id)]
     (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :execution-end
                                              {:origin :server
                                               :name tool-name
+                                              :full-name (str "llm__" tool-name)
                                               :server :llm
                                               :arguments {}
                                               :error false
@@ -452,14 +456,14 @@
                           ""))
         arguments (or input {})]
     (case status
-      :started (server-tool-started! turn id {:name name
+      :started (server-tool-started! turn id {:name (or name "web_search")
                                               :arguments arguments
                                               :summary summary
                                               :progress-text "Searching the web"})
       :input-ready (swap! pending-server-tool-uses* assoc id
                           {:role "server_tool_use"
                            :content {:id id
-                                     :name name
+                                     :name (server-tool-name chat-ctx id)
                                      :input arguments}})
       :finished (let [total-time-ms (server-tool-time-ms turn id)
                       outputs (when (seq output)
@@ -473,8 +477,7 @@
                   (add-to-history! {:role "server_tool_result"
                                     :content {:tool-use-id id
                                               :raw-content raw-content}})
-                  (server-tool-finished! turn id {:default-name "web_search"
-                                                  :outputs outputs
+                  (server-tool-finished! turn id {:outputs outputs
                                                   :total-time-ms total-time-ms
                                                   :summary summary}))
       nil)))
@@ -484,12 +487,11 @@
   (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
   (let [summary "Generating image"]
     (case status
-      :started (server-tool-started! turn id {:name name
+      :started (server-tool-started! turn id {:name (or name "image_generation")
                                               :arguments {}
                                               :summary summary
                                               :progress-text "Generating image"})
-      :finished (server-tool-finished! turn id {:default-name "image_generation"
-                                                :outputs [{:type :text :text "Generated image (png)"}]
+      :finished (server-tool-finished! turn id {:outputs [{:type :text :text "Generated image (png)"}]
                                                 :total-time-ms (server-tool-time-ms turn id)
                                                 :summary summary})
       nil)))

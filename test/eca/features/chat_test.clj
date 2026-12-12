@@ -368,6 +368,43 @@
                   (last (:chat-content-received (h/messages))))
           "the finished progress says the turn failed, and why"))))
 
+(deftest provider-tools-post-tool-call-test
+  (h/config! {:hooks {"record" {:type "postToolCall" :matcher "llm__.*"
+                                :actions [{:type "shell" :shell "true"}]}}})
+  (let [hooks* (atom [])
+        api-mock (fn [{:keys [on-first-response-received on-server-web-search
+                             on-server-image-generation on-message-received]}]
+                   (on-first-response-received)
+                   (on-server-web-search {:status :started :id "ws" :name nil})
+                   (on-server-web-search {:status :input-ready :id "ws"})
+                   (on-server-web-search {:status :finished :id "ws"})
+                   (on-server-image-generation {:status :started :id "img"})
+                   (on-server-image-generation {:status :finished :id "img"})
+                   (on-server-web-search {:status :started :id "custom" :name "provider_search"})
+                   (on-server-web-search {:status :input-ready :id "custom"})
+                   (on-server-web-search {:status :finished :id "custom"})
+                   (on-message-received {:type :text :text "Done"})
+                   (on-message-received {:type :finish}))
+        {:keys [chat-id]}
+        (with-redefs [m.hooks/run-hook-action! (fn [_ _ _ data & _]
+                                                 (swap! hooks* conj data)
+                                                 {:exit 0})]
+          (prompt! {:message "Search and illustrate"}
+                   {:all-tools-mock (constantly []) :api-mock api-mock}))
+        events (group-by :id (map :content (:chat-content-received (h/messages))))
+        chat (get-in (h/db) [:chats chat-id])]
+    (doseq [[id tool-name] [["ws" "web_search"] ["img" "image_generation"] ["custom" "provider_search"]]]
+      (is (= [:toolCallPrepare :toolCallRun :toolCallRunning :toolCalled] (mapv :type (events id))))
+      (is (= #{tool-name} (set (map :name (events id))))))
+    (is (match? [{:tool-call-id "ws" :tool-name "web_search" :server "llm"}
+                 {:tool-call-id "img" :tool-name "image_generation" :server "llm"}
+                 {:tool-call-id "custom" :tool-name "provider_search" :server "llm"}]
+                @hooks*))
+    (is (= ["web_search" "provider_search"]
+           (for [{:keys [role content]} (:messages chat) :when (= "server_tool_use" role)]
+             (:name content))))
+    (is (= :idle (:status chat)))))
+
 (deftest finished-progress-without-error-test
   (testing "a turn that succeeds finishes without an error"
     (h/reset-components!)

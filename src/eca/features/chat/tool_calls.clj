@@ -80,7 +80,7 @@
             chat-ctx (assoc chat-ctx :db* db*)
             event (events/emit! (assoc chat-ctx :tool-call-id tool-call-id) :tool/called
                                 (f.chat.lifecycle/chat-event chat-ctx {:tool full-name
-                                                                       :server server
+                                                                       :server (some-> server name)
                                                                        :arguments arguments
                                                                        :result result
                                                                        :error? (boolean error)
