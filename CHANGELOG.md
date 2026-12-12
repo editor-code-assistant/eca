@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add `openai/gpt-6.3-astra`; bump Codex to 0.177.1 so ChatGPT logins can use it.
+- Fix inaccurate context usage after compaction and in conversations with images.
 
 ## 0.179.0
 - A model stuck repeating itself in its thinking is cut off: ECA discards that thinking and asks the model to continue; a second loop in the same turn stops it.

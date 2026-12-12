@@ -30,6 +30,16 @@
   [message]
   (update-blocks message #(remove module-context? %)))
 
+(defn without-image-payloads
+  "For text estimates only: keep image metadata, not the encoded bytes in
+   attachments and tool results. The provider reports the actual token count."
+  [message]
+  (let [strip (fn [block]
+                (if (#{:image "image"} (:type block))
+                  (dissoc block :base64 :data)
+                  block))]
+    (update-blocks message #(map strip %))))
+
 (defn strip-internal-message-fields
   "Removes internal ECA metadata from a message map: the top-level
    :created-at, :content-id and :turn-usage (the record of the turn the

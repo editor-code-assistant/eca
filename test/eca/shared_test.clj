@@ -481,6 +481,32 @@
     "abcd" 1
     "abcdefgh" 2))
 
+(deftest context-breakdown-active-history-test
+  (let [current {:role "user" :content "Continue after compaction"}
+        history [{:role "user" :content "Old request"}
+                 {:role "compact_marker"}
+                 {:role "tool_call_output" :content {:output "Old tool result"}}
+                 {:role "compact_marker"}
+                 current]
+        expected (shared/estimate-tokens (pr-str (:content current)))]
+    (is (match? {:used-tokens expected :categories [{:name "Conversation" :tokens expected}]}
+                (shared/context-breakdown {:messages history})))))
+
+(deftest context-breakdown-image-test
+  (let [image {:type :image :media-type "image/png"}
+        large (assoc image :base64 (apply str (repeat 1024 "YWJj")))
+        breakdown (fn [attachment result total]
+                    (shared/context-breakdown
+                     {:messages [{:role "user" :content [{:type :text :text "Inspect this"} attachment]}
+                                 {:role "tool_call_output" :content {:output {:contents [{:type :text :text "Result"} result]}}}]
+                      :session-tokens total}))]
+    (testing "image bytes do not inflate text estimates or distort the provider's total across categories"
+      (doseq [total [nil 800]]
+        (let [expected (breakdown image image total)]
+          (is (= #{"Conversation" "Tool calls"} (set (map :name (:categories expected)))))
+          (is (= expected (breakdown large image total)))
+          (is (= expected (breakdown image large total))))))))
+
 (deftest context-breakdown-test
   (testing "categories present and free = limit - used (estimate-based)"
     (let [{:keys [categories used-tokens free-tokens context-limit free-color free-emoji]}

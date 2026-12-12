@@ -30,6 +30,14 @@
             {:role "assistant" :content [{:type :text :text "Done"}] :created-at 1
              :turn-usage {:model "openai/gpt-5.2" :total-time-ms 900 :input-tokens 10 :output-tokens 5}})))))
 
+(deftest without-image-payloads-test
+  (testing "text estimates keep image metadata and unrelated data"
+    (doseq [type [:image "image"]]
+      (let [image {:type type :path "screenshot.png"}]
+        (is (= (tool-output module-context image)
+               (message-sanitize/without-image-payloads
+                (tool-output module-context (assoc image :base64 "YWJj" :data "YWJj")))))))))
+
 (deftest without-module-contexts-test
   (testing "the contexts modules added go, a hook's stays"
     (is (= {:role "user" :content [{:type :text :text "hi"} hook-context]}

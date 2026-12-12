@@ -8,6 +8,7 @@
    [clojure.walk :as walk]
    [eca.cache :as cache]
    [eca.logger :as logger]
+   [eca.message-sanitize :as message-sanitize]
    [selmer.parser :as selmer])
   (:import
    [java.lang ProcessHandle]
@@ -558,6 +559,23 @@
                      [cat (quot chars 4)])))
            vec))))
 
+(defn messages-after-last-compact-marker
+  "Returns messages after the last compact_marker, or all messages if none exists.
+   Filters out flag messages which are UI-only markers not meant for the LLM.
+   Scans from the end for efficiency since markers are typically near the tail."
+  [messages]
+  (let [messages (vec messages)
+        n (count messages)
+        last-idx (loop [i (dec n)]
+                   (cond
+                     (neg? i) -1
+                     (= "compact_marker" (:role (messages i))) i
+                     :else (recur (dec i))))
+        result (if (neg? last-idx)
+                 messages
+                 (subvec messages (inc last-idx)))]
+    (vec (remove #(= "flag" (:role %)) result))))
+
 (defn context-breakdown
   "Provider-agnostic context-window usage breakdown for a chat.
 
@@ -567,8 +585,9 @@
                        blocks ECA injects (see `system-prompt-blocks`)
      :tools          - tool definitions (vector of tool maps); only the wire
                        fields (:name :description :parameters) are measured
-     :messages       - chat messages vector (db shape) partitioned into
-                       Conversation / Reasoning / Tool calls / Tool results
+     :messages       - chat history (db shape) after the last compaction.
+                       Conversation includes reasoning; Tool calls includes
+                       tool results. Neither counts encoded images as text.
      :context-limit  - model context window in tokens
      :session-tokens - provider-reported total tokens for the last turn
                        (authoritative); when present, per-category estimates are
@@ -582,15 +601,14 @@
   (let [tools-str (when (seq tools)
                     (pr-str (mapv #(select-keys % [:name :description :parameters]) tools)))
         {:keys [conversation tools]}
-        (reduce (fn [acc msg]
-                  (let [role (:role msg)
-                        tks (estimate-tokens (pr-str (:content msg)))]
-                    (cond
-                      (contains? context-tool-roles role) (update acc :tools + tks)
-                      (contains? context-conversation-roles role) (update acc :conversation + tks)
-                      :else acc)))
+        (reduce (fn [acc {:keys [role] :as msg}]
+                  (if-let [category (cond
+                                      (context-tool-roles role) :tools
+                                      (context-conversation-roles role) :conversation)]
+                    (update acc category + (-> msg message-sanitize/without-image-payloads :content pr-str estimate-tokens))
+                    acc))
                 {:conversation 0 :tools 0}
-                messages)
+                (messages-after-last-compact-marker messages))
         raw (filterv (fn [[_ t]] (pos? (long t)))
                      (concat (split-system-prompt system-prompt)
                              [["Tool definitions" (estimate-tokens tools-str)]
@@ -706,23 +724,6 @@
                          (deliver p# e#))))))]
          (.start t#)
          p#))))
-
-(defn messages-after-last-compact-marker
-  "Returns messages after the last compact_marker, or all messages if none exists.
-   Filters out flag messages which are UI-only markers not meant for the LLM.
-   Scans from the end for efficiency since markers are typically near the tail."
-  [messages]
-  (let [messages (vec messages)
-        n (count messages)
-        last-idx (loop [i (dec n)]
-                   (cond
-                     (neg? i) -1
-                     (= "compact_marker" (:role (messages i))) i
-                     :else (recur (dec i))))
-        result (if (neg? last-idx)
-                 messages
-                 (subvec messages (inc last-idx)))]
-    (vec (remove #(= "flag" (:role %)) result))))
 
 (defn normalize-code-result
   "Normalize code removing any markdown wrapper"
