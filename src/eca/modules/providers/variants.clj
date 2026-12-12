@@ -124,6 +124,10 @@
    ;; gpt-6.2 (gpt-6.2-astra, gpt-6.2-sol): gpt-6's efforts, also without none.
    ".*gpt[-._]6[-._]2(?!\\d)" {:variants openai-gpt-6-variants
                                :api openai-responses-apis
+                               :excludeProviders ["github-copilot"]}
+   ;; gpt-6.3 (gpt-6.3-astra): same effort levels.
+   ".*gpt[-._]6[-._]3(?!\\d)" {:variants openai-gpt-6-variants
+                               :api openai-responses-apis
                                :excludeProviders ["github-copilot"]}})
 
 (def openai-chat
@@ -146,6 +150,9 @@
                                    :api "openai-chat"
                                    :excludeProviders ["github-copilot"]}
    "(?:.*gpt[-._]6[-._]2(?!\\d))" {:variants openai-chat-gpt-6-variants
+                                   :api "openai-chat"
+                                   :excludeProviders ["github-copilot"]}
+   "(?:.*gpt[-._]6[-._]3(?!\\d))" {:variants openai-chat-gpt-6-variants
                                    :api "openai-chat"
                                    :excludeProviders ["github-copilot"]}
    ".*deepseek[-._]v4[-._](?:pro|flash)" {:variants deepseek-variants
