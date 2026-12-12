@@ -1796,7 +1796,7 @@ interpolation (<code>${env:...}</code>, <code>${file:...}</code>, <code>${cmd:..
 <p>Ready-to-use configs for some third-party MCP servers. Most remote servers work with just a <code>url</code> (OAuth is handled automatically) or a <code>url</code> plus an auth header, as shown above.</p>
 <!-- Adding an example? Keep it short: one line describing the server, a single config block and one line with notes/docs link. Keep tabs sorted alphabetically. -->
 
-<div class="tabbed-set tabbed-alternate" data-tabs="2:9"><input checked="checked" id="cohesivity" name="__tabbed_2" type="radio" /><input id="cooper-email" name="__tabbed_2" type="radio" /><input id="equibles" name="__tabbed_2" type="radio" /><input id="fxmacrodata" name="__tabbed_2" type="radio" /><input id="looot" name="__tabbed_2" type="radio" /><input id="mobilebox" name="__tabbed_2" type="radio" /><input id="serply" name="__tabbed_2" type="radio" /><input id="sofya" name="__tabbed_2" type="radio" /><input id="youcom" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="cohesivity">Cohesivity</label><label for="cooper-email">Cooper Email</label><label for="equibles">Equibles</label><label for="fxmacrodata">FXMacroData</label><label for="looot">looot</label><label for="mobilebox">Mobilebox</label><label for="serply">Serply</label><label for="sofya">Sofya</label><label for="youcom">You.com</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:10"><input checked="checked" id="cohesivity" name="__tabbed_2" type="radio" /><input id="cooper-email" name="__tabbed_2" type="radio" /><input id="equibles" name="__tabbed_2" type="radio" /><input id="fxmacrodata" name="__tabbed_2" type="radio" /><input id="looot" name="__tabbed_2" type="radio" /><input id="mobilebox" name="__tabbed_2" type="radio" /><input id="serply" name="__tabbed_2" type="radio" /><input id="sofya" name="__tabbed_2" type="radio" /><input id="webrouter" name="__tabbed_2" type="radio" /><input id="youcom" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="cohesivity">Cohesivity</label><label for="cooper-email">Cooper Email</label><label for="equibles">Equibles</label><label for="fxmacrodata">FXMacroData</label><label for="looot">looot</label><label for="mobilebox">Mobilebox</label><label for="serply">Serply</label><label for="sofya">Sofya</label><label for="webrouter">WebRouter</label><label for="youcom">You.com</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><a href="https://cohesivity.ai?ref=gh-eca">Cohesivity</a>: backend services for the apps you build (Postgres, Redis, object storage, hosting, auth).</p>
@@ -1908,6 +1908,25 @@ interpolation (<code>${env:...}</code>, <code>${file:...}</code>, <code>${cmd:..
 <span class="p">}</span>
 </code></pre></div>
 <p>Get a key at <a href="https://sofya.co/dashboard">sofya.co/dashboard</a>, or drop <code>headers</code> to sign in via OAuth. Paid per call (search 1-2 credits, research 50), keep approval prompts on. <a href="https://sofya.co/docs">Docs</a>.</p>
+</div>
+<div class="tabbed-block">
+<p><a href="https://github.com/Nimbleway/webrouter">WebRouter</a> can find a public source and read the selected page without an API key. For example, search for an RFC, choose the RFC Editor result, then extract that exact URL to check a quotation. Automatic search can send the query to more than one provider. The reader receives the selected URL.</p>
+<p>On macOS, install the server with Python 3.11+ and <a href="https://docs.astral.sh/uv/">uv</a>. Ensure <code>web-router-mcp</code> is on the editor's PATH.</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>--python<span class="w"> </span><span class="s1">&#39;&gt;=3.11&#39;</span><span class="w"> </span>--with<span class="w"> </span><span class="s1">&#39;mcp&gt;=2.2,&lt;3&#39;</span><span class="w"> </span>--with<span class="w"> </span>python-dotenv<span class="w"> </span><span class="nv">webrouter</span><span class="o">==</span><span class="m">0</span>.17.0
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;mcpServers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;webrouter&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/bin/sh&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;args&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">&quot;-c&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">&quot;set -eu; d=$(mktemp -d); trap &#39;rm -rf \&quot;$d\&quot;&#39; EXIT; cd \&quot;$d\&quot;; env -i HOME=\&quot;$d\&quot; PATH=\&quot;$PATH\&quot; WEB_ROUTER_MCP_TOOLS=search,extract WEB_ROUTER_MCP_LOAD_ENV=off web-router-mcp&quot;</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The launcher gives the server an empty home and working directory so it cannot pick up project or user API keys. Only <code>search</code> and <code>extract</code> are exposed. Use <code>auto</code> to try another available search provider after an empty result or failure, or choose <code>exa-mcp</code> to keep search with one provider. Choose <code>jina</code> to read the selected page. <a href="https://docs.webrouter.net/">WebRouter documentation</a></p>
 </div>
 <div class="tabbed-block">
 <p><a href="https://you.com/?utm_source=editor-code-assistant-eca&amp;utm_medium=2026-08-oss-integrations&amp;utm_content=docs">You.com</a>: web search with citations, URL content extraction and multi-step research.</p>
@@ -2398,7 +2417,7 @@ interpolation (<code>${env:...}</code>, <code>${file:...}</code>, <code>${cmd:..
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 15:19:23 UTC">December 12, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 17:43:31 UTC">December 12, 2026</span>
   </span>
 
     
