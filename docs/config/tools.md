@@ -287,7 +287,7 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
     }
     ```
 
-    Get a key at [mobilebox.dev/signup](https://mobilebox.dev/signup) ($2 starter credit), or drop `headers` to sign in via OAuth. $0.01 a minute while a phone runs; ask the agent to delete it at the end. [Docs](https://mobilebox.dev/docs).
+    Get a key at [mobilebox.dev/signup](https://mobilebox.dev/signup) ($5 starter credit), or drop `headers` to sign in via OAuth. Continue on a $10 or $100 monthly plan; cloud Android costs $0.01/min and iOS simulators $0.03/min, billed per second. Ask the agent to delete its phone at the end. [Docs](https://mobilebox.dev/docs).
 
 === "Serply"
 
