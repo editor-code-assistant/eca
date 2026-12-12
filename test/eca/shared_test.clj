@@ -210,6 +210,25 @@
                              chat-ctx)
     (is (nil? (get-in @db* [:chats "c1" :usage :last-output-tps])))))
 
+(deftest cache-usage-after-model-switch-test
+  (let [db* (atom {})
+        ctx {:chat-id "c1" :db* db*}
+        report (fn [model cache]
+                 (:session-tokens (shared/usage-msg->usage (merge {:input-tokens 200 :output-tokens 20} cache)
+                                                           model ctx)))]
+    (testing "cache totals stay absent until reported"
+      (is (= 220 (report "ollama/local" {})))
+      (is (empty? (select-keys (get-in @db* [:chats "c1" :usage])
+                               [:total-input-cache-read-tokens :total-input-cache-creation-tokens]))))
+    (is (= 8320 (report "anthropic/claude" {:input-cache-read-tokens 8000 :input-cache-creation-tokens 100})))
+    (testing "a provider reporting only reads does not inherit the previous write"
+      (is (= 260 (report "openai/gpt" {:input-cache-read-tokens 40}))))
+    (testing "a provider reporting neither counter gets just its own input and output"
+      (is (= 220 (report "ollama/local" {}))))
+    (testing "switching models keeps the cumulative cache usage"
+      (is (match? {:total-input-cache-read-tokens 8040 :total-input-cache-creation-tokens 100}
+                  (get-in @db* [:chats "c1" :usage]))))))
+
 (deftest add-turn-usage-test
   (testing "the first request reporting usage adds to the turn, cache reads and writes counting as input"
     (is (= {:started-at 1000 :model "openai/gpt-5.2" :input-tokens 35 :output-tokens 20 :cost 0.5}

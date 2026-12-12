@@ -401,17 +401,20 @@
    full-model
    {:keys [chat-id db*] :as chat-ctx}]
   (when (and output-tokens input-tokens)
-    (swap! db* assoc-in [:chats chat-id :usage :last-input-tokens] input-tokens)
-    (swap! db* assoc-in [:chats chat-id :usage :last-output-tokens] output-tokens)
-    (swap! db* assoc-in [:chats chat-id :usage :last-output-tps] message-output-tps)
-    (swap! db* update-in [:chats chat-id :usage :total-input-tokens] (fnil + 0) input-tokens)
-    (swap! db* update-in [:chats chat-id :usage :total-output-tokens] (fnil + 0) output-tokens)
-    (when input-cache-creation-tokens
-      (swap! db* assoc-in [:chats chat-id :usage :last-input-cache-creation-tokens] input-cache-creation-tokens)
-      (swap! db* update-in [:chats chat-id :usage :total-input-cache-creation-tokens] (fnil + 0) input-cache-creation-tokens))
-    (when input-cache-read-tokens
-      (swap! db* assoc-in [:chats chat-id :usage :last-input-cache-read-tokens] input-cache-read-tokens)
-      (swap! db* update-in [:chats chat-id :usage :total-input-cache-read-tokens] (fnil + 0) input-cache-read-tokens))
+    (swap! db* update-in [:chats chat-id :usage]
+           (fn [usage]
+             ;; A model that omits cache counts must not inherit the previous request's counts.
+             (-> usage
+                 (assoc :last-input-tokens input-tokens
+                        :last-output-tokens output-tokens
+                        :last-output-tps message-output-tps
+                        :last-input-cache-creation-tokens input-cache-creation-tokens
+                        :last-input-cache-read-tokens input-cache-read-tokens)
+                 (update :total-input-tokens (fnil + 0) input-tokens)
+                 (update :total-output-tokens (fnil + 0) output-tokens)
+                 (cond->
+                   input-cache-creation-tokens (update :total-input-cache-creation-tokens (fnil + 0) input-cache-creation-tokens)
+                   input-cache-read-tokens (update :total-input-cache-read-tokens (fnil + 0) input-cache-read-tokens)))))
     (usage-sumary chat-id full-model @db* (select-keys chat-ctx [:subscription?]))))
 
 (defn add-turn-usage
