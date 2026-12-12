@@ -708,12 +708,13 @@
   (testing "progress notifications keep a call alive past the timeout and are reported"
     (let [cancelled* (atom nil)
           reported* (atom [])]
-      (with-redefs [m.mcp/tool-call-timeout-ms 200
+      (with-redefs [m.mcp/tool-call-timeout-ms 1000
                     pcs/send-request-to-server (fn [_client request callback]
                                                  (let [token (get-in request [:params :_meta :progressToken])]
                                                    (future
+                                                     ;; Five updates span 1250 ms, with 750 ms of scheduling slack each.
                                                      (dotimes [i 5]
-                                                       (Thread/sleep 100)
+                                                       (Thread/sleep 250)
                                                        (#'m.mcp/on-progress-notification
                                                         {:params {:progressToken token :progress i :total 5
                                                                   :message "working" :_meta {}}}))
