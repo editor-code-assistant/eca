@@ -1558,11 +1558,11 @@
           (is (zero? @calls*)))))))
 
 (deftest codex-client-version-test
-  (testing "presents a Codex version the backend lists gpt-6.2 models for (minimal_client_version 0.166.0)"
+  (testing "presents at least the Codex CLI version required for GPT-6.3 Astra with ChatGPT sign-in"
     (let [client-version (second (re-find #"client_version=(\d+\.\d+\.\d+)"
                                           @#'m.openai/codex-models-url))]
       (is (<= 0 (compare (mapv parse-long (string/split client-version #"\."))
-                         [0 166 0]))
+                         [0 177 1]))
           client-version))))
 
 (deftest codex-turn-context-headers-test

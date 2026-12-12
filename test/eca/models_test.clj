@@ -21,7 +21,7 @@
     (#'models/build-all-supported-models known-models config models)))
 
 (deftest web-search-support-test
-  (let [supported {"openai" ["gpt-6.1-sol" "gpt-6-sol" "gpt-6-luna" "gpt-6.2-astra" "gpt-6.2-sol"]
+  (let [supported {"openai" ["gpt-6.1-sol" "gpt-6-sol" "gpt-6-luna" "gpt-6.2-astra" "gpt-6.2-sol" "gpt-6.3-astra"]
                    ;; Listed by Anthropic's web search docs, they take web_search_20250305,
                    ;; which Claude Code sends to every model (#677).
                    "anthropic" ["claude-sonnet-5-5" "claude-haiku-5-5" "claude-fable-5-2" "claude-mythos-5-2"]}
@@ -43,11 +43,12 @@
             (str provider "/" model))))))
 
 (deftest image-generation-support-test
-  (let [catalog {"openai" {"models" {"gpt-6.2-astra" {} "gpt-6.2-sol" {} "gpt-5.3-codex" {}}}
+  (let [catalog {"openai" {"models" {"gpt-6.2-astra" {} "gpt-6.2-sol" {} "gpt-6.3-astra" {} "gpt-5.3-codex" {}}}
                  "other" {"models" {"gpt-6.2-sol" {}}}}
         capabilities (#'models/all catalog {})]
-    (testing "gpt-6.2 models receive the built-in image-generation capability"
+    (testing "supported models receive the built-in image-generation capability"
       (is (true? (get-in capabilities ["openai/gpt-6.2-astra" :image-generation?])))
+      (is (true? (get-in capabilities ["openai/gpt-6.3-astra" :image-generation?])))
       (is (true? (get-in capabilities ["openai/gpt-6.2-sol" :image-generation?]))))
     (testing "Codex and other-provider models remain disabled"
       (is (false? (get-in capabilities ["openai/gpt-5.3-codex" :image-generation?])))
