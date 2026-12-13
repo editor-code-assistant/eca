@@ -44,9 +44,7 @@ In the `summary` argument, use these sections, omitting empty ones:
 - Keep the source and qualifications of a claim. Distinguish measurements from estimates and observations from guesses. Never reconstruct hashes, counts or timings from memory. Omit incidental values rather than adding instructions to look them up.
 - Keep partial results and exceptions together. Write "7 of 8 cases passed; X failed", not "passing". Note skipped or aborted checks and why when they affect the conclusion.
 - Distinguish plans and attempts from completed work. Preserve established progress, including answers already given. If completion is uncertain, say so.
-{% if toolEnabled_eca__task %}
-- Record progress and remaining work from the conversation, not from task statuses. Omit tracker details. If the chat used `eca__task` and work or list items remain open, include only this reminder in Work State: “On resume, read `eca__task` with `op: read`. The list may be stale. If it disagrees with this summary about progress, prefer the summary.”
-{% endif %}
+- Record progress and remaining work from the conversation, not from task statuses.
 
 ## If the history starts with an earlier summary
 

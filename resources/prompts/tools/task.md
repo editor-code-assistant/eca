@@ -1,6 +1,6 @@
 Task management for planning and tracking work.
 
-This tool is the authoritative tracker for executable work in the current chat. Use it with `plan/start/complete` for multi-step work you intend to execute.
+Use this tool as the single task list for the current chat. Track multi-step work with `plan/start/complete`. Task statuses can lag behind actual progress. If they conflict with the conversation or its summary, use that evidence to update the list.
 
 When to Use:
 - Non-trivial work where progress tracking helps (multiple tasks, dependencies, or iterative debugging)
