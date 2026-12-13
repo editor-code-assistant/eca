@@ -551,10 +551,18 @@
                                      :details cleared-details}))
   nil)
 
+(defn ^:private remind-about-open-tasks
+  [{:keys [db* chat-id all-tools]} _event]
+  (when (and (some #(not= :done (:status %)) (:tasks (get-task @db* chat-id)))
+             (tools.util/tool-available? all-tools "eca__task"))
+    {:additional-context (str "On resume, read `eca__task` with `op: read`. Use the list to continue the work. "
+                              "Where it conflicts with this summary, follow the summary.")}))
+
 (def module
   {:id :eca/task
    :description "A task list the model keeps for each chat."
    :config-defaults {:toolCall {:approval {:allow {"eca__task" {}}}}}
    :tools (fn [_ctx] (tools.util/->module-tools definitions))
    ;; first, before modules see the prompt
-   :event-handlers {:chat/input {:priority 1000 :handler #'clear-done-tasks}}})
+   :event-handlers {:chat/input {:priority 1000 :handler #'clear-done-tasks}
+                    :chat/after-compact {:handler #'remind-about-open-tasks}}})

@@ -389,7 +389,8 @@
    all-tools
    user-messages
    {:keys [trigger custom-instructions on-blocked event-trigger]}]
-  (let [compact-ctx (cond-> chat-ctx event-trigger (assoc :compact-trigger event-trigger))
+  (let [compact-ctx (cond-> (assoc chat-ctx :all-tools all-tools)
+                      event-trigger (assoc :compact-trigger event-trigger))
         {:keys [blocked? reason stop-turn? ended-by instructions]}
         (run-pre-compact! compact-ctx trigger custom-instructions)]
     (if blocked?

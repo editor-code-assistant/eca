@@ -181,6 +181,33 @@
                                         {:text (context-text "Keep the plan.") :module :acme/compact}]}
                 (last (get-in (h/db) [:chats chat-id :messages]))))))
 
+(deftest task-reminder-after-compaction-test
+  (let [tools [{:full-name "eca__task"}]
+        content #(:content (last (get-in (h/db) [:chats chat-id :messages])))
+        finish! (fn [ctx]
+                  (swap! (h/db*) update-in [:chats chat-id] assoc :compact-done? true :last-summary "Summary.")
+                  ((:on-finished-side-effect ctx)))]
+    (testing "manual compaction adds a reminder even with a custom prompt"
+      (setup-chat!)
+      (swap! (h/db*) assoc-in [:chats chat-id :task :tasks] [{:status :done} {:status :pending}])
+      (let [command (f.commands/handle-command! "compact" [] (assoc (ctx) :all-tools tools))]
+        (is (= "Summarize. " (:prompt command)))
+        (finish! command)
+        (is (match? [{:text #"Summary\.$"} {:module :eca/task :text #"eca__task.*op: read"}]
+                    (content)))))
+    (testing "automatic compaction needs open tasks and the current agent's task tool"
+      (doseq [[tasks previous current expected]
+              [[[{:status :in-progress}] [] tools [:eca/task]]
+               [[{:status :pending}] tools [{:full-name "eca__read_file"}] []]
+               [[{:status :done}] tools tools []]
+               [[] tools tools []]]]
+        (setup-chat!)
+        (swap! (h/db*) assoc-in [:chats chat-id :task :tasks] tasks)
+        (let [turn (assoc (ctx) :all-tools previous
+                          :continue-turn-fn (fn [_ _ compact-ctx] (finish! compact-ctx)))]
+          (#'f.chat.compaction/trigger-requested-compact! turn current [] {:trigger :auto} (constantly nil))
+          (is (= expected (keep :module (content))) (pr-str tasks current)))))))
+
 (deftest mid-turn-module-compaction-test
   (testing "a module's compaction resumes the interrupted turn when it says so"
     (setup-chat!)
