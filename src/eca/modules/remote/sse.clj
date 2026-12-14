@@ -25,25 +25,34 @@
   (.write os (.getBytes data "UTF-8"))
   (.flush os))
 
+(def ^:private heartbeat
+  "Put on a client's channel in place of an event: written as an SSE comment."
+  ::heartbeat)
+
 (defn ^:private format-sse-event [{:keys [event data]}]
   (str "event: " event "\n"
        "data: " (json/generate-string data) "\n\n"))
 
 (defn ^:private start-writer-loop!
-  "Starts a thread that reads events from the client channel and writes
-   SSE-formatted text to the output stream. Removes the client on error.
-   Closes done-ch when the loop terminates (so callers can block on it).
-   Uses async/thread (not go-loop) because write-sse! performs blocking I/O."
+  "Starts a thread that reads events (and heartbeats) from the client channel
+   and writes them to the output stream. It is the only thread writing to the
+   stream: Jetty rejects a write while another one blocks, with an
+   IllegalStateException. Removes the client on any write error, so the
+   stream ends and the client reconnects. Closes done-ch when the loop
+   terminates (so callers can block on it). Uses async/thread (not go-loop)
+   because write-sse! performs blocking I/O."
   [connections* {:keys [ch os done-ch] :as client}]
   (async/thread
     (try
       (loop []
         (when-let [event (async/<!! ch)]
           (let [ok? (try
-                      (write-sse! os (format-sse-event event))
+                      (write-sse! os (if (= heartbeat event) ":\n\n" (format-sse-event event)))
                       true
-                      (catch IOException e
-                        (logger/debug logger-tag "SSE write failed, removing client:" (.getMessage e))
+                      (catch Exception e
+                        (if (instance? IOException e)
+                          (logger/debug logger-tag "SSE write failed, removing client:" (.getMessage e))
+                          (logger/warn logger-tag "SSE write failed, removing client:" (str e)))
                         (swap! connections* disj client)
                         (async/close! ch)
                         false))]
@@ -82,27 +91,23 @@
       (async/offer! ch event))))
 
 (defn start-heartbeat!
-  "Starts a background thread that sends SSE comment lines to all clients
-   every 15 seconds. Returns a channel that can be closed to stop the loop.
-   Uses async/thread (not go-loop) because write-sse! performs blocking I/O."
-  [connections*]
-  (let [stop-ch (async/chan)]
-    (async/thread
-      (loop []
-        (let [[_ port] (async/alts!! [stop-ch (async/timeout heartbeat-interval-ms)])]
-          (when-not (= port stop-ch)
-            (let [dead-clients (atom #{})]
-              (doseq [{:keys [^OutputStream os] :as client} @connections*]
-                (try
-                  (write-sse! os ":\n\n")
-                  (catch IOException _e
-                    (swap! dead-clients conj client))))
-              (when (seq @dead-clients)
-                (swap! connections* #(reduce disj % @dead-clients))
-                (doseq [{:keys [ch]} @dead-clients]
-                  (async/close! ch))))
-            (recur)))))
-    stop-ch))
+  "Starts a background loop that queues an SSE comment line for every client
+   every 15 seconds (or `interval-ms`), so a quiet stream stays alive and
+   clients can tell it is. Each client's writer loop writes it: writing here
+   too would race with that loop's writes. A client whose channel is full
+   skips it, as it has events coming. Returns a channel that can be closed
+   to stop the loop."
+  ([connections*] (start-heartbeat! connections* heartbeat-interval-ms))
+  ([connections* interval-ms]
+   (let [stop-ch (async/chan)]
+     (async/thread
+       (loop []
+         (let [[_ port] (async/alts!! [stop-ch (async/timeout interval-ms)])]
+           (when-not (= port stop-ch)
+             (doseq [{:keys [ch]} @connections*]
+               (async/offer! ch heartbeat))
+             (recur)))))
+     stop-ch)))
 
 (defn close-all!
   "Closes all client channels and clears the connections set."
