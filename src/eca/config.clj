@@ -679,10 +679,22 @@
       config
       (all-layers db (:modules config)))))
 
+(defn ^:private normalize-retention-days [value]
+  (let [days (cond
+               (integer? value) value
+               (string? value) (try (Long/parseLong (string/trim value))
+                                    (catch NumberFormatException _ nil))
+               :else nil)]
+    ;; Invalid settings must not delete chats. Keep the multiplication in cleanup in range.
+    (if (and (some? days) (<= days 106751991167))
+      (max 0 days)
+      (do (logger/warn logger-tag "Invalid chatRetentionDays; cleanup is disabled")
+          0))))
+
 (defn ^:private all*
   "The merged layers, then what modules change (`:config/resolve`)."
   [db]
-  (run-resolve-event (merged-layers db) db))
+  (update (run-resolve-event (merged-layers db) db) :chatRetentionDays normalize-retention-days))
 
 (def ^:private all-memo
   (memoize/ttl (fn [workspace-folders _modules-version]

@@ -297,10 +297,14 @@
         (send-progress! db* messenger {:type "finish" :taskId "mcp-servers" :title "Initializing MCP servers"})))
     (future
       (send-progress! db* messenger {:type "start" :taskId "cleanup" :title "Cleaning up"})
-      (let [retention-days (:chatRetentionDays config)]
-        (cache/cleanup-tool-call-outputs! retention-days)
-        (db.chats/cleanup-old-chats! db* metrics retention-days))
-      (send-progress! db* messenger {:type "finish" :taskId "cleanup" :title "Cleaning up"}))))
+      (try
+        (let [retention-days (:chatRetentionDays config)]
+          (cache/cleanup-tool-call-outputs! retention-days)
+          (db.chats/cleanup-old-chats! db* metrics retention-days))
+        (catch Exception e
+          (logger/error "[handlers]" "Could not clean up old chats:" e))
+        (finally
+          (send-progress! db* messenger {:type "finish" :taskId "cleanup" :title "Cleaning up"}))))))
 
 (defn workspace-did-change-folders [{:keys [db*]} params]
   (let [{:keys [added removed]} (:event params)

@@ -17,6 +17,12 @@
 
 (h/reset-components-before-test)
 
+(deftest retention-days-normalization-test
+  (doseq [[input expected] [["180" 180] [" 0 " 0] [14 14] [-1 0]
+                             ["bad" 0] [nil 0] [1.5 0] ["9999999999999999999999" 0]]]
+    (reset! config/initialization-config* {:pureConfig true :chatRetentionDays input})
+    (is (= expected (:chatRetentionDays (#'config/all* {}))) (str input))))
+
 (deftest all-cache-test
   (testing "resolves once for different db values sharing the same workspace-folders"
     (let [calls* (atom 0)

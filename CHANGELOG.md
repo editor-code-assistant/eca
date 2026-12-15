@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Normalize quoted chat retention days and finish startup cleanup progress after errors (#735).
 - Honor `reasoningHistory` in `openai-chat`, preserve non-string `httpClient` options and correct the `httpClient` schema.
 
 ## 0.180.0
