@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.180.0
+
 - The revised compaction prompt focuses on user requests and unfinished work, and ECA reminds agents to check the task list when tasks remain open and the tool is available.
 - Add `openai/gpt-6.3-astra`; bump Codex to 0.177.1 so ChatGPT logins can use it.
 - Fix inaccurate context usage after compaction, when switching models, and in conversations with images.
