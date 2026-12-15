@@ -459,7 +459,7 @@
    normalization-rules follow the nest order, :ANY means any field name.
     :kebab-case-key means convert field names to kebab-case.
     :stringfy-key means convert field names to strings.
-    :keywordize-val converts a string or the values of a map to keywords."
+    :keywordize-val converts strings at matching paths to keywords."
   [normalization-rules m]
   (let [kc-paths (set (:kebab-case-key normalization-rules))
         str-paths (set (:stringfy-key normalization-rules))
@@ -478,8 +478,7 @@
                         (cond
                           (map? m*)
                           (let [apply-kebab-key? (applies? kc-paths cur-path)
-                                apply-string-key? (applies? str-paths cur-path)
-                                apply-keywordize-val? (applies? keywordize-paths cur-path)]
+                                apply-string-key? (applies? str-paths cur-path)]
                             (into {}
                                   (map (fn [[k v]]
                                          (let [base-name (cond
@@ -497,10 +496,7 @@
                                                new-k (if apply-string-key?
                                                        kebabed
                                                        (keyword kebabed))
-                                               new-v (if apply-keywordize-val?
-                                                       (keyword v)
-                                                       v)
-                                               new-v (normalize-map (conj cur-path new-k) new-v)]
+                                               new-v (normalize-map (conj cur-path new-k) v)]
                                            [new-k new-v])))
                                   m*))
 
@@ -518,7 +514,7 @@
    [[:providers]
     [:network]]
    :keywordize-val
-   [[:providers :ANY :httpClient]
+   [[:providers :ANY :httpClient :ANY]
     [:providers :ANY :models :ANY :reasoningHistory]]
    :stringfy-key
    [[:agent]

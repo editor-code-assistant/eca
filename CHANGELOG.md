@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fix `reasoningHistory` in `openai-chat` ignoring `turn` and `off` and sending all previous reasoning to the model.
+- Honor `reasoningHistory` in `openai-chat`, preserve non-string `httpClient` options and correct the `httpClient` schema.
 
 ## 0.180.0
 

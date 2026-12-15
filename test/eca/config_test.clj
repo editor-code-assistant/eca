@@ -414,24 +414,17 @@
            (#'config/normalize-fields
             {:stringfy-key [[:mcpServers]]}
             {:mcpServers {(keyword "@org/server") {:command "x"}}}))))
-  (testing "keywordize-vals"
-    (is (match?
-         {:pureConfig true
-          :providers {"custom-provider" {:key "123"
-                                         :models {"gpt-5" {}}
-                                         :httpClient {:version :http1.1}}}}
-         (#'config/normalize-fields
-          {:stringfy-key
-           [[:providers]
-            [:providers :ANY :models]]
-           :kebab-case-key
-           [[:providers]]
-           :keywordize-val
-           [[:providers :ANY :httpClient]]}
-          {"pureConfig" true
-           "providers" {"customProvider" {"key" "123"
-                                          "models" {"gpt-5" {}}
-                                          "httpClient" {"version" "http1.1"}}}})))))
+  (testing "only strings at matching value paths become keywords"
+    (is (= {:options {:mode :auto :enabled true :count 3 :nested {:label "auto"}}}
+           (#'config/normalize-fields
+            {:keywordize-val [[:options :ANY]]}
+            {"options" {"mode" "auto" "enabled" true "count" 3 "nested" {"label" "auto"}}})))))
+
+(deftest http-client-options-test
+  (let [options {"version" "http-1.1" "redirect-policy" "normal" "connect-timeout" 5000}
+        config (#'config/merge-config {} {"providers" {"customProvider" {"httpClient" options}}})]
+    (is (= {:version :http-1.1 :redirect-policy :normal :connect-timeout 5000}
+           (get-in config [:providers "custom-provider" :httpClient])))))
 
 (deftest reasoning-history-test
   (doseq [mode ["all" "turn" "off"]]

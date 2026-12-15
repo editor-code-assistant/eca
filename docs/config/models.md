@@ -507,7 +507,7 @@ Schema:
 | `completionUrlRelativePath`       | string  | Optional override for the completion endpoint path (see defaults below and examples like Azure)              | No       |
 | `thinkTagStart`                   | string  | Optional override the think start tag tag for openai-chat (Default: "<think>") api                           | No       |
 | `thinkTagEnd`                     | string  | Optional override the think end tag for openai-chat (Default: "</think>") api                                | No       |
-| `httpClient`                      | map     | Allow customize the http-client for this provider requests, like changing http version                       | No       |
+| `httpClient`                      | map     | HTTP client options for this provider, such as `version` (`http-1.1` or `http-2`) and `connect-timeout` in milliseconds. | No       |
 | `retryRules`                      | array   | Custom retry rules that match by HTTP status and/or error pattern (see [Retry Policy and Rules](#retry-policy-and-rules)) | No       |
 | `retry`                           | map     | Retry count and exponential backoff policy for transient errors; applies to normal chats and sub-agents | No       |
 | `rateLimitMaxWaitSeconds`         | integer | Maximum provider-supplied rate-limit reset wait, including ECA's one-second safety buffer (default: `60`) | No       |
