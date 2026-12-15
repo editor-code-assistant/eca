@@ -894,13 +894,24 @@
           "markdownDescription": "Custom end tag for thinking/reasoning blocks in model responses."
         },
         "httpClient": {
-          "type": "string",
-          "description": "HTTP client implementation to use.",
-          "markdownDescription": "HTTP client implementation to use.",
-          "enum": [
-            "jdk",
-            "okhttp"
-          ]
+          "type": "object",
+          "description": "HTTP client options for this provider.",
+          "markdownDescription": "HTTP client options for this provider.",
+          "properties": {
+            "version": {
+              "type": "string",
+              "enum": ["http-1.1", "http-2"]
+            },
+            "connect-timeout": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Connection timeout in milliseconds."
+            },
+            "redirect-policy": {
+              "type": "string",
+              "enum": ["never", "normal", "always"]
+            }
+          }
         },
         "extraHeaders": {
           "type": "object",
