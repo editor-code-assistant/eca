@@ -458,7 +458,8 @@
   "Converts a deep nested map where keys are strings to keywords.
    normalization-rules follow the nest order, :ANY means any field name.
     :kebab-case-key means convert field names to kebab-case.
-    :stringfy-key means convert field names to strings."
+    :stringfy-key means convert field names to strings.
+    :keywordize-val converts a string or the values of a map to keywords."
   [normalization-rules m]
   (let [kc-paths (set (:kebab-case-key normalization-rules))
         str-paths (set (:stringfy-key normalization-rules))
@@ -505,6 +506,9 @@
 
                           (sequential? m*)
                           (mapv #(normalize-map cur-path %) m*)
+
+                          (and (string? m*) (applies? keywordize-paths cur-path))
+                          (keyword m*)
 
                           :else m*))]
     (normalize-map [] m)))

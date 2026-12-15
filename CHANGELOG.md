@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix `reasoningHistory` in `openai-chat` ignoring `turn` and `off` and sending all previous reasoning to the model.
+
 ## 0.180.0
 
 - The revised compaction prompt focuses on user requests and unfinished work, and ECA reminds agents to check the task list when tasks remain open and the tool is available.

@@ -433,6 +433,11 @@
                                           "models" {"gpt-5" {}}
                                           "httpClient" {"version" "http1.1"}}}})))))
 
+(deftest reasoning-history-test
+  (doseq [mode ["all" "turn" "off"]]
+    (let [config (#'config/merge-config {} {"providers" {"custom" {"models" {"org/model" {"reasoningHistory" mode}}}}})]
+      (is (= (keyword mode) (get-in config [:providers "custom" :models "org/model" :reasoningHistory]))))))
+
 (deftest inside-workspace-lists-add-up-test
   (testing "a config layer's insideWorkspace adds to the lists of the layers under it, an agent's too"
     (is (= {:toolCall {:approval {:insideWorkspace ["~/a" "~/b"] :byDefault "ask"}}
