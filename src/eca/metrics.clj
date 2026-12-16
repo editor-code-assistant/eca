@@ -67,8 +67,9 @@
 (defn metrify-task [{:keys [task-id metrics time]}]
   (let [ns-name (namespace task-id)
         tag (when ns-name (str "[" (.toUpperCase ^String (name ns-name)) "]"))
-        task-name (name task-id)]
-    (logger/info (if tag (str tag " " task-name " " time) (str task-name " " time)))
+        task-name (name task-id)
+        log-fn (if (#{:db/read-cache :db/upsert-cache} task-id) logger/debug logger/info)]
+    (log-fn (if tag (str tag " " task-name " " time) (str task-name " " time)))
     (try
       (count! metrics (str "task-" (name task-id)) 1 (default-attrs))
       (catch Exception e
