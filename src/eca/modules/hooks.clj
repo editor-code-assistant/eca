@@ -288,7 +288,7 @@
                 (logger/warn logger-tag (format "Hook '%s' cannot run: no workspace folders configured" name))
 
                 shell
-                (do (logger/debug logger-tag (format "Running hook '%s' inline shell '%s' with input '%s'" name shell input))
+                (do (logger/debug logger-tag "Running inline shell hook" name)
                     (run-command! {:cwd cwd :input input :script shell :timeout (:timeout action)}))
 
                 file
@@ -297,7 +297,7 @@
                                  (fs/file expanded)
                                  (fs/file cwd expanded))]
                   (if (fs/exists? resolved)
-                    (do (logger/debug logger-tag (format "Running hook '%s' file '%s' with input '%s'" name file input))
+                    (do (logger/debug logger-tag "Running hook" name "from" file)
                         (run-command! {:cwd cwd :input input :file expanded :timeout (:timeout action)}))
                     (let [msg (format "Hook file not found: '%s' (relative paths resolve against the first workspace root)" (str resolved))]
                       (logger/warn logger-tag (format "Hook '%s': %s" name msg))

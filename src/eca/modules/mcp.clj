@@ -43,7 +43,7 @@
 (defn ^:private traffic-log
   "Log MCP traffic message at DEBUG level with direction arrow."
   [direction msg]
-  (logger/debug logger-tag (str direction " " msg)))
+  (logger/debug logger-tag direction msg))
 
 (def ^:private mcp-traffic-logger
   "Routes plumcp MCP traffic through ECA's Logback logger at DEBUG level.

@@ -5,12 +5,32 @@
    [clojure.test :refer [deftest is testing]]
    [eca.config :as config]
    [eca.llm-util :as llm-util]
+   [eca.logger :as logger]
    [eca.secrets :as secrets]
    [matcher-combinators.test :refer [match?]])
   (:import
    [java.io ByteArrayInputStream EOFException IOException]
    [java.net ConnectException SocketException SocketTimeoutException UnknownHostException]
    [javax.net.ssl SSLException SSLHandshakeException]))
+
+(deftest llm-debug-logging-test
+  (let [renders* (atom 0)
+        payload (reify Object (toString [_] (swap! renders* inc) "test-payload"))
+        log! (fn []
+               (llm-util/log-request "test" "rid" "https://example.com/api?key=private-query" payload
+                                     {"authorization" "private-token" "X-Custom-Key" "private-key"})
+               (llm-util/log-response "test" "rid" "delta" payload))]
+    (with-redefs [logger/debug-enabled? (constantly false)]
+      (log!)
+      (is (zero? @renders*)))
+    (let [logs* (atom [])]
+      (with-redefs [logger/debug-enabled? (constantly true)
+                    logger/debug (fn [_ msg] (swap! logs* conj msg))]
+        (log!))
+      (is (= 2 (count @logs*)))
+      (is (every? #(string/includes? % "test-payload") @logs*))
+      (is (string/includes? (first @logs*) "X-Custom-Key"))
+      (is (not (string/includes? (str @logs*) "private-"))))))
 
 (deftest event-data-seq-test
   (testing "when there is a event line and another data line"

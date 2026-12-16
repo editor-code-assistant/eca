@@ -207,13 +207,17 @@
                                   (subs text tail-start))}))))
 
 (defn log-request [tag rid url body headers]
-  (let [obfuscated-headers (-> headers
-                               (shared/update-some "Authorization" #(shared/obfuscate % {:preserve-num 8}))
-                               (shared/update-some "x-api-key" shared/obfuscate))]
-    (logger/debug tag (format "[%s] Sending body: '%s', headers: '%s', url: '%s'" rid body obfuscated-headers url))))
+  (when (logger/debug-enabled?)
+    ;; Provider credentials can be in custom headers or the URL, not just Authorization.
+    (let [endpoint (-> (str url)
+                       (string/replace #"[?#].*$" "")
+                       (string/replace #"://[^/]*@" "://"))]
+      (logger/debug tag (format "[%s] Sending body: '%s', header names: %s, url: '%s'"
+                                rid body (keys headers) endpoint)))))
 
 (defn log-response [tag rid event data]
-  (logger/debug tag (format "[%s] %s %s" rid (or event "") data)))
+  (when (logger/debug-enabled?)
+    (logger/debug tag (format "[%s] %s %s" rid (or event "") data))))
 
 (def ^:private default-stream-idle-timeout-ms 300000)
 (def ^:private default-stream-check-interval-ms 500)
