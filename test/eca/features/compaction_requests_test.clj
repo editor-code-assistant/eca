@@ -102,10 +102,13 @@
     (setup-chat!)
     (testing "it's taken off the chat"
       (is (= [request nil] (take! {}))))
+    (testing "the turn has no limit by default"
+      (is (= [request nil] (take! {:auto-compactions 3 :config (#'config/initial-config)}))))
+    (testing "a configured limit applies to module requests"
+      (is (= [request nil] (take! {:auto-compactions 3 :config {:autoCompactMaxPerTurn 5}})))
+      (is (= [nil nil] (take! {:auto-compactions 5 :config {:autoCompactMaxPerTurn 5}}))))
     (testing "and dropped when the turn can't compact again"
       (is (= [nil nil] (take! {:auto-compacted? true})) "a compaction was blocked")
-      (is (= [nil nil] (take! {:auto-compactions 3})) "the cap, 3 by default")
-      (is (= [request nil] (take! {:auto-compactions 3 :config {:autoCompactMaxPerTurn 5}})))
       (is (= [nil nil] (take! {:post-compact-guard* (atom true)})) "right after a compaction"))
     (testing "and after a requested compaction was blocked in this prompt"
       (swap! (h/db*) assoc-in [:chats chat-id :compaction-blocked-prompt-id] "p1")

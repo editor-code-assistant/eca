@@ -312,10 +312,9 @@
     },
     "autoCompactMaxPerTurn": {
       "type": "integer",
-      "description": "Maximum number of auto-compactions in a single turn. Each compaction sends the whole context to the LLM, so this stops a turn that keeps refilling the context from compacting without end. When reached, a context overflow is shown as an error instead.",
-      "markdownDescription": "Maximum number of auto-compactions in a single turn. Each compaction sends the whole context to the LLM, so this stops a turn that keeps refilling the context from compacting without end. When reached, a context overflow is shown as an error instead.",
-      "minimum": 1,
-      "default": 3
+      "description": "Maximum number of auto-compactions per turn. Unlimited by default. Once the turn reaches this limit, ECA shows a context overflow as an error instead of compacting again.",
+      "markdownDescription": "Maximum number of auto-compactions per turn. Unlimited by default. Once the turn reaches this limit, ECA shows a context overflow as an error instead of compacting again.",
+      "minimum": 1
     },
     "includeParentAgentsFiles": {
       "type": "boolean",

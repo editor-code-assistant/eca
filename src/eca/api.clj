@@ -188,8 +188,8 @@
    events, then the task goes on. `opts`: `:trigger`, `:auto` (default) or
    `:manual`, and `:instructions`. Returns true when the request is kept;
    false while the chat compacts. ECA drops it when the turn can't compact
-   again: right after a compaction, past `autoCompactMaxPerTurn` (3 when
-   unset), or after a blocked one."
+   again: right after a compaction, after reaching `autoCompactMaxPerTurn`
+   (if set), or after a blocked compaction."
   ([ctx] (request-compaction! ctx nil))
   ([ctx {:keys [trigger instructions]}]
    (let [id (owner ctx)
