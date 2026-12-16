@@ -61,7 +61,31 @@
                       "c2" {:title "inline: q" :kind :inline :messages [] :updated-at 1}}}
           {:keys [chats]} (f.chat.ops/list-chats db {})]
       (is (= [nil :inline] (mapv :kind chats)))
-      (is (not (contains? (first chats) :kind))))))
+      (is (not (contains? (first chats) :kind)))))
+
+  (testing "tells the agent, user message count and flags of each chat, for resume pickers"
+    (let [db {:chats {"hydrated" {:title "Live" :agent "plan" :updated-at 2
+                                  :messages [{:role "user" :content "hi"}
+                                             {:role "assistant" :content "hello"}
+                                             {:role "flag" :content {:text "before refactor"}}
+                                             {:role "user" :content "go"}]}
+                      "index-only" {:title "On disk" :agent "code" :updated-at 1
+                                    :index-only? true :message-count 9
+                                    :user-message-count 3 :flags ["wip"]}}}
+          {:keys [chats]} (f.chat.ops/list-chats db {})]
+      (is (match? [{:id "hydrated" :agent "plan" :message-count 4
+                    :user-message-count 2 :flags ["before refactor"]}
+                   {:id "index-only" :agent "code" :message-count 9
+                    :user-message-count 3 :flags ["wip"]}]
+                  chats))))
+
+  (testing "leaves out the agent and flags when the chat has none"
+    (let [db {:chats {"c1" {:title "plain" :updated-at 1
+                            :messages [{:role "user" :content "hi"}]}}}
+          [chat] (:chats (f.chat.ops/list-chats db {}))]
+      (is (= 1 (:user-message-count chat)))
+      (is (not (contains? chat :agent)))
+      (is (not (contains? chat :flags))))))
 
 (deftest prompt-steer-test
   (let [test-config (assoc (#'config/initial-config) :env "test")]
@@ -2494,7 +2518,6 @@
   ([chat-id api-calls* respond config]
    (h/reset-components!)
    (h/config! (merge {:autoCompactPercentage 75
-                      :autoCompactMaxPerTurn 3
                       :prompts {:compact "Summarize the chat."}}
                      config))
    (swap! (h/db*) assoc-in [:models "openai/gpt-5.2"] {:tools true :limit {:context 1000}})
@@ -2782,7 +2805,7 @@
       (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
 
 (deftest auto-compact-limit-per-turn-test
-  (testing "a turn that keeps refilling the context stops auto-compacting after 3 compactions"
+  (testing "by default a turn can auto-compact a fourth time when the context refills"
     (let [chat-id "recompact-limit-chat"
           api-calls* (atom [])]
       (repeated-auto-compact-prompt!
@@ -2793,16 +2816,15 @@
            1 (do (usage! 800)
                  (is (nil? (read! "call-1"))))
            ;; Compaction prompts.
-           (2 4 6) (compact! (str "compact-" call-number))
+           (2 4 6 8) (compact! (str "compact-" call-number))
            ;; Resumed tasks: the context refills above the threshold every time.
            (3 5 7) (do (usage! 100)
                        (read! (str "call-" call-number "-a"))
                        (usage! 800)
-                       (when (some? (read! (str "call-" call-number "-b")))
-                         (finish!))))))
-      (is (= 7 (count @api-calls*))
-          "task, then 3 times a compaction and the resumed task, with no 4th compaction")
-      (is (= 3 (count (compact-markers chat-id))))
+                       (is (nil? (read! (str "call-" call-number "-b")))))
+           9 (finish!))))
+      (is (= 9 (count @api-calls*)))
+      (is (= 4 (count (compact-markers chat-id))))
       (is (= :idle (get-in (h/db) [:chats chat-id :status])))))
 
   (testing "autoCompactMaxPerTurn 1 compacts only once per turn"
@@ -2848,7 +2870,8 @@
            ;; Last resumed task: the provider rejects a request.
            7 (do (usage! 100)
                  (read! "call-7-a")
-                 (overflow!)))))
+                 (overflow!))))
+       {:autoCompactMaxPerTurn 3})
       (is (= 7 (count @api-calls*)))
       (is (= 3 (count (compact-markers chat-id))))
       (is (match? {:chat-content-received

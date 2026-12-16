@@ -438,7 +438,8 @@
      (h/components)
      {:chat-id "ghost-chat"
       :model "openai/gpt-4.1"})
-    (is (nil? (get-in (h/db) [:chats "ghost-chat"])))
+    (is (not (contains? (:chats (h/db)) "ghost-chat"))
+        "the chat is not recorded, not even as nil, which chat/list would list")
     (let [[broadcast] (:config-updated (h/messages))]
       (is (nil? (:chat-id broadcast))
           "broadcast must NOT carry a chat-id for a chat that does not exist server-side")))
@@ -467,7 +468,7 @@
     (handlers/chat-selected-model-changed
      (h/components)
      {:chat-id "deleted-c1" :model "openai/gpt-4.1"})
-    (is (nil? (get-in (h/db) [:chats "deleted-c1"])))))
+    (is (not (contains? (:chats (h/db)) "deleted-c1")))))
 
 (deftest chat-selected-model-changed-preserves-chat-variant-test
   (testing "Existing chat: when no :variant param is sent, the chat's persisted
@@ -578,7 +579,8 @@
     (handlers/chat-selected-agent-changed
      (h/components)
      {:chat-id "ghost-chat" :agent "plan"})
-    (is (nil? (get-in (h/db) [:chats "ghost-chat"])))
+    (is (not (contains? (:chats (h/db)) "ghost-chat"))
+        "the chat is not recorded, not even as nil, which chat/list would list")
     (let [[broadcast] (:config-updated (h/messages))]
       (is (nil? (:chat-id broadcast)))))
 
@@ -763,7 +765,19 @@
       "z" {:id "z" :status :idle :created-at 10 :updated-at 300 :messages []}})
     (is (= ["x" "y" "z"]
            (mapv :id (:chats (handlers/chat-list (h/components)
-                                                 {:sort-by :created-at})))))))
+                                                 {:sort-by :created-at}))))))
+
+  (testing "A new chat whose agent or model changed before its first prompt isn't listed"
+    (h/reset-components!)
+    (h/config! {:providers {"openai" {:models {"gpt-4.1" {}}}}
+                :defaultAgent "code"
+                :agent {"code" {}
+                        "plan" {:defaultModel "openai/gpt-4.1"}}})
+    (seed-chats!
+     {"a" {:id "a" :title "Prompted" :status :idle :created-at 10 :updated-at 100 :messages []}})
+    (handlers/chat-selected-agent-changed (h/components) {:chat-id "new-chat" :agent "plan"})
+    (handlers/chat-selected-model-changed (h/components) {:chat-id "new-chat" :model "openai/gpt-4.1"})
+    (is (= ["a"] (mapv :id (:chats (handlers/chat-list (h/components) {})))))))
 
 (deftest chat-open-test
   (testing "Unknown chat returns {:found false} and emits no messages"

@@ -449,18 +449,13 @@
           (do (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text "No compaction module handled this chat."})
               (on-blocked)))))))
 
-(def ^:private max-requested-compactions-per-turn
-  "Compactions modules may ask for in a turn when `autoCompactMaxPerTurn`
-   isn't set: a backstop against a module that keeps asking."
-  3)
-
 (defn ^:private take-compaction-request!
   "Removes the compaction a module asked for (eca.api/request-compaction!)
    from the chat and returns it, `{:module :trigger :instructions}`, when
    the chat may compact now: not while it compacts, nor when this turn can't
-   auto-compact again (see `auto-compact-suppressed?`), reached its cap, or
-   had a requested compaction blocked."
-  [{:keys [db* chat-id prompt-id config agent auto-compactions] :as chat-ctx}]
+   auto-compact again (see `auto-compact-suppressed?`) or had a requested
+   compaction blocked."
+  [{:keys [db* chat-id prompt-id] :as chat-ctx}]
   (let [[old] (swap-vals! db* (fn [db]
                                 (cond-> db
                                   (get-in db [:chats chat-id :compaction-request])
@@ -472,8 +467,6 @@
                (not auto-compacting?)
                (not continuing?)
                (not (auto-compact-suppressed? chat-ctx))
-               (< (or auto-compactions 0)
-                  (or (auto-compact-max-per-turn config agent) max-requested-compactions-per-turn))
                (not (and prompt-id (= prompt-id compaction-blocked-prompt-id))))
       compaction-request)))
 

@@ -3,6 +3,7 @@
             [eca.client-http :as client]
             [eca.client-test-helpers :refer [multipart-parts with-proxy *proxy-host* *proxy-port*]]
             [eca.config :as config]
+            [eca.logger :as logger]
             [hato.client :as hato]
             [matcher-combinators.test :refer [match?]])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
@@ -150,17 +151,14 @@
           (is (= {:method "CONNECT" :uri "localhost:443"}
                  (select-keys (second @reqs*) [:method :uri])))))))
 
-  (testing "rejects configuration when HTTP and HTTPS proxy credentials differ"
-    (with-proxy {:user "u1" :pass "p1"}
-      (fn [_req] {:status 200 :body "ok"})
-      (is (thrown-with-msg?
-           clojure.lang.ExceptionInfo
-           #"must be identical"
-           (client/hato-client-make
-            {:eca.client-http/proxy-http
-             {:host *proxy-host* :port *proxy-port* :username "u1" :password "p1"}
-             :eca.client-http/proxy-https
-             {:host *proxy-host* :port *proxy-port* :username "u2" :password "p2"}}))))))
+  (testing "rejects mismatched proxy credentials without disclosing either password"
+    (let [logs* (atom [])
+          opts {:eca.client-http/proxy-http {:host "localhost" :port 8080 :username "u1" :password "private-http"}
+                :eca.client-http/proxy-https {:host "localhost" :port 8080 :username "u2" :password "private-https"}}]
+      (with-redefs [logger/debug (fn [& args] (swap! logs* conj args))]
+        (let [e (is (thrown-with-msg? clojure.lang.ExceptionInfo #"must be identical" (client/hato-client-make opts)))]
+          (is (not (re-find #"private-" (pr-str e))))
+          (is (not (re-find #"private-" (str @logs*)))))))))
 
 (deftest hato-client-global-setup-tests
   (testing "Hato uses a system proxy through *hato-http-client*"

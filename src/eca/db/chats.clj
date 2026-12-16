@@ -223,11 +223,26 @@
                        (merge mem-meta disk-chat)
                        (merge disk-chat mem-meta))))))))))
 
+(defn ^:private never-prompted?
+  "True for a chat loaded from the chats index without timestamps, title or
+   messages: never prompted, forked nor imported. ECA versions up to 0.180.0
+   recorded one for each new chat whose agent or model changed before its
+   first prompt, which chat listings showed as an untitled chat; having no
+   age, retention never removed it. Only index entries qualify: a live chat
+   may lack all of these for a moment while its first prompt starts."
+  [chat]
+  (and (:index-only? chat)
+       (nil? (:updated-at chat))
+       (nil? (:created-at chat))
+       (nil? (:title chat))
+       (= 0 (:message-count chat))))
+
 (defn cleanup-old-chats!
   "Deletes chats not updated for retention-days (falling back to `:created-at`
-   when `:updated-at` is missing): removes them from memory and their
-   per-chat cache files, then refreshes the chats index once. When
-   retention-days is non-positive, cleanup is disabled."
+   when `:updated-at` is missing), and those never prompted (see
+   `never-prompted?`): removes them from memory and their per-chat cache
+   files, then refreshes the chats index once. When retention-days is
+   non-positive, cleanup is disabled."
   [db* metrics retention-days]
   (when (pos? retention-days)
     (let [retention-ms (* retention-days 24 60 60 1000)
@@ -238,7 +253,8 @@
                (into {}
                      (filter (fn [[id chat]]
                                (let [recency (or (:updated-at chat) (:created-at chat))]
-                                 (if (and recency (< recency cutoff))
+                                 (if (or (and recency (< recency cutoff))
+                                         (never-prompted? chat))
                                    (do (swap! removed-ids* conj id) false)
                                    true))))
                      chats)))
@@ -246,7 +262,8 @@
         ;; Tombstone the ids so the index merge-on-write does not resurrect
         ;; them from an index file shared with another live server.
         (swap! db* update :deleted-chat-ids (fnil into #{}) removed-ids)
-        (logger/info logger-tag (str "Cleaned up " (count removed-ids) " chat(s) not updated for " retention-days " days"))
+        (logger/info logger-tag (str "Cleaned up " (count removed-ids) " chat(s) not updated for " retention-days
+                                     " days or never prompted"))
         (let [db @db*
               workspaces (db.io/db-workspaces db)]
           (doseq [chat-id removed-ids]

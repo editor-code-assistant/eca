@@ -5,6 +5,7 @@
    [clojure.string :as string]
    [clojure.test :refer [deftest is testing]]
    [eca.features.tools :as f.tools]
+   [eca.logger :as logger]
    [eca.modules :as modules]
    [eca.modules.mcp :as m.mcp]
    [eca.modules.rules :as m.rules]
@@ -568,6 +569,33 @@
         (Thread/sleep 1200)
         (is (= [{:progress 1 :total 2}] @reported*)
             "the throttled trailing report is dropped once the call returned")))))
+
+(deftest call-tool-logging-test
+  (let [db* (mcp-db* "srv" [{:name "tool" :parameters {"type" "object" :properties {"input" {:type "string"}}}}])
+        changes [{:content "private-rollback"}]
+        logs* (atom [])
+        call! #(f.tools/call-tool! "srv__tool" {"input" "private-input"} "child" % "code"
+                                   db* (h/config) (h/messenger) (h/metrics) identity identity nil)]
+    (swap! db* assoc-in [:chats "child" :parent-chat-id] "parent")
+    (with-redefs [logger/info (fn [& args] (swap! logs* conj [:info (str args)]))
+                  logger/debug (fn [& args] (swap! logs* conj [:debug (str args)]))
+                  logger/warn (fn [& args] (swap! logs* conj [:warn (str args)]))]
+      (testing "the tool receives its input and chat context, but logs only identify the call"
+        (with-redefs [m.mcp/call-tool! (fn [_ _ args _]
+                                         (is (= "private-input" (get args "input")))
+                                         (is (match? {"chat_id" "child" "parent_chat_id" "parent"}
+                                                     (into {} (logger/capture-context))))
+                                         {:error false :contents [] :rollback-changes changes})]
+          (is (= {:error false :contents []} (call! "call-1"))))
+        (is (= changes (get-in @db* [:chats "child" :tool-calls "call-1" :rollback-changes]))))
+      (testing "the caller still gets the error, not the log"
+        (with-redefs [m.mcp/call-tool! (fn [& _] (throw (ex-info "private-error" {:input "private-data"})))]
+          (is (match? {:error true :contents [{:text "Error calling tool: private-error"}]} (call! "call-2")))))
+      (doseq [[level id] [[:info "call-1"] [:warn "call-2"]]]
+        (is (some (fn [[severity msg]]
+                    (and (= level severity) (string/includes? msg "srv__tool") (string/includes? msg id)))
+                  @logs*)))
+      (is (not (string/includes? (str @logs*) "private-"))))))
 
 (deftest call-tool!-mcp-chat-id-test
   (testing "the calling chat's id reaches the MCP call, which sends it as _meta.sessionId"

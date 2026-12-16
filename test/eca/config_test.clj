@@ -1429,6 +1429,7 @@
   (with-redefs [modules/built-in-modules (constantly (h/built-in-modules-with :eca/hooks))]
     (testing "ECA's own keys and the modules' are known; others aren't"
       (is (= [:fooBar :lspUrl] (config/unknown-config-keys {:fooBar 1 :lspUrl "x" :hooks {} :pureConfig true
+                                                            :autoCompactMaxPerTurn 3
                                                             :providers {} :defaultModel "a/b" :env "test"}))))
     (testing "a loaded module's keys become known, even while it's off"
       (modules/add-external! "/tmp/lsp.clj" lsp-module)

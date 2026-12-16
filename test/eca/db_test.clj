@@ -505,6 +505,38 @@
             (is (= #{"recent-chat" "old-but-active" "no-timestamp"} (set (keys (read-index workspaces)))))))
         (finally (fs/delete-tree tmpdir))))))
 
+(deftest cleanup-old-chats-never-prompted-test
+  (let [tmpdir (str (fs/create-temp-dir))]
+    (with-redefs [cache/global-dir (constantly (io/file tmpdir))]
+      (try
+        (let [workspaces [{:uri "file:///home/user/never-prompted"}]]
+          ;; What ECA up to 0.180.0 left for a new chat whose agent changed
+          ;; before its first prompt: a nil chat, saved on shutdown.
+          (db.chats/save-all-chats! {:workspace-folders workspaces
+                                     :chats {"phantom" nil
+                                             "legacy" {:id "legacy"
+                                                       :messages [{:role "user" :content "hi"}]}
+                                             "recent" {:id "recent" :title "Recent"
+                                                       :created-at (System/currentTimeMillis)
+                                                       :messages []}}}
+                                    nil)
+          (let [db* (atom (assoc db/initial-db :workspace-folders workspaces))]
+            (db.migration/load-db-from-cache! db* {} nil)
+            (is (= 0 (get-in @db* [:chats "phantom" :message-count])))
+            ;; A live chat whose first prompt is starting.
+            (swap! db* assoc-in [:chats "starting"] {:startup-context "ctx"})
+            (testing "removes the chats recorded without ever being prompted"
+              (db.chats/cleanup-old-chats! db* nil 30)
+              (is (not (contains? (:chats @db*) "phantom")))
+              (is (contains? (:deleted-chat-ids @db*) "phantom"))
+              (is (not (fs/exists? (chat-cache-file workspaces "phantom"))))
+              (is (not (contains? (read-index workspaces) "phantom"))))
+            (testing "keeps chats without timestamps that have messages, and live chats"
+              (is (some? (get-in @db* [:chats "legacy"])))
+              (is (some? (get-in @db* [:chats "recent"])))
+              (is (some? (get-in @db* [:chats "starting"]))))))
+        (finally (fs/delete-tree tmpdir))))))
+
 (deftest cleanup-old-chats-no-op-test
   (let [now (System/currentTimeMillis)
         two-days-ago (- now (* 2 24 60 60 1000))
