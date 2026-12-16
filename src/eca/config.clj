@@ -61,7 +61,6 @@
    :extraConfigs []
    :streamIdleTimeoutSeconds 300
    :connectTimeoutSeconds 15
-   :autoCompactMaxPerTurn 3
    :welcomeMessage (multi-str "# Welcome to ECA!"
                               ""
                               "Type `/` to see all commands"
@@ -91,7 +90,7 @@
    keys ECA sets itself. Modules' keys come from their `:config-spec`."
   (into (set (keys initial-config*))
         #{:$schema :agent :behavior :defaultBehavior :network :otlp :providers :variantsByModel
-          :pureConfig :pluginSkillDirs :compactPrompt :compactPromptFile
+          :pureConfig :pluginSkillDirs :autoCompactMaxPerTurn :compactPrompt :compactPromptFile
           ;; prompts.tools, which core reads and no module declares
           :prompts}))
 

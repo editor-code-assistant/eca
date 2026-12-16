@@ -73,7 +73,7 @@ If you switch between models with very different context sizes (e.g. 128k and 1M
 
 When set (globally or per-agent), it takes precedence over `autoCompactPercentage`, which is only used as a fallback for models whose context window is not larger than that value.
 
-A long turn can fill the context again after a compaction, so ECA can auto-compact more than once in the same turn. Each compaction sends the whole context to the LLM, so `autoCompactMaxPerTurn` limits how many times a single turn may auto-compact. This stops a turn that keeps refilling the context (e.g. reading the same huge file again after each compaction) from compacting without end. When the limit is reached, a context overflow is shown as an error. The next prompt starts counting from zero.
+By default, ECA can auto-compact as often as the context refills during a turn. Each compaction sends the whole context to the LLM. To limit repeated compactions, set `autoCompactMaxPerTurn` globally or per agent. For example, to allow up to three auto-compactions per turn:
 
 ```javascript title="~/.config/eca/config.json"
 {
@@ -81,11 +81,13 @@ A long turn can fill the context again after a compaction, so ECA can auto-compa
 }
 ```
 
-| Property                | Default | Description                                                       |
-|-------------------------|---------|-------------------------------------------------------------------|
-| `autoCompactPercentage` | `75`    | Percentage of context window usage that triggers auto-compaction. |
-| `autoCompactTokensLeft` | -       | Remaining context tokens at or below which auto-compaction triggers. Takes precedence over `autoCompactPercentage`. |
-| `autoCompactMaxPerTurn` | `3`     | Maximum number of auto-compactions in a single turn.              |
+Once the turn reaches the limit, ECA shows a context overflow as an error instead of compacting again. The next prompt starts counting from zero.
+
+| Property                | Default   | Description                                                       |
+|-------------------------|-----------|-------------------------------------------------------------------|
+| `autoCompactPercentage` | `75`      | Percentage of context window usage that triggers auto-compaction. |
+| `autoCompactTokensLeft` | -         | Remaining context tokens at or below which auto-compaction triggers. Takes precedence over `autoCompactPercentage`. |
+| `autoCompactMaxPerTurn` | Unlimited | Maximum number of auto-compactions in a single turn.              |
 
 ## Context overflow recovery
 
