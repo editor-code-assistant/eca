@@ -101,7 +101,7 @@
                         :end {:line line :character character}}}]})))
 
 (defn ^:private completion-inline [{:keys [db* config metrics messenger]} params]
-  (metrics/task metrics :eca/completion-inline
+  (metrics/debug-task metrics :eca/completion-inline
     (complete params db* config messenger metrics)))
 
 (def module

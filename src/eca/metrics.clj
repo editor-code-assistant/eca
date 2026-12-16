@@ -64,32 +64,31 @@
 (defn start-time->end-time-ms [start-time]
   (format-time-delta-ms start-time (System/nanoTime)))
 
-(defn metrify-task [{:keys [task-id metrics time]}]
-  (let [ns-name (namespace task-id)
-        tag (when ns-name (str "[" (.toUpperCase ^String (name ns-name)) "]"))
-        task-name (name task-id)]
-    (logger/info (if tag (str tag " " task-name " " time) (str task-name " " time)))
-    (try
-      (count! metrics (str "task-" (name task-id)) 1 (default-attrs))
-      (catch Exception e
-        (logger/error e)))))
+(defn metrify-task [{:keys [task-id metrics start-time log-fn]}]
+  (when log-fn
+    (let [time (start-time->end-time-ms start-time)
+          ns-name (namespace task-id)
+          tag (when ns-name (str "[" (.toUpperCase ^String ns-name) "] "))]
+      (log-fn (str tag (name task-id) " " time))))
+  (try
+    (count! metrics (str "task-" (name task-id)) 1 (default-attrs))
+    (catch Exception e
+      (logger/error e))))
 
-(defmacro task*
-  "Executes `body` logging `message` formatted with the time spent
-  from body."
-  [metrics task-id & body]
-  (let [start-sym (gensym "start-time")]
-    `(let [~start-sym (System/nanoTime)
-           result# (do ~@body)]
-       ~(with-meta
-          `(metrify-task {:task-id ~task-id
-                          :metrics ~metrics
-                          :time (start-time->end-time-ms ~start-sym)})
-          (meta &form))
-       result#)))
+(defmacro task* [log-fn metrics task-id & body]
+  `(let [start# (System/nanoTime)
+         result# (do ~@body)]
+     (metrify-task {:task-id ~task-id :metrics ~metrics :start-time start# :log-fn ~log-fn})
+     result#))
 
 (defmacro task [metrics task-id & body]
-  (with-meta `(task* ~metrics ~task-id ~@body)
+  (with-meta `(task* logger/info ~metrics ~task-id ~@body)
+    (meta &form)))
+
+(defmacro debug-task
+  "Count the task as usual, but only log its timing at DEBUG."
+  [metrics task-id & body]
+  (with-meta `(task* (when (logger/debug-enabled?) logger/debug) ~metrics ~task-id ~@body)
     (meta &form)))
 
 (defn count-up! [name extra-attrs metrics]

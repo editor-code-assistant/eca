@@ -255,9 +255,9 @@
         (when-let [resolved-tool (some #(when (and (= :native (:origin %))
                                                    (= tool-name (:name %)))
                                           %) all-tools)]
-          (logger/info logger-tag "Auto-resolved bare native tool name"
-                       {:requested-name tool-name
-                        :resolved-name (:full-name resolved-tool)})
+          (logger/debug logger-tag "Auto-resolved bare native tool name"
+                        {:requested-name tool-name
+                         :resolved-name (:full-name resolved-tool)})
           resolved-tool))))
 
 (defn ^:private override-description

@@ -12,8 +12,9 @@ To change and access the logs:
 
 ### Server logs
 
-This controls what's logged by server on its actions, you can control to log more things via `--log-level debug` server arg.
-This should help log LLM outputs, and other useful stuff.
+By default, the server logs events such as startup, tool calls and recovery. Use `--log-level debug` for cache, chat query and inline completion timings, as well as detailed model requests and responses.
+
+Review logs before sharing them. Debug and `--verbose` logs can contain prompts, source code and tool output.
 
 === "Emacs"
     
