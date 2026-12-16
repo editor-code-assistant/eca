@@ -487,6 +487,17 @@
           nil)
       chat-id)))
 
+(defn ^:private update-existing-chat
+  "Returns `db` with `f` applied to its chat `chat-id`, or `db` as is when
+   that chat doesn't exist. Used with `swap!`, it changes a chat only if it
+   still exists at swap time, so a racing chat/delete can't resurrect it,
+   nor a selection change made before a chat's first prompt record it:
+   `update-in` would add the chat as nil, listed then as an untitled chat."
+  [db chat-id f]
+  (if (get-in db [:chats chat-id])
+    (update-in db [:chats chat-id] f)
+    db))
+
 (defn ^:private update-agent-model-and-variants!
   "Updates the selected model and variants based on agent configuration.
    When `chat-id` is provided AND that chat exists in the db, the change
@@ -513,11 +524,10 @@
            ;; `agent-variant` is nil so the cond-> below leaves the chat's
            ;; previously persisted `:variant` intact.
            [old-db _new-db] (when chat-id
-                              (swap-vals! db* update-in [:chats chat-id]
+                              (swap-vals! db* update-existing-chat chat-id
                                           (fn [c]
-                                            (when c
-                                              (cond-> (assoc c :model model)
-                                                agent-variant (assoc :variant agent-variant))))))
+                                            (cond-> (assoc c :model model)
+                                              agent-variant (assoc :variant agent-variant)))))
            chat-existed? (and chat-id (some? (get-in old-db [:chats chat-id])))]
        (if chat-existed?
          ;; Per-chat path: prefer the new agent's configured variant when
@@ -558,8 +568,7 @@
           agent-config (get-in config [:agent validated-agent])
           tool-status-fn (f.tools/make-tool-status-fn config validated-agent)]
       (when chat-id
-        (swap! db* update-in [:chats chat-id]
-               (fn [c] (when c (assoc c :agent validated-agent)))))
+        (swap! db* update-existing-chat chat-id #(assoc % :agent validated-agent)))
       (update-agent-model-and-variants! agent-config config messenger db* chat-id)
       (f.tools/refresh-tool-servers! tool-status-fn db* messenger config))))
 
@@ -577,11 +586,10 @@
           ;; CAS: only mutate the chat record if it still exists at swap
           ;; time, avoiding TOCTOU resurrection when chat/delete races us.
           [old-db _new-db] (when chat-id
-                             (swap-vals! db* update-in [:chats chat-id]
+                             (swap-vals! db* update-existing-chat chat-id
                                          (fn [c]
-                                           (when c
-                                             (cond-> (assoc c :model model)
-                                               variant (assoc :variant variant))))))
+                                           (cond-> (assoc c :model model)
+                                             variant (assoc :variant variant)))))
           chat-existed? (and chat-id (some? (get-in old-db [:chats chat-id])))]
       (if chat-existed?
         ;; Per-chat path: preserve the chat's currently selected variant
