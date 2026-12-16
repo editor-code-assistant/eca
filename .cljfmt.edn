@@ -1,2 +1,3 @@
 {:extra-indents {task [[:inner 0]]
+                 debug-task [[:inner 0]]
                  future* [[:inner 0]]}}

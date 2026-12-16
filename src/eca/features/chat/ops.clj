@@ -212,7 +212,7 @@
                                     flatten
                                     reverse)]
           (doseq [{:keys [path content]} rollback-changes]
-            (logger/info (format "Rolling back change for '%s' to content: '%s'" path content))
+            (logger/info logger-tag (if content "Restoring file" "Deleting file") path "during rollback")
             (if content
               (spit path content)
               (io/delete-file path true)))

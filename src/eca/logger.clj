@@ -96,7 +96,10 @@
     (let [[^String msg ^Throwable t] (build-message args)]
       (if t (.info eca-logger msg t) (.info eca-logger msg)))))
 
+(defn debug-enabled? []
+  (.isDebugEnabled eca-logger))
+
 (defn debug [& args]
-  (when (.isDebugEnabled eca-logger)
+  (when (debug-enabled?)
     (let [[^String msg ^Throwable t] (build-message args)]
       (if t (.debug eca-logger msg t) (.debug eca-logger msg)))))

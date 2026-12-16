@@ -309,7 +309,7 @@
   [file-config]
   (let [net-cfg (read-network-config file-config)
         configured? (boolean (:network file-config))]
-    (logger/debug logger-tag "Resolved network config:" net-cfg)
+    (logger/debug logger-tag "Resolved network config:" (select-keys net-cfg [:ca-cert-file :client-cert :client-key]))
     (try
       (if-let [ctx (build-ssl-context net-cfg)]
         (do

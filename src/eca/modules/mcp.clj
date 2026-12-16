@@ -43,7 +43,7 @@
 (defn ^:private traffic-log
   "Log MCP traffic message at DEBUG level with direction arrow."
   [direction msg]
-  (logger/debug logger-tag (str direction " " msg)))
+  (logger/debug logger-tag direction msg))
 
 (def ^:private mcp-traffic-logger
   "Routes plumcp MCP traffic through ECA's Logback logger at DEBUG level.
@@ -208,7 +208,7 @@
                                          ssl-ctx (assoc :ssl-context ssl-ctx)))]
       (when (string/includes? url "/sse")
         (logger/warn logger-tag (format "SSE transport is no longer supported for server '%s'. Using Streamable HTTP instead. Consider updating the URL." server-name)))
-      (logger/info logger-tag (format "Creating HTTP transport for server '%s' at %s" server-name url))
+      (logger/debug logger-tag "Creating HTTP transport for server" server-name)
       {:transport (phct/make-streamable-http-transport hc)
        :http-client hc
        :needs-reinit?* needs-reinit?*})
@@ -632,13 +632,7 @@
                                                                   "")))
                                            {:client-id cid :client-secret cs})
                                          (do (logger/warn oauth-logger-tag
-                                                          (format "DCR rejected by %s status=%s body=%s"
-                                                                  reg-endpoint
-                                                                  (:status res)
-                                                                  (let [b (str (:body res))]
-                                                                    (if (> (count b) 200)
-                                                                      (str (subs b 0 200) "...")
-                                                                      b))))
+                                                          (format "DCR rejected by %s status=%s" reg-endpoint (:status res)))
                                              nil)))))
                  {:keys [challenge verifier]} (oauth/generate-pkce)
                  client-id (or configured-client-id
@@ -716,7 +710,7 @@
                                 :as :stream})
         body-str (when body (slurp body))
         parsed-body (parse-body body-str)]
-    (logger/debug oauth-logger-tag (format "Token response status=%d body=%s" status (pr-str parsed-body)))
+    (logger/debug oauth-logger-tag "Token response status:" status)
     (cond
       ;; Success case
       (and (= 200 status) (:access_token parsed-body))
@@ -727,25 +721,14 @@
 
       ;; Error in response body (some OAuth servers return 200 with error in body)
       (:error parsed-body)
-      (throw (ex-info (format "OAuth error: %s - %s"
-                              (:error parsed-body)
-                              (or (:error_description parsed-body) "No description"))
-                      {:status status
-                       :error (:error parsed-body)
-                       :error-description (:error_description parsed-body)
-                       :body parsed-body}))
+      (throw (ex-info (str "OAuth error: " (:error parsed-body))
+                      {:status status :error (:error parsed-body)}))
 
-      ;; Non-200 status
       (not= 200 status)
-      (throw (ex-info (format "OAuth token exchange failed (HTTP %d): %s" status (or body-str "No response body"))
-                      {:status status
-                       :body parsed-body}))
+      (throw (ex-info (format "OAuth token exchange failed (HTTP %d)" status) {:status status}))
 
-      ;; 200 but no access_token
       :else
-      (throw (ex-info (format "OAuth response missing access_token: %s" (pr-str parsed-body))
-                      {:status status
-                       :body parsed-body})))))
+      (throw (ex-info "OAuth response missing access_token" {:status status})))))
 
 (defn ^:private refresh-token!
   "Refresh an OAuth access token using a refresh token.
@@ -766,7 +749,7 @@
                                   :as :stream})
           body-str (when body (slurp body))
           parsed-body (parse-body body-str)]
-      (logger/debug oauth-logger-tag (format "Refresh token response status=%d body=%s" status (pr-str parsed-body)))
+      (logger/debug oauth-logger-tag "Refresh token response status:" status)
       (when (and (= 200 status) (:access_token parsed-body))
         {:refresh-token (or (:refresh_token parsed-body) refresh-token)
          :access-token (:access_token parsed-body)
@@ -1766,7 +1749,7 @@
   "Gets the MCP prompt `name` with `arguments` from the server that has it:
    `{:description :messages}`, or `{:error-message ..}`."
   [name arguments db]
-  (logger/info logger-tag (format "Calling prompt '%s' with args '%s'" name arguments))
+  (logger/info logger-tag "Calling prompt" name)
   (try
     (let [result (fetch-prompt name arguments db)]
       (logger/debug logger-tag "Prompt result: " result)

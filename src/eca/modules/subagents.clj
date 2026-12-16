@@ -497,8 +497,8 @@
         run (assoc run :start-count (count (get-in admitted-db [:chats subagent-chat-id :messages])))]
     (logger/with-chat-context chat-id (get-in db [:chats chat-id :parent-chat-id])
       (-> (try
-            (logger/info logger-tag (format "Running agent '%s' for task: %s (model: %s, variant: %s)"
-                                            agent-name task model (or variant "default")))
+            (logger/info logger-tag (format "Running agent '%s' (model: %s, variant: %s)"
+                                            agent-name model (or variant "default")))
             ;; `child` is read before admission, which clears the summary flag.
             (start-run! run (task-message task (:max-steps subagent) (:summary-requested? child)))
             (await-result run)

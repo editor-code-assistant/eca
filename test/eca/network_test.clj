@@ -2,7 +2,18 @@
   (:require
    [clojure.test :refer [deftest is testing]]
    [eca.config :as config]
+   [eca.logger :as logger]
    [eca.network :as network]))
+
+(deftest tls-passphrase-not-logged-test
+  (let [logs* (atom [])]
+    (with-redefs [logger/debug (fn [& args] (swap! logs* conj args))
+                  config/get-env (constantly nil)
+                  network/build-ssl-context (fn [cfg]
+                                              (is (= "private-passphrase" (:client-key-passphrase cfg)))
+                                              nil)]
+      (network/setup! {:network {:client-key-passphrase "private-passphrase"}}))
+    (is (not (re-find #"private-passphrase" (str @logs*))))))
 
 (def ^:private normalize-fields @#'config/normalize-fields)
 (def ^:private normalization-rules @#'config/normalization-rules)

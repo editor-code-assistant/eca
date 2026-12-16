@@ -7,6 +7,7 @@
    [clojure.test :refer [deftest is testing]]
    [eca.config :as config]
    [eca.db.global-cache :as db.global-cache]
+   [eca.logger :as logger]
    [eca.modules.mcp :as m.mcp]
    [eca.network :as network]
    [hato.client :as http]
@@ -1100,6 +1101,26 @@
                                   "auth-code")
         (let [decoded (ring.util/form-decode @posted-body)]
           (is (nil? (get decoded "resource"))))))))
+
+(deftest oauth-token-logging-test
+  (let [logs* (atom [])
+        endpoint "https://example.com/token"
+        authorize #(#'m.mcp/authorize-token! {:token-endpoint endpoint :client-id "client"
+                                              :verifier "verifier" :redirect-uri "http://localhost/callback"} "code")
+        response (fn [status fields]
+                   (fn [_ _] {:status status :body (java.io.StringReader. (json/generate-string fields))}))]
+    (with-redefs [logger/debug (fn [& args] (swap! logs* conj args))]
+      (with-redefs [http/post (response 200 {:access_token "private-access" :refresh_token "private-refresh"})]
+        (doseq [result [(authorize) (#'m.mcp/refresh-token! endpoint "client" "old-token")]]
+          (is (match? {:access-token "private-access" :refresh-token "private-refresh"} result))))
+      (doseq [[status fields reason] [[200 {:refresh_token "private-refresh"} #"missing access_token"]
+                                      [400 {:error "invalid_grant" :error_description "private-detail"} #"invalid_grant"]
+                                      [503 {:detail "private-body"} #"HTTP 503"]]]
+        (with-redefs [http/post (response status fields)]
+          (let [e (is (thrown-with-msg? clojure.lang.ExceptionInfo reason (authorize)))]
+            (is (= status (:status (ex-data e))))
+            (is (not (string/includes? (pr-str e) "private-"))))))
+      (is (not (string/includes? (str @logs*) "private-"))))))
 
 (deftest oauth-info-oidc-fallback-in-resource-discovery-test
   (testing "discovers metadata via OIDC when PRM and RFC 8414 both fail on base URL"

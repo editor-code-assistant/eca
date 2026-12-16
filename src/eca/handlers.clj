@@ -389,15 +389,15 @@
       (f.chat/inline-prompt params db* messenger config metrics))))
 
 (defn chat-query-context [{:keys [db* config metrics]} params]
-  (metrics/task metrics :eca/chat-query-context
+  (metrics/debug-task metrics :eca/chat-query-context
     (f.chat/query-context params db* config)))
 
 (defn chat-query-files [{:keys [db* config metrics]} params]
-  (metrics/task metrics :eca/chat-query-files
+  (metrics/debug-task metrics :eca/chat-query-files
     (f.chat/query-files params db* config)))
 
 (defn chat-query-commands [{:keys [db* config metrics]} params]
-  (metrics/task metrics :eca/chat-query-commands
+  (metrics/debug-task metrics :eca/chat-query-commands
     (f.chat/query-commands params db* config)))
 
 (defn chat-tool-call-approve [{:keys [messenger db* config metrics]} params]

@@ -97,11 +97,11 @@
 
 (defn read-cache [cache-file expected-version metrics]
   (try
-    (metrics/task metrics :db/read-cache
+    (metrics/debug-task metrics :db/read-cache
       (if-let [cache (read-transit-file cache-file)]
         (when (= expected-version (:version cache))
           cache)
-        (logger/info logger-tag (str "No existing DB cache found for " cache-file))))
+        (logger/debug logger-tag "No existing DB cache found for" cache-file)))
     (catch Throwable e
       (logger/error logger-tag (str "Could not load cache from " cache-file) e))))
 
@@ -146,7 +146,7 @@
    so they cannot race on the rename."
   [cache cache-file metrics]
   (try
-    (metrics/task metrics :db/upsert-cache
+    (metrics/debug-task metrics :db/upsert-cache
       (io/make-parents cache-file)
       (let [dest ^java.io.File cache-file]
         ;; `file-lock` interns the lock object in `file-locks`, so it is
