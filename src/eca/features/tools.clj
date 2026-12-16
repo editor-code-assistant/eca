@@ -5,6 +5,7 @@
    [clojure.string :as string]
    [clojure.walk :as walk]
    [eca.config :as config]
+   [eca.db :as db]
    [eca.features.tools.util :as tools.util]
    [eca.logger :as logger]
    [eca.messenger :as messenger]
@@ -476,75 +477,76 @@
                   call-state-fn         ; thunk
                   state-transition-fn   ; params: event & event-data
                   {:keys [trust on-progress]}]
-  (logger/info logger-tag (format "Calling tool '%s' with args '%s'" full-name arguments))
-  (let [arguments (update-keys arguments clojure.core/name)
-        db @db*
-        all-tools (all-tools chat-id agent-name db config)
-        tool-meta (resolve-tool full-name all-tools)
-        resolved-full-name (:full-name tool-meta full-name)
-        server-name (get-in tool-meta [:server :name])
-        tool-name (:name tool-meta)
-        arguments (if-let [parameters (:parameters tool-meta)]
-                    (tools.util/omit-optional-empty-string-args parameters arguments)
-                    arguments)
-        args-error (tools.util/invalid-params-error (:parameters tool-meta) arguments (:origin tool-meta))]
-    (try
-      (when-not tool-meta
-        (throw (ex-info (format "Tool '%s' not found" full-name) {:full-name full-name
-                                                                  :arguments arguments
-                                                                  :all-tools (mapv :full-name all-tools)})))
-      (let [result (-> (or args-error
-                           (if-let [native-tool-handler (and (= :native (:origin tool-meta))
-                                                             (get-in (native-definitions chat-id agent-name db config)
-                                                                     [(definition-key server-name tool-name) :handler]))]
-                             (let [{:keys [call! stop!]} (when on-progress
-                                                           (throttle on-progress progress-report-interval-ms))]
-                               ;; :on-progress is for modules' tools (eca.api/progress!)
-                               (try
-                                 (native-tool-handler arguments (assoc-some {:db db
+  (let [db @db*]
+    (logger/with-chat-context chat-id (db/parent-chat-id db chat-id)
+      (logger/info logger-tag "Calling tool" full-name {:tool-call-id tool-call-id})
+      (let [arguments (update-keys arguments clojure.core/name)
+            all-tools (all-tools chat-id agent-name db config)
+            tool-meta (resolve-tool full-name all-tools)
+            resolved-full-name (:full-name tool-meta full-name)
+            server-name (get-in tool-meta [:server :name])
+            tool-name (:name tool-meta)
+            arguments (if-let [parameters (:parameters tool-meta)]
+                        (tools.util/omit-optional-empty-string-args parameters arguments)
+                        arguments)
+            args-error (tools.util/invalid-params-error (:parameters tool-meta) arguments (:origin tool-meta))]
+        (try
+          (when-not tool-meta
+            (throw (ex-info (format "Tool '%s' not found" full-name) {:full-name full-name})))
+          (let [result (-> (or args-error
+                               (if-let [native-tool-handler (and (= :native (:origin tool-meta))
+                                                                 (get-in (native-definitions chat-id agent-name db config)
+                                                                         [(definition-key server-name tool-name) :handler]))]
+                                 (let [{:keys [call! stop!]} (when on-progress
+                                                               (throttle on-progress progress-report-interval-ms))]
+                                   ;; :on-progress is for modules' tools (eca.api/progress!)
+                                   (try
+                                     (native-tool-handler arguments (assoc-some {:db db
+                                                                                 :db* db*
+                                                                                 :config config
+                                                                                 :messenger messenger
+                                                                                 :agent agent-name
+                                                                                 :metrics metrics
+                                                                                 :chat-id chat-id
+                                                                                 :all-tools all-tools
+                                                                                 :tool-call-id tool-call-id
+                                                                                 :call-state-fn call-state-fn
+                                                                                 :state-transition-fn state-transition-fn
+                                                                                 :trust trust}
+                                                                                :on-progress call!))
+                                     (finally
+                                       (when stop! (stop!)))))
+                                 (let [{:keys [call! stop!]} (when on-progress
+                                                               (throttle on-progress progress-report-interval-ms))]
+                                   ;; Stopping before returning keeps a late progress report
+                                   ;; from reaching the client after the call's result.
+                                   (try
+                                     (call-server-tool! tool-meta arguments {:db db
                                                                              :db* db*
                                                                              :config config
                                                                              :messenger messenger
-                                                                             :agent agent-name
                                                                              :metrics metrics
                                                                              :chat-id chat-id
-                                                                             :all-tools all-tools
-                                                                             :tool-call-id tool-call-id
-                                                                             :call-state-fn call-state-fn
-                                                                             :state-transition-fn state-transition-fn
-                                                                             :trust trust}
-                                                                            :on-progress call!))
-                                 (finally
-                                   (when stop! (stop!)))))
-                             (let [{:keys [call! stop!]} (when on-progress
-                                                           (throttle on-progress progress-report-interval-ms))]
-                               ;; Stopping before returning keeps a late progress report
-                               ;; from reaching the client after the call's result.
-                               (try
-                                 (call-server-tool! tool-meta arguments {:db db
-                                                                         :db* db*
-                                                                         :config config
-                                                                         :messenger messenger
-                                                                         :metrics metrics
-                                                                         :chat-id chat-id
-                                                                         :on-progress call!})
-                                 (finally
-                                   (when stop! (stop!)))))))
-                       (tools.util/maybe-truncate-output config tool-call-id))]
-        (logger/debug logger-tag "Tool call result: " result)
-        (metrics/count-up! "tool-called" {:name resolved-full-name :error (:error result)} metrics)
-        (if-let [r (:rollback-changes result)]
-          (do
-            (swap! db* assoc-in [:chats chat-id :tool-calls tool-call-id :rollback-changes] r)
-            (dissoc result :rollback-changes))
-          result))
-      (catch Exception e
-        (let [error-msg (or (.getMessage e) (.getName (class e)))]
-          (logger/warn logger-tag (format "Error calling tool %s: %s\n%s" full-name error-msg (with-out-str (.printStackTrace e))))
-          (metrics/count-up! "tool-called" {:name full-name :error true} metrics)
-          {:error true
-           :contents [{:type :text
-                       :text (str "Error calling tool: " error-msg)}]})))))
+                                                                             :on-progress call!})
+                                     (finally
+                                       (when stop! (stop!)))))))
+                           (tools.util/maybe-truncate-output config tool-call-id))
+                rollback-changes (:rollback-changes result)
+                result (cond-> result rollback-changes (dissoc :rollback-changes))]
+            (logger/debug logger-tag "Tool call result:" result)
+            (metrics/count-up! "tool-called" {:name resolved-full-name :error (:error result)} metrics)
+            (when rollback-changes
+              (swap! db* assoc-in [:chats chat-id :tool-calls tool-call-id :rollback-changes] rollback-changes))
+            result)
+          (catch Exception e
+            (let [error-type (.getName (class e))
+                  error-msg (or (ex-message e) error-type)]
+              ;; Exception messages and data can contain the tool's arguments.
+              (logger/warn logger-tag "Error calling tool" full-name {:tool-call-id tool-call-id :exception error-type})
+              (metrics/count-up! "tool-called" {:name full-name :error true} metrics)
+              {:error true
+               :contents [{:type :text
+                           :text (str "Error calling tool: " error-msg)}]})))))))
 
 (defn ^:private module-servers
   "The tool servers clients get for the external modules: one per prefix for
@@ -599,7 +601,7 @@
                    :config config
                    :db db})
       (catch Exception e
-        (logger/error (format "Error in tool call summary fn %s: %s" name (.getMessage e)))
+        (logger/error logger-tag "Error summarizing tool call" full-name (.getName (class e)))
         nil))))
 
 (defn ^:private tool-fn
@@ -615,19 +617,21 @@
   "Return the tool call details before invoking the tool (its
    `:details-before-fn`)."
   [tool arguments db config chat-id ask-approval? tool-call-id]
-  (try
-    (when-let [details-fn (tool-fn :details-before-fn tool db config)]
-      (details-fn {:db db
-                   :config config
-                   :chat-id chat-id
-                   :ask-approval? ask-approval?
-                   :tool-call-id tool-call-id
-                   :server (:server tool)}
-                  arguments))
-    (catch Exception e
-      ;; Avoid failling tool call because of error on getting details.
-      (logger/error logger-tag (format "Error getting details for %s with args %s: %s" (:name tool) arguments e))
-      nil)))
+  (logger/with-chat-context chat-id (db/parent-chat-id db chat-id)
+    (try
+      (when-let [details-fn (tool-fn :details-before-fn tool db config)]
+        (details-fn {:db db
+                     :config config
+                     :chat-id chat-id
+                     :ask-approval? ask-approval?
+                     :tool-call-id tool-call-id
+                     :server (:server tool)}
+                    arguments))
+      (catch Exception e
+        ;; Keep the tool call running when its details fail.
+        (logger/error logger-tag "Error getting details for" (:name tool)
+                      {:tool-call-id tool-call-id :exception (.getName (class e))})
+        nil))))
 
 (defn tool-call-details-after-invocation
   "Return the tool call details after invoking the tool (its

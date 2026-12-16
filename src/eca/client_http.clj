@@ -39,7 +39,7 @@
 
   Returns a map suitable for passing to `hato.client-http/build-http-client`."
   [{:eca.client-http/keys [proxy-http proxy-https no-proxy-hosts] :as opts}]
-  (logger/debug "[HATO]" "client-config:" opts)
+  (logger/debug "[HATO]" "HTTP client options:" (keys opts))
   (let [{http-host :host http-port :port http-user :username http-pass :password} proxy-http
         {https-host :host https-port :port https-user :username https-pass :password} proxy-https
         opts (apply dissoc opts [:eca.client-http/proxy-http :eca.client-http/proxy-https :eca.client-http/no-proxy-hosts])
@@ -69,8 +69,7 @@
                       (if (= http-creds https-creds)
                         http-creds
                         (throw (ex-info "HTTP and HTTPS proxy credentials must be identical"
-                                        {:http http-creds
-                                         :https https-creds})))
+                                        {:reason :proxy-credentials-mismatch})))
                       http-creds  http-creds
                       https-creds https-creds
                       :else       nil)]
