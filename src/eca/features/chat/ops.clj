@@ -357,13 +357,15 @@
 
 (defn list-chats
   "Pure projection over `(:chats db)`: returns a summary list intended for the
-   client sidebar. Subagent chats are excluded. Supports optional
-   `:limit` (positive int) and `:sort-by` (`:updated-at` or `:created-at`;
-   default `:updated-at`). Results are sorted descending by the chosen
-   timestamp, falling back to the other when the primary is nil.
+   client sidebar and resume pickers. Subagent chats are excluded. Supports
+   optional `:limit` (positive int) and `:sort-by` (`:updated-at` or
+   `:created-at`; default `:updated-at`). Results are sorted descending by the
+   chosen timestamp, falling back to the other when the primary is nil.
    The map key is used as the authoritative `:id` because legacy DB rows
    may have been persisted without an `:id` inside the value, and clients
-   need a non-nil id to call `chat/open`."
+   need a non-nil id to call `chat/open`. The fields come from the chats
+   index projection (`db.chats/chat-list-meta`), so listing never loads
+   message history; the optional ones are left out when unknown or empty."
   [db {:keys [limit] sort-key :sort-by}]
   (let [primary (or sort-key :updated-at)
         secondary (if (= primary :updated-at) :created-at :updated-at)
@@ -371,7 +373,8 @@
                    (remove (fn [[_ v]] (:subagent v)))
                    (sort-by (fn [[_ v]] (or (get v primary) (get v secondary) 0)) >)
                    (mapv (fn [[k chat]]
-                           (let [{:keys [title status created-at updated-at model message-count kind]}
+                           (let [{:keys [title status created-at updated-at model agent
+                                         message-count user-message-count flags kind]}
                                  (db.chats/chat-list-meta chat)]
                              (assoc-some
                               {:id k
@@ -381,6 +384,9 @@
                               :created-at created-at
                               :updated-at updated-at
                               :model model
+                              :agent agent
+                              :user-message-count user-message-count
+                              :flags (not-empty (filterv some? flags))
                               :kind kind)))))]
     {:chats (if (and limit (pos? (long limit)))
               (vec (take (long limit) chats))

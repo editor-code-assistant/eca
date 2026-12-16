@@ -2454,8 +2454,23 @@ interface ChatSummary {
     /** The last full model id used for this chat, when available. */
     model?: string;
 
-    /** Number of persisted messages. */
+    /** The agent of this chat, when known. */
+    agent?: string;
+
+    /**
+     * Number of persisted messages, of every role: tool calls, reasoning
+     * and so on included.
+     */
     messageCount: number;
+
+    /**
+     * Number of persisted user messages, roughly the prompts of the chat,
+     * when known.
+     */
+    userMessageCount?: number;
+
+    /** The names of the chat's flags, in history order, when it has any. */
+    flags?: string[];
 
     /**
      * The chat kind, when not a regular chat.

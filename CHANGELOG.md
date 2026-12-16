@@ -5,6 +5,7 @@
 - Honor `reasoningHistory` in `openai-chat`, preserve non-string `httpClient` options and correct the `httpClient` schema.
 - Auto-compaction no longer stops after three compactions per turn by default. Set `autoCompactMaxPerTurn` globally or per agent to limit it.
 - Move cache, chat query and inline completion timings to DEBUG. Omit tool arguments from INFO and stop logging MCP token responses.
+- `chat/list` also tells each chat's `agent`, `userMessageCount` and `flags`, so resume pickers can show them.
 
 ## 0.180.0
 
