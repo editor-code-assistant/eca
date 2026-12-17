@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.182.0
+
 - `write_file` now labels overwrites as `Overwriting` and shows a diff against the existing file instead of marking every line as new.
 - Show the images models output on `openai-chat` providers, e.g. Gemini image models through OpenRouter; `imageOutput` declares models models.dev doesn't know. #690
 - Fix `openai-chat` responses that fail after starting (an error in the stream, or a stream cut before its finish_reason) ending silently: show the error or continue. #690
