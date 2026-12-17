@@ -9,7 +9,7 @@
    tags, its thoughts when reasoning, and no parallel tool calls."
   [_opts {:keys [model flat-instructions user-messages max-output-tokens reason? supports-image? image-output?
                  past-messages tools extra-payload extra-headers reasoning-history api-url api-key cancelled?
-                 stream-idle-timeout-seconds]}]
+                 response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   {:model model
    :instructions flat-instructions
    :user-messages user-messages
@@ -30,6 +30,7 @@
    :api-url api-url
    :api-key api-key
    :cancelled? cancelled?
+   :response-headers-timeout-seconds response-headers-timeout-seconds
    :stream-idle-timeout-seconds stream-idle-timeout-seconds})
 
 (def module

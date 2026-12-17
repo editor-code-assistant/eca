@@ -814,6 +814,15 @@
         (is (= "error_req" (:request-id error)))
         (is (= "error_req" (:request_id error)))))))
 
+(deftest create-response-request-exception-test
+  (doseq [[error-type expected] [[:response-headers-timeout {:error/type :response-headers-timeout
+                                                            :message "timed out"}]
+                                 [:other {:message "Internal error: timed out"}]]]
+    (let [error (atom nil)]
+      (with-redefs [http/post (fn [_ _] (throw (ex-info "timed out" {:error/type error-type})))]
+        (m.openai/create-response! (base-provider-params) (base-callbacks {:on-error #(reset! error %)})))
+      (is (match? expected @error)))))
+
 (deftest create-response-stream-cancelled-test
   (testing "watchdog aborts a hung stream when cancelled, surfacing a silent error"
     (let [errors* (atom [])

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop now cancels streaming LLM requests even before response headers arrive. Limit this wait with `responseHeadersTimeoutSeconds` (default 900, `0` disables it).
+
 ## 0.182.0
 
 - `write_file` now labels overwrites as `Overwriting` and shows a diff against the existing file instead of marking every line as new.

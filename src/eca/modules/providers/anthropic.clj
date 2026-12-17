@@ -170,7 +170,7 @@
      (fn [tool] (assoc tool :cache_control cache-control)))
     tools))
 
-(defn ^:private base-request! [{:keys [rid body api-url api-key auth-type url-relative-path content-block* on-error on-stream on-response-headers http-client extra-headers cancelled? stream-idle-timeout-seconds]}]
+(defn ^:private base-request! [{:keys [rid body api-url api-key auth-type url-relative-path content-block* on-error on-stream on-response-headers http-client extra-headers cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   (let [url (join-api-url api-url (or url-relative-path messages-path))
         reason-id* (atom (str (random-uuid)))
         oauth? (= :auth/oauth auth-type)
@@ -203,6 +203,8 @@
                                                           :throw-exceptions? false
                                                           :decompress-body false
                                                           :http-client (client/merge-with-global-http-client http-client)
+                                                          :middleware (when on-stream
+                                                                        (client/stream-middleware cancelled? response-headers-timeout-seconds))
                                                           :as (if on-stream :stream :json)})]
         (when on-response-headers
           (on-response-headers resp-headers))
@@ -261,8 +263,7 @@
               (reset! response*
                       {:output-text (:text (last (:content body)))})))))
       (catch Exception e
-        (on-error {:exception e
-                   :message (llm-util/connection-error-message e)})))
+        (on-error (llm-util/request-error e))))
     @response*))
 
 (def ^:private transient-stream-error-types
@@ -600,7 +601,7 @@
   [{:keys [model user-messages instructions max-output-tokens
            api-url api-key auth-type url-relative-path reason? past-messages
            tools web-search mid-conversation-system? extra-payload extra-headers supports-image? http-client cancelled?
-           stream-idle-timeout-seconds cache-retention]}
+           response-headers-timeout-seconds stream-idle-timeout-seconds cache-retention]}
    {:keys [on-message-received on-error on-reason on-prepare-tool-call on-tools-called on-usage-updated on-server-web-search
            on-response-headers retry-request] :as callbacks}]
   (let [messages (-> (concat past-messages (fix-non-thinking-assistant-messages user-messages))
@@ -778,6 +779,7 @@
                                                      :on-response-headers on-response-headers
                                                      :make-on-stream make-on-stream
                                                      :retry-request retry-request
+                                                     :response-headers-timeout-seconds response-headers-timeout-seconds
                                                      :stream-idle-timeout-seconds stream-idle-timeout-seconds}))))
                                   "end_turn" (if @has-content?*
                                                (do
@@ -827,6 +829,7 @@
       :on-error on-error
       :on-response-headers on-response-headers
       :on-stream (when stream? (make-on-stream on-error))
+      :response-headers-timeout-seconds response-headers-timeout-seconds
       :stream-idle-timeout-seconds stream-idle-timeout-seconds})))
 
 (def ^:private oauth-usage-url "https://api.anthropic.com/api/oauth/usage")
@@ -1434,7 +1437,7 @@
    models through this API, like Copilot."
   [{:keys [model instructions user-messages max-output-tokens reason? supports-image? past-messages tools
            web-search model-capabilities extra-payload extra-headers api-url api-key auth-type cancelled?
-           provider-config stream-idle-timeout-seconds]}]
+           provider-config response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   {:model model
    :instructions instructions
    :user-messages user-messages
@@ -1452,6 +1455,7 @@
    :auth-type auth-type
    :cancelled? cancelled?
    :cache-retention (:cacheRetention provider-config)
+   :response-headers-timeout-seconds response-headers-timeout-seconds
    :stream-idle-timeout-seconds stream-idle-timeout-seconds})
 
 (defn ^:private request-opts

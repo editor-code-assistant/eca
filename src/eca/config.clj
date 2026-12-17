@@ -60,6 +60,7 @@
    :baseConfigs []
    :extraConfigs []
    :streamIdleTimeoutSeconds 300
+   :responseHeadersTimeoutSeconds 900
    :connectTimeoutSeconds 15
    :welcomeMessage (multi-str "# Welcome to ECA!"
                               ""

@@ -586,7 +586,7 @@
 (defn ^:private base-responses-request!
   [{:keys [rid body api-url codex? url-relative-path api-key account-id
            turn-context responses-lite? on-error on-stream on-response-headers http-client extra-headers
-           cancelled? stream-idle-timeout-seconds]}]
+           cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   (let [stream? (and on-stream (not= false (:stream body)))
         url (if codex?
               codex-responses-url
@@ -618,6 +618,8 @@
                                                           :body (json/generate-string body)
                                                           :throw-exceptions? false
                                                           :http-client (client/merge-with-global-http-client http-client)
+                                                          :middleware (when stream?
+                                                                        (client/stream-middleware cancelled? response-headers-timeout-seconds))
                                                           :as (if stream? :stream :json)})]
         (when on-response-headers
           (on-response-headers resp-headers))
@@ -700,10 +702,9 @@
                 (on-error (response-failed->error-data {:response body} resp-headers))
                 (response-body->result body))))))
       (catch Exception e
-        (on-error {:exception e
-                   :message (if (ex-data e)
-                              (format "Internal error: %s" (or (ex-message e) (.getName (class e))))
-                              (llm-util/connection-error-message e))})))))
+        (on-error (if (and (ex-data e) (not= :response-headers-timeout (:error/type (ex-data e))))
+                    {:exception e :message (format "Internal error: %s" (or (ex-message e) (.getName (class e))))}
+                    (llm-util/request-error e)))))))
 
 (def ^:private responses-replay-blocking-events
   #{"response.output_text.delta"
@@ -837,7 +838,7 @@
 (defn create-response! [{:keys [model user-messages instructions reason? supports-image? api-key api-url url-relative-path
                                 max-output-tokens past-messages tools web-search image-generation extra-payload extra-headers
                                 provider auth-type provider-data account-id http-client prompt-cache-key cancelled?
-                                stream-idle-timeout-seconds]}
+                                response-headers-timeout-seconds stream-idle-timeout-seconds]}
                         {:keys [on-message-received on-error on-prepare-tool-call on-tools-called on-reason on-usage-updated
                                 on-server-web-search on-server-image-generation on-response-headers retry-request] :as callbacks}]
   (let [codex? (codex-request? provider auth-type)
@@ -1028,6 +1029,7 @@
                         :turn-context turn-context
                         :responses-lite? responses-lite?
                         :cancelled? cancelled?
+                        :response-headers-timeout-seconds response-headers-timeout-seconds
                         :stream-idle-timeout-seconds stream-idle-timeout-seconds
                         :on-error on-error
                         :on-response-headers on-response-headers
@@ -1058,6 +1060,7 @@
                  :turn-context turn-context
                  :responses-lite? responses-lite?
                  :cancelled? cancelled?
+                 :response-headers-timeout-seconds response-headers-timeout-seconds
                  :stream-idle-timeout-seconds stream-idle-timeout-seconds
                  :on-error on-error
                  :on-response-headers on-response-headers
@@ -1311,7 +1314,7 @@
   [_opts {:keys [model flat-instructions user-messages max-output-tokens reason? supports-image? past-messages
                  tools web-search image-generation extra-payload extra-headers reasoning-history api-url api-key
                  provider-base auth-type model-capabilities provider-auth prompt-cache-key cancelled?
-                 stream-idle-timeout-seconds]}]
+                 response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   {:model model
    :instructions flat-instructions
    :user-messages user-messages
@@ -1333,6 +1336,7 @@
    :account-id (:account-id provider-auth)
    :prompt-cache-key prompt-cache-key
    :cancelled? cancelled?
+   :response-headers-timeout-seconds response-headers-timeout-seconds
    :stream-idle-timeout-seconds stream-idle-timeout-seconds})
 
 (defn ^:private default-model

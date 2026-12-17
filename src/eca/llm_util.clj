@@ -513,3 +513,10 @@
    Always non-nil. See `classify-connection-exception` for recognized error kinds."
   [^Throwable e]
   (:message (classify-connection-exception e)))
+
+(defn request-error
+  "Keep a response header timeout terminal: the provider may already be processing the request."
+  [e]
+  (if (= :response-headers-timeout (:error/type (ex-data e)))
+    {:message (ex-message e) :error/type :response-headers-timeout}
+    {:exception e :message (connection-error-message e)}))

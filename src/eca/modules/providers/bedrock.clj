@@ -309,7 +309,7 @@
 ;; --- HTTP request (shared by stream / non-stream) ---
 
 (defn ^:private base-request!
-  [{:keys [rid body model api-url api-key extra-headers http-client cancelled? stream-idle-timeout-seconds
+  [{:keys [rid body model api-url api-key extra-headers http-client cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds
            content-block* on-error on-stream on-tools-called-wrapper]}]
   (let [path (str "/model/" (URLEncoder/encode ^String model "UTF-8")
                   (if on-stream "/converse-stream" "/converse"))
@@ -331,6 +331,8 @@
                                               :body (json/generate-string body)
                                               :throw-exceptions? false
                                               :http-client (client/merge-with-global-http-client http-client)
+                                              :middleware (when on-stream
+                                                            (client/stream-middleware cancelled? response-headers-timeout-seconds))
                                               :as (if on-stream :stream :json)})]
         (if (not= 200 status)
           (let [body-str (if on-stream (slurp body) (json/generate-string body))]
@@ -371,7 +373,7 @@
               (llm-util/log-response logger-tag rid "response" body)
               (reset! response* (response->result body on-tools-called-wrapper))))))
       (catch Exception e
-        (on-error {:exception e :message (llm-util/connection-error-message e)})))
+        (on-error (llm-util/request-error e))))
     @response*))
 
 (defn ^:private reissue-after-tools!
@@ -496,7 +498,7 @@
 (defn chat!
   [{:keys [model user-messages instructions max-output-tokens api-url api-key
            reason? past-messages tools extra-payload extra-headers supports-image?
-           http-client cancelled? stream-idle-timeout-seconds]}
+           http-client cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}
    {:keys [on-error] :as callbacks}]
   (let [stream? (boolean callbacks)
         cancelled? (or cancelled? (constantly false))
@@ -512,6 +514,7 @@
                    :extra-headers extra-headers
                    :http-client http-client
                    :cancelled? cancelled?
+                   :response-headers-timeout-seconds response-headers-timeout-seconds
                    :stream-idle-timeout-seconds stream-idle-timeout-seconds}
         reissue-ctx {:base-opts base-opts :body body :supports-image? supports-image?}
         ;; Non-streaming tool loop: re-issue with the updated history, which
