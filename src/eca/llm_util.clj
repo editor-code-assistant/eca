@@ -272,7 +272,7 @@
 (defn idle-timeout-error
   "Error data for a stream closed by the watchdog's idle timeout."
   [stream-idle-timeout-seconds exception]
-  (cond-> {:message (format "Stream idle timeout: no data received for %d seconds"
+  (cond-> {:message (format "Stream idle timeout: no data received for %d seconds (streamIdleTimeoutSeconds)."
                             (or stream-idle-timeout-seconds (quot default-stream-idle-timeout-ms 1000)))
            :idle-timeout? true}
     exception (assoc :exception exception)))
@@ -464,10 +464,9 @@
         tls-record-failure? (tls-record-layer-failure? causes)
         ssl?  (some #(instance? SSLException %) causes)
         dns?  (some #(instance? UnknownHostException %) causes)
+        connect-timeout? (some #(instance? HttpConnectTimeoutException %) causes)
         connect-refused? (some #(instance? ConnectException %) causes)
-        timeout? (some #(or (instance? HttpConnectTimeoutException %)
-                            (instance? SocketTimeoutException %))
-                       causes)]
+        socket-timeout? (some #(instance? SocketTimeoutException %) causes)]
     (cond
       pkix?
       {:kind :tls-untrusted
@@ -494,13 +493,17 @@
        :message (str "DNS resolution failed: " msg
                      ". Check the provider URL and your network/proxy settings.")}
 
+      connect-timeout?
+      {:kind :timeout
+       :message (str "Connection timed out: " msg " (connectTimeoutSeconds).")}
+
       connect-refused?
       {:kind :connect-refused
        :message (str "Could not connect: " msg
                      ". Check the provider URL and whether the server is reachable. "
                      "Corporate networks may require HTTP_PROXY / HTTPS_PROXY env vars.")}
 
-      timeout?
+      socket-timeout?
       {:kind :timeout
        :message (str "Connection timed out: " msg ".")}
 

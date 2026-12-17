@@ -330,11 +330,19 @@
       (is (re-find #"Could not connect" message))
       (is (re-find #"HTTP_PROXY" message))))
 
-  (testing "SocketTimeoutException -> :timeout"
+  (testing "HTTP connect timeouts name the setting even with a nested ConnectException"
+    (let [e (doto (java.net.http.HttpConnectTimeoutException. "HTTP connect timed out")
+              (.initCause (ConnectException. "HTTP connect timed out")))
+          {:keys [kind message]} (llm-util/classify-connection-exception e)]
+      (is (= :timeout kind))
+      (is (string/includes? message "connectTimeoutSeconds"))))
+
+  (testing "Read timeouts do not suggest changing the connection timeout"
     (let [e (SocketTimeoutException. "Read timed out")
           {:keys [kind message]} (llm-util/classify-connection-exception e)]
       (is (= :timeout kind))
-      (is (re-find #"Connection timed out" message))))
+      (is (re-find #"Connection timed out" message))
+      (is (not (string/includes? message "connectTimeoutSeconds")))))
 
   (testing "IOException 'closed' caused by EOFException (proxy dropping stream, #547) -> :connection-closed"
     (let [e (IOException. "closed" (EOFException. "EOF reached while reading"))
