@@ -7,8 +7,8 @@
 (defn ^:private request-opts
   "A request's options (the declaration's `:request-opts`): Gemini's thought
    tags, its thoughts when reasoning, and no parallel tool calls."
-  [_opts {:keys [model flat-instructions user-messages max-output-tokens reason? supports-image? past-messages
-                 tools extra-payload extra-headers reasoning-history api-url api-key cancelled?
+  [_opts {:keys [model flat-instructions user-messages max-output-tokens reason? supports-image? image-output?
+                 past-messages tools extra-payload extra-headers reasoning-history api-url api-key cancelled?
                  stream-idle-timeout-seconds]}]
   {:model model
    :instructions flat-instructions
@@ -16,6 +16,7 @@
    :max-output-tokens max-output-tokens
    :reason? reason?
    :supports-image? supports-image?
+   :image-output? image-output?
    :past-messages past-messages
    :tools tools
    :think-tag-start "<thought>"

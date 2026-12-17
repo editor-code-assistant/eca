@@ -3,6 +3,15 @@
 ## Unreleased
 
 - Normalize quoted chat retention days and finish startup cleanup progress after errors (#735).
+
+## 0.182.0
+
+- `write_file` now labels overwrites as `Overwriting` and shows a diff against the existing file instead of marking every line as new.
+- Show the images models output on `openai-chat` providers, e.g. Gemini image models through OpenRouter; `imageOutput` declares models models.dev doesn't know. #690
+- Fix `openai-chat` responses that fail after starting (an error in the stream, or a stream cut before its finish_reason) ending silently: show the error or continue. #690
+
+## 0.181.0
+
 - Honor `reasoningHistory` in `openai-chat`, preserve non-string `httpClient` options and correct the `httpClient` schema.
 - Auto-compaction no longer stops after three compactions per turn by default. Set `autoCompactMaxPerTurn` globally or per agent to limit it.
 - Move cache, chat query and inline completion timings to DEBUG. Omit tool arguments from INFO and stop logging MCP token responses.

@@ -100,6 +100,36 @@
     :else
     {:text nil :thinking nil}))
 
+(defn ^:private data-url->image
+  "`{:media-type :base64}` of a base64 `data:` URL, nil for any other URL."
+  [url]
+  (when (and (string? url) (string/starts-with? url "data:"))
+    (when-let [comma (string/index-of url ",")]
+      (let [[media-type & params] (string/split (subs url 5 comma) #";")]
+        (when (and (not (string/blank? media-type))
+                   (some #{"base64"} params))
+          {:media-type media-type
+           :base64 (subs url (inc comma))})))))
+
+(defn ^:private response-images
+  "The images of a message or a streamed delta, as `{:media-type :base64}`:
+   its `images`, `{:type \"image_url\" :image_url {:url <data URL>}}`, which
+   OpenRouter, Vercel's AI Gateway and LiteLLM give for models that output
+   images. Only `data:` URLs carry the bytes, so others are logged and skipped."
+  [images]
+  (into []
+        (keep (fn [image]
+                (let [image-url (when (map? image) (:image_url image))
+                      url (cond
+                            (string? image) image
+                            (map? image-url) (:url image-url)
+                            :else image-url)]
+                  (or (data-url->image url)
+                      (let [shown (pr-str (if (string? url) url image))]
+                        (logger/warn logger-tag "Skipping a response image without a base64 data URL:"
+                                     (subs shown 0 (min 80 (count shown)))))))))
+        (when (sequential? images) images)))
+
 (defn ^:private ->tools [tools]
   (mapv (fn [tool]
           {:type "function"
@@ -145,7 +175,113 @@
                       (:reasoning_text message)
                       reasoning-content)
      :reasoning-content reasoning-content
-     :output-text text}))
+     :output-text text
+     :images (response-images (:images message))}))
+
+(defn ^:private response-error
+  "The error a provider reports inside a 200 response, in a stream chunk or a
+   whole body, or nil: a top-level `error` (OpenRouter's failing chunk also
+   has finish_reason \"error\"), an array of `{error}` (Google), or a choice
+   that failed (its `error`, or finish_reason \"error\")."
+  [data]
+  (letfn [(error-map [error]
+            (cond
+              (and (map? error) (seq error)) error
+              (and (string? error) (not (string/blank? error))) {:message error}))]
+    (cond
+      (map? data)
+      (or (error-map (:error data))
+          (some (fn [choice]
+                  (or (error-map (:error choice))
+                      (when (= "error" (:finish_reason choice))
+                        {:message "the provider ended the response with finish_reason \"error\""})))
+                (:choices data)))
+
+      (sequential? data)
+      (some #(when (map? %) (error-map (:error %))) data))))
+
+(defn ^:private response-error->error-data
+  "The `on-error` data of a `response-error`: its `code`, when an HTTP status,
+   as `:status` and its JSON as `:body`, so it classifies like the same error
+   in an HTTP response (a 429 waits, a 5xx retries...)."
+  [error response-headers]
+  (let [code (:code error)
+        status (cond
+                 (int? code) (long code)
+                 (and (string? code) (re-matches #"\d{3}" code)) (parse-long code))
+        body (json/generate-string error)
+        label (->> [code (:status error)]
+                   (keep #(some-> % str not-empty))
+                   (string/join " "))]
+    (assoc-some {:message (str "LLM response error"
+                               (when (seq label) (str " (" label ")"))
+                               ": " (or (some-> (:message error) str not-empty) body))
+                 :body body
+                 :headers response-headers}
+                :status (when (and status (<= 100 status 599)) status))))
+
+(def ^:private premature-stop-error
+  "A stream that ended without a finish_reason: the provider failed or the
+   connection dropped before the last chunk."
+  {:message "Stream disconnected before completion: the response ended without a finish_reason"
+   :error/type :premature-stop})
+
+(defn ^:private read-stream!
+  "Reads the events of a 200 response stream from `rdr` into `on-stream`,
+   then `on-usage-updated` with its last usage and `on-stream` \"stream-end\"
+   with its finish reason. Returns the `on-error` data instead when the
+   response failed: an error inside the stream (see `response-error`), or an
+   end without finish_reason and without tool calls (streamed tool calls
+   still run, see `handle-response`)."
+  [rdr {:keys [rid on-stream on-usage-updated touch-fn set-reading-fn response-headers]}]
+  ;; Usage is cumulative. Keep it outside reduce so a read failure
+  ;; still reports the latest counts, once, before error handling.
+  (let [last-usage* (atom nil)
+        stream-error* (atom nil)
+        tool-calls?* (atom false)
+        finish-reason (try
+                        (reduce (fn [finish-reason [event data]]
+                                  (set-reading-fn false)
+                                  (touch-fn)
+                                  (llm-util/log-response logger-tag rid event data)
+                                  (when-let [usage (:usage data)]
+                                    (reset! last-usage* (parse-usage usage)))
+                                  (if-let [error (response-error data)]
+                                    ;; A failure after the 200 status ends the response.
+                                    (do (reset! stream-error* error)
+                                        (reduced finish-reason))
+                                    (do
+                                      (when (some #(get-in % [:delta :tool_calls]) (:choices data))
+                                        (reset! tool-calls?* true))
+                                      (on-stream event data)
+                                      (set-reading-fn true)
+                                      (or (some :finish_reason (:choices data))
+                                          finish-reason))))
+                                nil
+                                ;; Final usage can follow finish_reason. Stop at [DONE]
+                                ;; without waiting for the connection to close;
+                                ;; normal EOF also ends streams that omit [DONE].
+                                (llm-util/event-data-seq rdr :stop-on-done? true))
+                        (finally
+                          (set-reading-fn false)
+                          (when-let [usage @last-usage*]
+                            (on-usage-updated usage))))]
+    ;; Usage must precede completion and synchronous tool rounds.
+    ;; Never execute pending tools after a failed read.
+    (cond
+      @stream-error*
+      (let [error-data (response-error->error-data @stream-error* response-headers)]
+        (logger/warn logger-tag rid (format "Error in response stream: %s" (:body error-data)))
+        error-data)
+
+      (and (nil? finish-reason) (not @tool-calls?*))
+      (do
+        (logger/warn logger-tag rid "Response stream ended without a finish_reason")
+        premature-stop-error)
+
+      :else
+      (do (on-stream "stream-end" {:finish-reason finish-reason})
+          nil))))
 
 (defn ^:private base-chat-request!
   [{:keys [rid extra-headers body url-relative-path api-url api-key on-error on-stream on-response-headers
@@ -187,33 +323,15 @@
                                                    (when stream-idle-timeout-seconds
                                                      {:idle-timeout-ms (* 1000 stream-idle-timeout-seconds)}))]
               (try
-                (with-open [rdr (io/reader body)]
-                  ;; Usage is cumulative. Keep it outside reduce so a read failure
-                  ;; still reports the latest counts, once, before error handling.
-                  (let [last-usage* (atom nil)
-                        finish-reason (try
-                                        (reduce (fn [finish-reason [event data]]
-                                                  (set-reading-fn false)
-                                                  (touch-fn)
-                                                  (llm-util/log-response logger-tag rid event data)
-                                                  (when-let [usage (:usage data)]
-                                                    (reset! last-usage* (parse-usage usage)))
-                                                  (on-stream event data)
-                                                  (set-reading-fn true)
-                                                  (or (some :finish_reason (:choices data))
-                                                      finish-reason))
-                                                nil
-                                                ;; Final usage can follow finish_reason. Stop at [DONE]
-                                                ;; without waiting for the connection to close;
-                                                ;; normal EOF also ends streams that omit [DONE].
-                                                (llm-util/event-data-seq rdr :stop-on-done? true))
-                                        (finally
-                                          (set-reading-fn false)
-                                          (when-let [usage @last-usage*]
-                                            (on-usage-updated usage))))]
-                    ;; Usage must precede completion and synchronous tool rounds.
-                    ;; Never execute pending tools after a failed read.
-                    (on-stream "stream-end" {:finish-reason finish-reason})))
+                (when-let [error-data (with-open [rdr (io/reader body)]
+                                        (read-stream! rdr {:rid rid
+                                                           :on-stream on-stream
+                                                           :on-usage-updated on-usage-updated
+                                                           :touch-fn touch-fn
+                                                           :set-reading-fn set-reading-fn
+                                                           :response-headers resp-headers}))]
+                  ;; reported once the stream is closed, as a retry may follow
+                  (on-error error-data))
                 (catch java.io.IOException e
                   (let [reason @reason*]
                     (cond
@@ -229,7 +347,9 @@
                   (stop-fn))))
             (do
               (llm-util/log-response logger-tag rid "full-response" body)
-              (response-body->result body on-tools-called-wrapper)))))
+              (if-let [error (response-error body)]
+                (on-error (response-error->error-data error resp-headers))
+                (response-body->result body on-tools-called-wrapper))))))
       (catch Exception e
         (on-error {:exception e
                    :message (llm-util/connection-error-message e)})))))
@@ -242,13 +362,15 @@
   [event data]
   (or (= "stream-end" event)
       (boolean
-       (some (fn [{{:keys [content reasoning reasoning_content reasoning_text tool_calls]} :delta}]
+       (some (fn [{{:keys [content reasoning reasoning_content reasoning_text tool_calls images]} :delta}]
                (or (and (or (string? content) (sequential? content))
                         (seq content))
                    reasoning
                    reasoning_content
                    reasoning_text
-                   tool_calls))
+                   tool_calls
+                   ;; shown and saved in the chat once received
+                   (and (sequential? images) (seq images))))
              (:choices data)))))
 
 (defn ^:private request-with-retry!
@@ -334,6 +456,15 @@
                                tool-msg)))
       "user" {:role "user"
               :content (extract-content content supports-image?)}
+      ;; Images the model generated (whatever its API) go back as a user
+      ;; image, as the openai-responses and anthropic APIs replay them: an
+      ;; assistant message can't carry one.
+      "image_generation_call" (when (and supports-image? (:base64 content))
+                                {:role "user"
+                                 :content [{:type "image_url"
+                                            :image_url {:url (format "data:%s;base64,%s"
+                                                                     (or (:media-type content) "image/png")
+                                                                     (:base64 content))}}]})
       "reason" (when-not foreign-api?
                  (cond
                    ;; Fallback: wrap in thinking tags for models that use text-based reasoning
@@ -621,8 +752,8 @@
    as `thinking` content chunks, and no vendor extensions (see `transform-message`)."
   [{:keys [model user-messages instructions temperature api-key api-url url-relative-path
            max-output-tokens past-messages tools extra-payload extra-headers supports-image?
-           think-tag-start think-tag-end reasoning-history dialect http-client cancelled?
-           stream-idle-timeout-seconds]}
+           image-output? think-tag-start think-tag-end reasoning-history dialect http-client
+           cancelled? stream-idle-timeout-seconds]}
    {:keys [on-message-received on-error on-prepare-tool-call on-tools-called on-reason on-usage-updated
            on-response-headers retry-request] :as callbacks}]
   (let [think-tag-start (or think-tag-start "<think>")
@@ -643,6 +774,9 @@
                 :max_completion_tokens (or max-output-tokens 32000)}
                :temperature temperature
                :tools (when (seq tools) (->tools tools))
+               ;; Models that output images only do when asked to (OpenRouter,
+               ;; Vercel's AI Gateway, LiteLLM); extraPayload can change it.
+               :modalities (when image-output? ["text" "image"])
                ;; Required by the OpenAI streaming spec to receive a final
                ;; chunk with `usage`. Strict OpenAI-compat servers (e.g. Gemini
                ;; via `/v1beta/openai`) omit usage without this flag.
@@ -774,6 +908,12 @@
 
                                     (when-not in-think-tag?
                                       (process-text!)))
+
+                                  ;; Images of models that output them, after the text before them
+                                  (when-let [images (seq (response-images (:images delta)))]
+                                    (flush-content-buffer)
+                                    (doseq [{:keys [media-type base64]} images]
+                                      (on-message-received {:type :image :media-type media-type :base64 base64})))
 
                                   ;; Process tool calls if present
                                   (when (:tool_calls delta)

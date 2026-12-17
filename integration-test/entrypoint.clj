@@ -18,6 +18,7 @@
     integration.chat.google-test
     integration.chat.ollama-test
     integration.chat.custom-provider-test
+    integration.chat.openai-chat-test
     integration.chat.hooks-test
     integration.chat.commands-test
     integration.chat.mcp-remote-test

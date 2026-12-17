@@ -296,8 +296,8 @@
                                          :content old-content}])))))))
 
 (defn ^:private write-file-summary [{:keys [args]}]
-  (if (get args "path")
-    "Creating"
+  (if-let [path (get args "path")]
+    (if (fs/regular-file? path) "Overwriting" "Creating")
     "Creating file"))
 
 (defn ^:private edit-file-summary [{:keys [args]}]
@@ -617,7 +617,8 @@
   (let [path (get arguments "path")
         content (get arguments "content")]
     (when (and path content)
-      (let [{:keys [added removed diff]} (diff/diff "" content path)]
+      (let [original (if (fs/regular-file? path) (slurp path) "")
+            {:keys [added removed diff]} (diff/diff original content path)]
         {:type :fileChange
          :path path
          :linesAdded added

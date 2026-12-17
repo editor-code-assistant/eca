@@ -119,6 +119,20 @@ Set the config flag `includeParentAgentsFiles` to `true` to also include `AGENTS
 You can ask ECA to create/update this file via `/init` command.
 you can check/debug what goes to final prompt with `/prompt-show` as well.
 
+### Images
+
+Models can answer with images, which clients show in the chat. They stay in the chat history, so with most providers a model that takes images sees them again on the next requests and you can iterate ("now make it blue"). They come from:
+
+- __OpenAI's image generation tool__, which the `openai` provider (API key or ChatGPT login) gives the models that support it: `gpt-4.1`, `gpt-5` and newer, `o3`, not the Codex ones.
+- __Models that output images__ themselves, like Gemini's image models (Nano Banana) through OpenRouter or another `openai-chat` gateway: ECA asks them for images when models.dev lists image output for them, or when their config sets `imageOutput: true` (see [custom providers](./config/models.md#custom-providers)).
+- __MCP tools__ that return images, e.g. an image-generation MCP server, with any model.
+
+The model can't write an image it generated to a file itself: save it from your editor (e.g. the `save` action above images in eca-emacs), or use an MCP tool that writes the files.
+
+!!! warning "Gemini image models on Google's endpoint"
+
+    Google's OpenAI-compatible endpoint, which the `google` provider uses, fails to return what its image models generate: it answers `Unhandled generated data mime type`. Use these models through OpenRouter or another gateway.
+
 ### Commands
 
 ![](./images/features/commands.png)

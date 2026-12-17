@@ -241,6 +241,7 @@
         supports-image? (:image-input? model-capabilities)
         web-search (:web-search model-capabilities)
         image-generation (:image-generation? model-capabilities)
+        image-output? (:image-output? model-capabilities)
         max-output-tokens (:max-output-tokens model-capabilities)
         provider-config (get-in config [:providers provider])
         stream-idle-timeout-seconds (some :streamIdleTimeoutSeconds [provider-config config])
@@ -273,6 +274,7 @@
               :max-output-tokens max-output-tokens
               :web-search web-search
               :image-generation image-generation
+              :image-output? image-output?
               :reason? reason?
               :supports-image? supports-image?
               :past-messages past-messages
@@ -318,6 +320,7 @@
                                      :supports-image? supports-image?
                                      :web-search web-search
                                      :image-generation image-generation
+                                     :image-output? image-output?
                                      :extra-payload extra-payload
                                      :extra-headers extra-headers
                                      :reasoning-history reasoning-history
@@ -431,7 +434,7 @@
 
                                       (map? result) (update :tools tools-for-request))))
         on-message-received-wrapper (fn [& [message :as args]]
-                                      (when (#{:text :url :refusal} (:type message))
+                                      (when (#{:text :url :image :refusal} (:type message))
                                         (mark-generation-start!))
                                       (apply emit-first-message-fn args)
                                       (apply on-message-received args))
@@ -588,7 +591,7 @@
                               :on-error on-error-wrapper
                               :on-history-sanitized on-history-sanitized-wrapper
                               :config (config-with-fresh-key)})]
-                (let [{:keys [error output-text reason-text reasoning-content tools-to-call call-tools-fn reason-id usage]} result]
+                (let [{:keys [error output-text images reason-text reasoning-content tools-to-call call-tools-fn reason-id usage]} result]
                   (if error
                     (maybe-retry error attempt (not @first-response-received*)
                                  on-error-wrapper sync-prompt-with-retry)
@@ -600,6 +603,9 @@
                                             :id reason-id
                                             :delta-reasoning? (some? reasoning-content)}))
                       (on-message-received-wrapper {:type :text :text output-text})
+                      ;; images a model output, as `{:media-type :base64}`
+                      (doseq [{:keys [media-type base64]} images]
+                        (on-message-received-wrapper {:type :image :media-type media-type :base64 base64}))
                       (some-> usage (on-usage-updated))
                       (if-let [new-result (when (seq tools-to-call)
                                             (doseq [tool-to-call tools-to-call]
