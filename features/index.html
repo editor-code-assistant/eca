@@ -649,6 +649,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#images" class="md-nav__link">
+    <span class="md-ellipsis">
+      Images
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#commands" class="md-nav__link">
     <span class="md-ellipsis">
       Commands
@@ -1552,6 +1561,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#images" class="md-nav__link">
+    <span class="md-ellipsis">
+      Images
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#commands" class="md-nav__link">
     <span class="md-ellipsis">
       Commands
@@ -1763,6 +1781,18 @@ It supports both MCP server tools + ECA native tools.</p>
 <p>Set the config flag <code>includeParentAgentsFiles</code> to <code>true</code> to also include <code>AGENTS.md</code> files from each workspace's parent directories (up to the filesystem root). Files are emitted outermost parent first, then descending toward the workspace's own <code>AGENTS.md</code>, and duplicates across overlapping workspaces are skipped. The flag is disabled by default.</p>
 <p>You can ask ECA to create/update this file via <code>/init</code> command.
 you can check/debug what goes to final prompt with <code>/prompt-show</code> as well.</p>
+<h3 id="images">Images<a class="headerlink" href="#images" title="Permanent link">#</a></h3>
+<p>Models can answer with images, which clients show in the chat. They stay in the chat history, so with most providers a model that takes images sees them again on the next requests and you can iterate ("now make it blue"). They come from:</p>
+<ul>
+<li><strong>OpenAI's image generation tool</strong>, which the <code>openai</code> provider (API key or ChatGPT login) gives the models that support it: <code>gpt-4.1</code>, <code>gpt-5</code> and newer, <code>o3</code>, not the Codex ones.</li>
+<li><strong>Models that output images</strong> themselves, like Gemini's image models (Nano Banana) through OpenRouter or another <code>openai-chat</code> gateway: ECA asks them for images when models.dev lists image output for them, or when their config sets <code>imageOutput: true</code> (see <a href="../config/models/#custom-providers">custom providers</a>).</li>
+<li><strong>MCP tools</strong> that return images, e.g. an image-generation MCP server, with any model.</li>
+</ul>
+<p>The model can't write an image it generated to a file itself: save it from your editor (e.g. the <code>save</code> action above images in eca-emacs), or use an MCP tool that writes the files.</p>
+<div class="admonition warning">
+<p class="admonition-title">Gemini image models on Google's endpoint</p>
+<p>Google's OpenAI-compatible endpoint, which the <code>google</code> provider uses, fails to return what its image models generate: it answers <code>Unhandled generated data mime type</code>. Use these models through OpenRouter or another gateway.</p>
+</div>
 <h3 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">#</a></h3>
 <p><img alt="" src="../images/features/commands.png" /></p>
 <p>Eca supports commands that usually are triggered via shash (<code>/</code>) in the chat, completing in the chat will show the known commands which include ECA commands, MCP prompts and resources.</p>
@@ -1875,7 +1905,7 @@ you can check/debug what goes to final prompt with <code>/prompt-show</code> as 
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 13:22:30 UTC">December 17, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 14:21:06 UTC">December 17, 2026</span>
   </span>
 
     
