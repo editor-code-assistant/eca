@@ -54,6 +54,21 @@
       (is (false? (get-in capabilities ["openai/gpt-5.3-codex" :image-generation?])))
       (is (false? (get-in capabilities ["other/gpt-6.2-sol" :image-generation?]))))))
 
+(deftest image-output-support-test
+  (let [catalog {"google" {"models" {"gemini-nano-banana-2.1" {"modalities" {"input" ["text" "image"]
+                                                                             "output" ["text" "image"]}}
+                                     "gemini-2.5-pro" {"modalities" {"input" ["text" "image"]
+                                                                     "output" ["text"]}}
+                                     "no-modalities" {}}}}
+        capabilities (#'models/all catalog {})]
+    (testing "models.dev output modalities tell the models that answer with images"
+      (is (true? (get-in capabilities ["google/gemini-nano-banana-2.1" :image-output?]))))
+    (testing "text-only and unknown outputs don't"
+      (is (false? (get-in capabilities ["google/gemini-2.5-pro" :image-output?])))
+      (is (false? (get-in capabilities ["google/no-modalities" :image-output?]))))
+    (testing "image output isn't a provider's hosted image-generation tool"
+      (is (false? (get-in capabilities ["google/gemini-nano-banana-2.1" :image-generation?]))))))
+
 (deftest fetch-models-dev-data-test
   (testing "Uses hato with json-string-keys and global client options"
     (let [request* (atom nil)]
@@ -831,6 +846,11 @@
     (is (false? (:image-input? (#'models/config-overrides->capabilities {:imageInput false}))))
     (is (nil? (:image-input? (#'models/config-overrides->capabilities {})))))
 
+  (testing "Declares image output for custom models via :imageOutput"
+    (is (true? (:image-output? (#'models/config-overrides->capabilities {:imageOutput true}))))
+    (is (false? (:image-output? (#'models/config-overrides->capabilities {:imageOutput false}))))
+    (is (nil? (:image-output? (#'models/config-overrides->capabilities {})))))
+
   (testing "Returns empty map for nil/empty config"
     (is (= {} (#'models/config-overrides->capabilities nil)))
     (is (= {} (#'models/config-overrides->capabilities {})))))
@@ -852,6 +872,15 @@
       (is (true? (:image-input? caps))))
     (let [[_ caps] (#'models/build-model-capabilities {} "local" "plain" {})]
       (is (false? (:image-input? caps)))))
+
+  (testing "Custom model declares image output via config; defaults to false; config wins over models.dev"
+    (let [[_ caps] (#'models/build-model-capabilities {} "gateway" "image-model" {:imageOutput true})]
+      (is (true? (:image-output? caps))))
+    (let [[_ caps] (#'models/build-model-capabilities {} "gateway" "plain" {})]
+      (is (false? (:image-output? caps))))
+    (let [[_ caps] (#'models/build-model-capabilities {"google/m" {:image-output? true}}
+                                                      "google" "m" {:imageOutput false})]
+      (is (false? (:image-output? caps)))))
 
   (testing "Unknown model gains a context limit and max-output from config override"
     (let [[full caps] (#'models/build-model-capabilities

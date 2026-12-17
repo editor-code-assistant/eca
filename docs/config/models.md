@@ -519,6 +519,7 @@ Schema:
 | `models <model> modelName`        | string  | Override model name, useful to have multiple models with different configs and names that use same LLM model | No       |
 | `models <model> reasoningHistory` | string  | Controls reasoning in conversation history: `"all"` (default), `"turn"`, or `"off"`                          | No       |
 | `models <model> imageInput`       | boolean | Override whether the model accepts image input (vision); useful when models.dev does not know the model       | No       |
+| `models <model> imageOutput`      | boolean | Override whether the model outputs images itself, which `openai-chat` providers are then asked for (see [Images](../features.md#images)); useful when models.dev does not know the model | No       |
 | `models <model> limit`            | map     | Override token limits `{ context, output }` (overrides models.dev); useful for local models or to cap a known model's context window | No       |
 | `models <model> cost`             | map     | Override pricing `{ input, output, cacheRead, cacheWrite }`, per 1M tokens (overrides models.dev)            | No       |
 | `cacheRetention`                  | string  | Prompt cache retention for Anthropic: `"short"` (5-min, default) or `"long"` (1-hour, higher write cost). Only applies to direct Anthropic API. | No       |
@@ -745,7 +746,7 @@ Notes:
 
 ### Retry Policy and Rules
 
-ECA automatically retries requests on common transient errors (429 and any 5xx server error, like 500, 503, 504, 520 or 529, as the OpenAI and Anthropic SDKs do), provider overload errors, and premature stream termination. The provider-level `retry` object controls the retry budget and exponential backoff for both normal chats and sub-agents:
+ECA automatically retries requests on common transient errors (429 and any 5xx server error, like 500, 503, 504, 520 or 529, as the OpenAI and Anthropic SDKs do), provider overload errors, and premature stream termination. An error a provider reports inside the stream, after its 200 status (like OpenRouter's mid-stream errors), counts as the same HTTP error. The provider-level `retry` object controls the retry budget and exponential backoff for both normal chats and sub-agents:
 
 | Option | Default | Description |
 |--------|---------|-------------|

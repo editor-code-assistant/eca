@@ -447,7 +447,10 @@
   (doseq [[label chunk expected-messages]
           [["buffered partial text" {:choices [{:index 0 :delta {:content "par"}}]} [{:type :text :text "par"}]]
            ["reasoning" {:choices [{:index 0 :delta {:reasoning_content "thinking"}}]} []]
-           ["nameless tool-call delta" {:choices [{:index 0 :delta {:tool_calls [{:index 0 :function {:arguments "{"}}]}}]} []]]]
+           ["nameless tool-call delta" {:choices [{:index 0 :delta {:tool_calls [{:index 0 :function {:arguments "{"}}]}}]} []]
+           ["generated image"
+            {:choices [{:index 0 :delta {:images [{:type "image_url" :image_url {:url "data:image/png;base64,AAAA"}}]}}]}
+            [{:type :image :media-type "image/png" :base64 "AAAA"}]]]]
     (testing label
       (let [failure (javax.net.ssl.SSLException. "bad_record_mac")
             {:keys [requests tools-called messages errors retries sleeps]}
@@ -534,6 +537,240 @@
     (is (zero? tools-called))
     (is (= 1 (count retries)))
     (is (= 1 (count errors)))))
+
+(defn ^:private stream-scenario!
+  "Streams the SSE text `body` once through chat-completion!: what its
+   callbacks got."
+  [body]
+  (let [messages* (atom [])
+        errors* (atom [])
+        tools-called* (atom 0)]
+    (with-redefs [http/post (fn [_url _opts] {:status 200 :body (input-stream body)})]
+      (m.openai-chat/chat-completion!
+       {:model "test-model" :api-key "fake-key" :api-url "http://localhost:1"
+        :user-messages [{:role "user" :content "hello"}]}
+       {:on-message-received #(swap! messages* conj %)
+        :on-error #(swap! errors* conj %)
+        :on-prepare-tool-call (fn [_])
+        :on-tools-called (fn [_] (swap! tools-called* inc) nil)
+        :on-reason (fn [_])
+        :on-usage-updated (fn [_])}))
+    {:messages @messages* :errors @errors* :tools-called @tools-called*}))
+
+(defn ^:private streamed-text [messages]
+  (apply str (keep :text messages)))
+
+(deftest response-error-test
+  (testing "chunks without a real error"
+    (is (nil? (#'m.openai-chat/response-error {:error nil :choices [{:delta {:content "hi"} :finish_reason "stop"}]})))
+    (is (nil? (#'m.openai-chat/response-error {:error {} :choices [{:delta {:content "hi"} :error nil}]})))
+    (is (nil? (#'m.openai-chat/response-error {:error "" :choices []})))
+    (is (nil? (#'m.openai-chat/response-error [{:choices [{:delta {:content "hi"}}]}]))))
+  (testing "errors"
+    (is (= {:code 502 :message "down"}
+           (#'m.openai-chat/response-error {:error {:code 502 :message "down"}
+                                            :choices [{:delta {:content ""} :finish_reason "error"}]})))
+    (is (= {:message "Internal server error"}
+           (#'m.openai-chat/response-error {:error "Internal server error"})))
+    (is (= {:code 400 :status "INVALID_ARGUMENT"}
+           (#'m.openai-chat/response-error [{:error {:code 400 :status "INVALID_ARGUMENT"}}])))
+    (is (= {:code "server_error" :message "down"}
+           (#'m.openai-chat/response-error {:choices [{:error {:code "server_error" :message "down"} :finish_reason "error"}]})))
+    (is (match? {:message #"finish_reason \"error\""}
+                (#'m.openai-chat/response-error {:choices [{:delta {} :finish_reason "error"}]})))))
+
+(deftest chat-completion-stream-error-test
+  (doseq [[label body expected-error]
+          [["OpenRouter: a chunk with a top-level error and finish_reason error"
+            (str (sse [{:choices [{:index 0 :delta {:content "Partial answ"}}]}
+                       {:error {:code 502 :message "Provider disconnected"}
+                        :choices [{:index 0 :delta {:content ""} :finish_reason "error"}]}])
+                 "data: [DONE]\n\n")
+            {:status 502
+             :message "LLM response error (502): Provider disconnected"
+             :body (json/generate-string {:code 502 :message "Provider disconnected"})}]
+           ["Google: an array of errors"
+            (sse [{:choices [{:index 0 :delta {:content "Partial answ"}}]}
+                  [{:error {:code 400
+                            :message "Unhandled generated data mime type: image/jpeg"
+                            :status "INVALID_ARGUMENT"}}]])
+            {:status 400
+             :message "LLM response error (400 INVALID_ARGUMENT): Unhandled generated data mime type: image/jpeg"}]
+           ["a string code that isn't an HTTP status"
+            (sse [{:choices [{:index 0 :delta {:content "Partial answ"}}]}
+                  {:error {:code "server_error" :message "Provider disconnected"}}])
+            {:status m/absent
+             :message "LLM response error (server_error): Provider disconnected"}]
+           ["a choice failing without an error object"
+            (sse [{:choices [{:index 0 :delta {:content "Partial answ"}}]}
+                  {:choices [{:index 0 :delta {} :finish_reason "error"}]}])
+            {:status m/absent
+             :message "LLM response error: the provider ended the response with finish_reason \"error\""}]]]
+    (testing label
+      (let [{:keys [messages errors tools-called]} (stream-scenario! body)]
+        (is (= "Partial answ" (streamed-text messages)) "the text before the error is kept")
+        (is (not-any? #(= :finish (:type %)) messages) "the response doesn't finish as if complete")
+        (is (zero? tools-called))
+        (is (match? [expected-error] errors))))))
+
+(deftest chat-completion-stream-without-finish-reason-test
+  (testing "a stream closing after text but before its finish_reason stopped prematurely"
+    (let [{:keys [messages errors]} (stream-scenario! (sse [{:choices [{:index 0 :delta {:content "Here is the icon:"}}]}]))]
+      (is (= "Here is the icon:" (streamed-text messages)))
+      (is (not-any? #(= :finish (:type %)) messages))
+      (is (match? [{:error/type :premature-stop}] errors))))
+  (testing "so did an empty one"
+    (let [{:keys [messages errors]} (stream-scenario! "data: [DONE]\n\n")]
+      (is (empty? messages))
+      (is (match? [{:error/type :premature-stop}] errors))))
+  (testing "streamed tool calls still run without a finish_reason"
+    (let [{:keys [errors tools-called]} (stream-scenario! (sse [(first tool-chunks)]))]
+      (is (= 1 tools-called))
+      (is (empty? errors)))))
+
+(deftest initial-request-stream-error-retry-test
+  (testing "an in-stream 429 before any output is retried like an HTTP 429"
+    (let [{:keys [requests tools-called errors retries messages]}
+          (post-tool-scenario! {:initial-response (fn [_ _]
+                                                    {:status 200
+                                                     :body (input-stream
+                                                            (sse [{:error {:code 429 :message "Rate limit exceeded"}
+                                                                   :choices [{:index 0 :delta {:content ""} :finish_reason "error"}]}]))})
+                                :child-response (fn [_ respond] (respond final-chunks))})]
+      (is (= 2 (count requests)))
+      (is (zero? tools-called))
+      (is (= [:rate-limited] (mapv #(get-in % [:classified :error/type]) retries)))
+      (is (empty? errors))
+      (is (= final-messages messages))))
+  (testing "an empty stream is sent again"
+    (let [{:keys [requests errors retries messages]}
+          (post-tool-scenario! {:initial-response (fn [_ _] {:status 200 :body (input-stream "data: [DONE]\n\n")})
+                                :child-response (fn [_ respond] (respond final-chunks))})]
+      (is (= 2 (count requests)))
+      (is (= [:premature-stop] (mapv #(get-in % [:classified :error/type]) retries)))
+      (is (empty? errors))
+      (is (= final-messages messages)))))
+
+(defn ^:private collapse-text
+  "`messages` with consecutive text messages joined, which the think-tag
+   buffering splits anywhere."
+  [messages]
+  (reduce (fn [acc {:keys [type text] :as msg}]
+            (if (and (= :text type) (= :text (:type (peek acc))))
+              (conj (pop acc) (update (peek acc) :text str text))
+              (conj acc msg)))
+          []
+          messages))
+
+(defn ^:private image-url-part [url]
+  {:type "image_url" :image_url {:url url}})
+
+(deftest chat-request-image-output-modalities-test
+  (let [requests* (atom [])]
+    (with-client-proxied {}
+      (fn handler [req]
+        (swap! requests* conj req)
+        {:status 200
+         :body {:choices [{:message {:content "ok"} :finish_reason "stop"}]}})
+      (let [base-opts {:model "image-model"
+                       :user-messages [{:role "user" :content "draw"}]
+                       :api-key "fake-key"
+                       :api-url "http://localhost:1"}]
+        (m.openai-chat/chat-completion! (assoc base-opts :image-output? true) nil)
+        (m.openai-chat/chat-completion! base-opts nil)
+        (m.openai-chat/chat-completion! (assoc base-opts :image-output? true :extra-payload {:modalities ["image"]}) nil)
+        (m.openai-chat/chat-completion! (assoc base-opts :image-output? true :extra-payload {:modalities nil}) nil)))
+    (testing "models that output images are asked for them"
+      (is (= ["text" "image"] (get-in @requests* [0 :body :modalities]))))
+    (testing "other models aren't"
+      (is (not (contains? (get-in @requests* [1 :body]) :modalities))))
+    (testing "extraPayload changes or removes it"
+      (is (= ["image"] (get-in @requests* [2 :body :modalities])))
+      (is (not (contains? (get-in @requests* [3 :body]) :modalities))))))
+
+(deftest chat-completion-stream-images-test
+  (testing "streamed images (OpenRouter's delta.images) come in order with the text"
+    (let [{:keys [messages errors]}
+          (stream-scenario!
+           (str (sse [{:choices [{:index 0 :delta {:content "Here is the icon:"}}]}
+                      {:choices [{:index 0 :delta {:images [(image-url-part "data:image/png;base64,iVBORw0KGgo=")]}}]}
+                      {:choices [{:index 0 :delta {:content " Enjoy!"}}]}
+                      {:choices [{:index 0 :delta {} :finish_reason "stop"}]}])
+                "data: [DONE]\n\n"))]
+      (is (empty? errors))
+      (is (= [{:type :text :text "Here is the icon:"}
+              {:type :image :media-type "image/png" :base64 "iVBORw0KGgo="}
+              {:type :text :text " Enjoy!"}
+              {:type :finish :finish-reason "stop"}]
+             (collapse-text messages)))))
+  (testing "a chunk can hold several images; URLs that aren't base64 data URLs are skipped"
+    (let [{:keys [messages errors]}
+          (stream-scenario!
+           (sse [{:choices [{:index 0 :delta {:images [(image-url-part "data:image/jpeg;base64,/9j/4AAQ")
+                                                       (image-url-part "https://cdn.test/image.png")
+                                                       {:type "image_url" :image_url "data:image/webp;foo=bar;base64,UklGR"}
+                                                       (image-url-part "data:image/png,not-base64")]}}]}
+                 {:choices [{:index 0 :delta {} :finish_reason "stop"}]}]))]
+      (is (empty? errors))
+      (is (= [{:type :image :media-type "image/jpeg" :base64 "/9j/4AAQ"}
+              {:type :image :media-type "image/webp" :base64 "UklGR"}
+              {:type :finish :finish-reason "stop"}]
+             messages)))))
+
+(deftest non-stream-images-test
+  (testing "a non-streamed response's images reach the chat after its text"
+    (let [messages* (atom [])]
+      (with-redefs [http/post (fn [_url opts]
+                                (is (= ["text" "image"] (:modalities (json/parse-string (:body opts) true))))
+                                {:status 200
+                                 :body {:choices [{:message {:content "Here:"
+                                                             :images [(image-url-part "data:image/png;base64,AAAA")]}
+                                                   :finish_reason "stop"}]}})]
+        (llm-api/sync-or-async-prompt!
+         {:provider "custom"
+          :model "image-model"
+          :model-capabilities {:image-output? true}
+          :instructions "test"
+          :user-messages [{:role "user" :content [{:type :text :text "draw"}]}]
+          :past-messages []
+          :config {:providers {"custom" {:api "openai-chat"
+                                         :url "http://test.invalid"
+                                         :models {"image-model" {:extraPayload {:stream false}}}}}}
+          :provider-auth {:api-key "test-key"}
+          :on-message-received #(swap! messages* conj %)}))
+      (is (= [{:type :text :text "Here:"}
+              {:type :image :media-type "image/png" :base64 "AAAA"}
+              {:type :finish :finish-reason "stop"}]
+             @messages*)))))
+
+(deftest normalize-messages-generated-image-test
+  (let [history [{:role "user" :content [{:type :text :text "draw a cat"}]}
+                 {:role "image_generation_call" :content {:media-type "image/jpeg" :base64 "AAAA"}}
+                 {:role "assistant" :content [{:type :text :text "Here is your cat"}]}
+                 {:role "user" :content [{:type :text :text "make it blue"}]}]]
+    (testing "a generated image goes back as a user image when the model takes images"
+      (is (= [{:role "user" :content "draw a cat"}
+              {:role "user" :content [(image-url-part "data:image/jpeg;base64,AAAA")]}
+              {:role "assistant" :content "Here is your cat"}
+              {:role "user" :content "make it blue"}]
+             (#'m.openai-chat/normalize-messages history true thinking-start-tag thinking-end-tag))))
+    (testing "and is dropped otherwise"
+      (is (= [{:role "user" :content "draw a cat"}
+              {:role "assistant" :content "Here is your cat"}
+              {:role "user" :content "make it blue"}]
+             (#'m.openai-chat/normalize-messages history false thinking-start-tag thinking-end-tag))))))
+
+(deftest non-stream-error-body-test
+  (testing "a 200 body carrying only an error is an error, not an empty answer"
+    (with-redefs [http/post (fn [_url _opts]
+                              {:status 200
+                               :body {:error {:code 429 :message "Rate limit exceeded"}}})]
+      (is (match? {:error {:status 429
+                           :message "LLM response error (429): Rate limit exceeded"}}
+                  (m.openai-chat/chat-completion!
+                   {:model "test-model" :api-key "fake-key" :api-url "http://localhost:1"
+                    :user-messages [{:role "user" :content "hello"}]}
+                   nil))))))
 
 (deftest normalize-messages-test
   (testing "With tool_call history - assistant text and tool calls are merged"

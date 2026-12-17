@@ -29,6 +29,7 @@
                             :tools :boolean
                             :reason? :boolean
                             :image-input? :boolean
+                            :image-output? :boolean
                             :max-output-tokens :number
                             :model-name :string ;; real model name used for requests
                             :limit {:context :number :output :number}

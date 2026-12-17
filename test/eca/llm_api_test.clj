@@ -367,9 +367,9 @@
                                          :key "k"
                                          :models {"gemini-x" {:extraPayload {:temperature 0.2}}}}}}
           :sync? true}))
-      (is (= #{:model :instructions :user-messages :max-output-tokens :reason? :supports-image? :past-messages
-               :tools :think-tag-start :think-tag-end :reasoning-history :extra-payload :extra-headers :api-url
-               :api-key :cancelled? :stream-idle-timeout-seconds}
+      (is (= #{:model :instructions :user-messages :max-output-tokens :reason? :supports-image? :image-output?
+               :past-messages :tools :think-tag-start :think-tag-end :reasoning-history :extra-payload :extra-headers
+               :api-url :api-key :cancelled? :stream-idle-timeout-seconds}
              (set (keys @captured*))))
       (is (match? {:model "gemini-x"
                    :reason? true
@@ -604,6 +604,27 @@
 
     (testing "Mistral models on gateways keep the default reasoning_content replay"
       (is (nil? (:dialect (prompt-with "openrouter" "mistralai/mistral-large-4")))))))
+
+(deftest prompt-passes-image-output-to-openai-chat-test
+  (let [prompt-with (fn [provider image-output?]
+                      (let [captured* (atom nil)]
+                        (with-redefs [m.openai-chat/chat-completion!
+                                      (fn [opts _callbacks] (reset! captured* opts) :ok)]
+                          (#'eca.llm-api/prompt!
+                           {:provider provider
+                            :model "gemini-image"
+                            :model-capabilities {:image-output? image-output?}
+                            :user-messages [{:role "user" :content [{:type :text :text "draw"}]}]
+                            :provider-auth {:api-key "k"}
+                            :config {:providers {"gateway" {:api "openai-chat" :url "https://gateway.test/v1" :key "k"}
+                                                 "google" {:api "openai-chat" :url "https://google.test/v1beta/openai" :key "k"}}}
+                            :sync? false}))
+                        @captured*))]
+    (testing "a custom openai-chat provider gets the model's image output"
+      (is (true? (:image-output? (prompt-with "gateway" true))))
+      (is (false? (:image-output? (prompt-with "gateway" false)))))
+    (testing "Google's own request options keep it"
+      (is (true? (:image-output? (prompt-with "google" true)))))))
 
 (deftest prompt-passes-image-generation-to-openai-handler-test
   (testing "openai branch forwards :image-generation true to create-response! when capability is on"

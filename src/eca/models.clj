@@ -163,6 +163,9 @@
                           (assoc-some
                            {:reason? (get model-config "reasoning")
                             :image-input? (contains? (set (get-in model-config ["modalities" "input"])) "image")
+                            ;; the model answers with images itself (e.g. Gemini image models),
+                            ;; unlike `:image-generation?`, a provider's hosted tool
+                            :image-output? (contains? (set (get-in model-config ["modalities" "output"])) "image")
                             ;; TODO how to check for web-search mode dynamically,
                             ;; maybe fixed after web-search toolcall is implemented
                             :web-search (contains? (:web-search capabilities) model)
@@ -499,6 +502,7 @@
                 ;; the provider adapter that discovered it.
                 :provider-data (not-empty (:discovered-provider-data model-config))
                 :image-input? (:imageInput model-config)
+                :image-output? (:imageOutput model-config)
                 :limit (not-empty limit-overrides)
                 :max-output-tokens output-override
                 :input-token-cost (cost-per-1m->per-token (:input cost))
@@ -550,7 +554,8 @@
                                 :web-search false
                                 :mid-conversation-system? false
                                 :image-generation? false
-                                :image-input? false})
+                                :image-input? false
+                                :image-output? false})
          model-capabilities (-> (merge-capabilities base-capabilities
                                                     (config-overrides->capabilities model-config))
                                 (assoc :model-name real-model-name))]

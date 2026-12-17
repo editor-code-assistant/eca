@@ -292,12 +292,53 @@
                                  :task "find files"
                                  :activity "exploring"}))))
 
+(def tiny-png-base64
+  "A 1x1 PNG, the image the image-output case answers with."
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+
+(defn ^:private image-output-0
+  "OpenRouter's shape for a model that outputs images: its text, then the
+   image in its own delta.images chunk."
+  [ch]
+  (send-sse! ch {:choices [{:delta {:content "Here is the icon:"}}]})
+  (send-sse! ch {:choices [{:delta {:images [{:type "image_url"
+                                              :image_url {:url (str "data:image/png;base64," tiny-png-base64)}}]}}]})
+  (send-usage! ch {:prompt_tokens 10 :completion_tokens 20})
+  (send-sse! ch {:choices [{:delta {} :finish_reason "stop"}]})
+  (hk/close ch))
+
+(defn ^:private stream-error-0
+  "A failure after the 200 status, as OpenRouter reports one: a chunk with an
+   error and finish_reason \"error\"."
+  [ch]
+  (send-sse! ch {:choices [{:delta {:content "Here is the icon:"}}]})
+  (send-sse! ch {:error {:code 400 :message "Unhandled generated data mime type: image/jpeg"}
+                 :choices [{:delta {:content ""} :finish_reason "error"}]})
+  (hk/close ch))
+
+(defn ^:private continuation-request?
+  "Whether the last user message is ECA's request to go on with a response
+   that was cut."
+  [messages]
+  (let [last-user (last (filter #(= "user" (:role %)) messages))]
+    (string/includes? (content-text (:content last-user)) "interrupted mid-stream")))
+
+(defn ^:private premature-stop-0
+  "The stream closes before its finish_reason chunk; the continuation ECA
+   asks for then finishes."
+  [ch messages]
+  (if (continuation-request? messages)
+    (send-text-response! ch "Done")
+    (do
+      (send-sse! ch {:choices [{:delta {:content "Here is the icon:"}}]})
+      (hk/close ch))))
+
 (defn handle-openai-chat [req]
   ;; Capture and normalize the request body for assertions in tests
   (let [body (some-> (slurp (:body req)) (json/parse-string true))
         messages (:messages body)
         normalized (messages->normalized-input messages)
-        normalized-body (merge normalized (select-keys body [:tools]))
+        normalized-body (merge normalized (select-keys body [:tools :modalities]))
         include-usage? (boolean (get-in body [:stream_options :include_usage]))]
     (if (subagent-follow-up-bad-gateway? messages)
       bad-gateway-response
@@ -332,6 +373,10 @@
                              :subagent-bad-gateway-0 (subagent-bad-gateway-0 ch messages)
                              :thinking-loop-once (thinking-loop-once ch messages)
                              :subagent-thinking-loop-0 (subagent-thinking-loop-0 ch messages)
+                             :image-output-0 (image-output-0 ch)
+                             :image-output-1 (send-text-response! ch "Done")
+                             :stream-error-0 (stream-error-0 ch)
+                             :premature-stop-0 (premature-stop-0 ch messages)
                              ;; default fallback
                              (do
                                (send-sse! ch {:choices [{:delta {:content "hello"}}]})
