@@ -248,6 +248,24 @@
       (finally
         (fs/delete-tree dir)))))
 
+(deftest write-file-preview-test
+  (let [{:keys [summary-fn details-before-fn]} (get m.filesystem/definitions "write_file")
+        dir (fs/create-temp-dir)
+        path (str (fs/path dir "example.txt"))
+        args {"path" path "content" "keep\nnew\n"}]
+    (try
+      (testing "A new file shows all lines as added"
+        (is (= "Creating" (summary-fn {:args args})))
+        (is (match? {:linesAdded 2 :linesRemoved 0 :diff #"\+keep\r?\n\+new"}
+                    (details-before-fn {} args))))
+      (testing "An overwrite shows only the changes to the existing file"
+        (spit path "keep\nold\n")
+        (is (= "Overwriting" (summary-fn {:args args})))
+        (is (match? {:linesAdded 1 :linesRemoved 1 :diff #"-old\r?\n\+new"}
+                    (details-before-fn {} args))))
+      (finally
+        (fs/delete-tree dir)))))
+
 (deftest write-file-test
   (testing "Approval required outside workspace"
     (let [require-approval-fn (get-in m.filesystem/definitions ["write_file" :require-approval-fn])

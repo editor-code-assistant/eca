@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `write_file` now labels overwrites as `Overwriting` and shows a diff against the existing file instead of marking every line as new.
+
 ## 0.181.0
 
 - Honor `reasoningHistory` in `openai-chat`, preserve non-string `httpClient` options and correct the `httpClient` schema.
