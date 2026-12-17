@@ -676,7 +676,7 @@
   [_opts {:keys [model flat-instructions user-messages max-output-tokens reason? supports-image? past-messages
                  tools web-search image-generation extra-payload extra-headers reasoning-history api-url api-key
                  provider-auth model-capabilities api subagent? prompt-cache-key cancelled?
-                 stream-idle-timeout-seconds]
+                 response-headers-timeout-seconds stream-idle-timeout-seconds]
           :as request}]
   (when (nil? (:api model-capabilities))
     ;; the tag of the request's other logs
@@ -713,6 +713,7 @@
                    :api-key api-key
                    :prompt-cache-key prompt-cache-key
                    :cancelled? cancelled?
+                   :response-headers-timeout-seconds response-headers-timeout-seconds
                    :stream-idle-timeout-seconds stream-idle-timeout-seconds}]
     (case api
       :openai-responses

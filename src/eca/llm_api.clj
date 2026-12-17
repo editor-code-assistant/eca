@@ -245,6 +245,7 @@
         max-output-tokens (:max-output-tokens model-capabilities)
         provider-config (get-in config [:providers provider])
         stream-idle-timeout-seconds (some :streamIdleTimeoutSeconds [provider-config config])
+        response-headers-timeout-seconds (some :responseHeadersTimeoutSeconds [provider-config config])
         model-config (get-in provider-config [:models model])
         model-config (update model-config :variants #(config/effective-model-variants config provider model model-capabilities %))
         {:keys [handler] :as api-handler} (provider->api-handler provider model model-capabilities config)
@@ -291,6 +292,7 @@
               :api-key api-key
               :cancelled? cancelled?
               :cache-retention (:cacheRetention provider-config)
+              :response-headers-timeout-seconds response-headers-timeout-seconds
               :stream-idle-timeout-seconds stream-idle-timeout-seconds}
         request-opts (:request-opts (llm-util/provider-declaration config base-provider))
         callbacks (when-not sync?
@@ -336,6 +338,7 @@
                                      :subagent? subagent?
                                      :prompt-cache-key prompt-cache-key
                                      :cancelled? cancelled?
+                                     :response-headers-timeout-seconds response-headers-timeout-seconds
                                      :stream-idle-timeout-seconds stream-idle-timeout-seconds})
                  callbacks)
 

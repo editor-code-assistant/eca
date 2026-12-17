@@ -3,6 +3,7 @@
   (:require
    [eca.logger :as logger]
    [eca.network :as network]
+   [hato.middleware :as middleware]
    [hato.multipart :as multipart])
   (:import
    [java.io InputStream IOException]
@@ -12,7 +13,8 @@
     Proxy$Type
     ProxySelector
     URI]
-   [java.util.concurrent Executors]))
+   [java.util.concurrent CompletableFuture ExecutionException Executors Future]
+   [java.util.function Function]))
 
 (set! *warn-on-reflection* true)
 
@@ -108,6 +110,65 @@
   Request-specific headers take precedence over defaults."
   [headers]
   (merge {"x-llm-application-name" "eca"} headers))
+
+(defn ^:private check-cancelled! [cancelled?]
+  (when (and cancelled? (cancelled?))
+    (throw (ex-info "Stream cancelled" {:silent? true}))))
+
+(defn ^:private close-body! [body]
+  (when (instance? InputStream body)
+    (try (.close ^InputStream body) (catch IOException _))))
+
+(defn ^:private await-stream
+  [client req body* cancelled? timeout-seconds]
+  (check-cancelled! cancelled?)
+  (let [timeout-ns (when (pos? timeout-seconds) (*' 1000000000 timeout-seconds))
+        start (System/nanoTime)
+        ^Future pending (client (assoc req :async? true) identity #(throw %))]
+    (try
+      (loop []
+        (let [response (deref pending 500 nil)]
+          (check-cancelled! cancelled?)
+          (cond
+            response response
+
+            ;; Only a request without headers can time out.
+            (and timeout-ns (>= (- (System/nanoTime) start) timeout-ns)
+                 (compare-and-set! body* nil ::aborted))
+            (throw (ex-info (format "No response headers within %d seconds (responseHeadersTimeoutSeconds)." timeout-seconds)
+                            {:error/type :response-headers-timeout}))
+
+            :else (recur))))
+      (catch Exception e
+        (let [[body] (reset-vals! body* ::aborted)]
+          (.cancel pending true)
+          (close-body! body))
+        (check-cancelled! cancelled?)
+        (throw (if (instance? ExecutionException e) (ex-cause e) e))))))
+
+(defn stream-middleware
+  "Keep Hato's synchronous interface until the provider's watchdog takes over.
+   Stop closes the raw stream while decoding starts, then the decoded stream."
+  [cancelled? timeout-seconds]
+  ;; Track only the stream Stop must close. After ::aborted, close any late arrival.
+  (let [body* (atom nil)
+        capture! (fn [previous-body {:keys [body] :as response}]
+                   (if (compare-and-set! body* previous-body body)
+                     response
+                     (close-body! body)))
+        capture-body (fn [client]
+                       (fn [req respond raise]
+                         ;; An already completed request can run callbacks inline. Don't
+                         ;; let Hato's gzip decoder block the thread polling for Stop.
+                         (let [^CompletableFuture pending (client req #(capture! nil %) raise)
+                               decode (reify Function
+                                        (apply [_ raw]
+                                          (when raw (capture! (:body raw) (respond raw)))))]
+                           (.thenApplyAsync pending decode ^java.util.concurrent.Executor @shared-executor*))))
+        wait-for-stream (fn [client]
+                          (fn [req]
+                            (await-stream client req body* cancelled? (or timeout-seconds 900))))]
+    (into [capture-body] (concat middleware/default-middleware [wait-for-stream]))))
 
 (defn multipart-request
   "REQUEST, a Hato request map, with its `:multipart` parts encoded into a
