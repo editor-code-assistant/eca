@@ -1,7 +1,6 @@
 (ns eca.modules.tools.git
   "The `:eca/git` module. Run git commands."
   (:require
-   [babashka.process :as p]
    [clojure.string :as string]
    [eca.cache :as cache]
    [eca.features.tools.util :as tools.util]
@@ -27,7 +26,7 @@
   [resource-kwd resource]
   (logger/debug logger-tag "About to destroy resource" {:resource-kwd resource-kwd})
   (case resource-kwd
-    :process (p/destroy-tree resource)
+    :process (shell/destroy-if-running! resource)
     (logger/warn logger-tag "Unknown resource keyword" {:tool-name "eca__git"
                                                         :resource-kwd resource-kwd})))
 

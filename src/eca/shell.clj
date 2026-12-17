@@ -7,11 +7,37 @@
    [clojure.string :as string]
    [eca.logger :as logger]
    [eca.modules.events :as events]
-   [eca.shared :as shared]))
+   [eca.shared :as shared])
+  (:import
+   [java.io ByteArrayOutputStream InputStream OutputStream]
+   [java.util.concurrent TimeUnit]))
 
 (set! *warn-on-reflection* true)
 
 (def ^:private logger-tag "[SHELL]")
+
+(defn ^:private capture-output [^Process process ^InputStream stream cancelled?]
+  ;; A descendant can inherit the pipe. Read only available bytes, taking one
+  ;; last snapshot after the shell exits instead of blocking on EOF.
+  (future
+    (with-open [in stream]
+      (let [out (ByteArrayOutputStream.)]
+        (loop [buf (byte-array 8192) wait-us 100]
+          (let [running? (.isAlive process)
+                n (.available in)
+                buf (if (> n (alength buf)) (byte-array n) buf)]
+            (when (pos? n)
+              (.write out buf 0 (.readNBytes in buf 0 n)))
+            (when running?
+              (if @cancelled?
+                ;; Drain cleanup output without retaining it or polling a closed pipe.
+                (.transferTo in (OutputStream/nullOutputStream))
+                (do
+                  (when (zero? n)
+                    (.waitFor process wait-us TimeUnit/MICROSECONDS))
+                  ;; Keep up with bursts, but poll less often when idle.
+                  (recur buf (if (pos? n) 100 (min 10000 (* 2 wait-us)))))))))
+        (.toString out "UTF-8")))))
 
 (defn start-shell-process!
   "Start a shell process, returning the process object for deref/management.
@@ -50,19 +76,39 @@
                   ["bash" file]
 
                   :else
-                  ["bash" "-c" script])))]
-    (p/process (cond-> {:cmd cmd
-                        :dir cwd
-                        :out out-mode
-                        :err out-mode
-                        :continue true
-                        :extra-env (merge
-                                    (into {} (map (fn [[k v]] [(name k) (str v)])) env)
-                                    (shared/assoc-some
-                                     {"ECA_EXECUTABLE" @shared/eca-executable*
-                                      "ECA_AGENT" "1"}
-                                     "ECA_CHAT_ID" chat-id))}
-                 input (assoc :in input)))))
+                  ["bash" "-c" script])))
+        proc (p/process (cond-> {:cmd cmd
+                                :dir cwd
+                                :extra-env (merge
+                                            (into {} (map (fn [[k v]] [(name k) (str v)])) env)
+                                            (shared/assoc-some
+                                             {"ECA_EXECUTABLE" @shared/eca-executable*
+                                              "ECA_AGENT" "1"}
+                                             "ECA_CHAT_ID" chat-id))}
+                         input (assoc :in input)))]
+    (if (= :stream out-mode)
+      proc
+      (let [cancelled? (volatile! false)]
+        (assoc proc
+               ::cancelled? cancelled?
+               :out (capture-output (:proc proc) (:out proc) cancelled?)
+               :err (capture-output (:proc proc) (:err proc) cancelled?))))))
+
+(defn destroy-if-running! [proc]
+  ;; An exited shell may have deliberately left a detached child running.
+  (when (p/alive? proc)
+    (p/destroy-tree proc)
+    (when-let [cancelled? (::cancelled? proc)]
+      (vreset! cancelled? true))))
+
+(defn run-shell-process!
+  "Run a foreground shell command, returning nil on timeout. Stop the process
+   tree if the wait times out or is interrupted."
+  [opts timeout-ms]
+  (let [proc (start-shell-process! opts)]
+    (try
+      (deref proc timeout-ms nil)
+      (finally (destroy-if-running! proc)))))
 
 (defn ^:private file-command-line
   "The command line that runs the script `file`, as `start-shell-process!`

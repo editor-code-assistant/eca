@@ -9,7 +9,6 @@
    function runs. Once released, this namespace only grows."
   (:require
    [babashka.fs :as fs]
-   [babashka.process :as process]
    [cheshire.core :as json]
    [clojure.string :as string]
    [eca.client-http :as client-http]
@@ -520,17 +519,10 @@
                  input (assoc :input input)
                  (:path shell-config) (assoc :shell-path (:path shell-config))
                  (:args shell-config) (assoc :shell-args (:args shell-config)))
-               (shared/assoc-some {:source :module :timeout-ms timeout-ms} :module (:module-id ctx)))
-         proc (shell/start-shell-process! opts)
-         result (try
-                  (deref proc timeout-ms ::timeout)
-                  (catch InterruptedException e
-                    (process/destroy-tree proc)
-                    (throw e)))]
-     (if (= ::timeout result)
-       (do (process/destroy-tree proc)
-           {:exit nil :out "" :err (str "Timed out after " timeout-ms " ms") :timeout? true})
-       {:exit (:exit result) :out (str (:out result)) :err (str (:err result))}))))
+               (shared/assoc-some {:source :module :timeout-ms timeout-ms} :module (:module-id ctx)))]
+     (if-let [result (shell/run-shell-process! opts timeout-ms)]
+       {:exit (:exit result) :out (str (:out result)) :err (str (:err result))}
+       {:exit nil :out "" :err (str "Timed out after " timeout-ms " ms") :timeout? true}))))
 
 (defn http
   "Sends an HTTP request and waits for the response, `{:status :headers

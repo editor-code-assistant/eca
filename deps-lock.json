@@ -83,14 +83,14 @@
       "hash": "sha256-bqecyaEAFIQbCO6mWRFt0FWMYAkHH14Qas/VaO2UrJc="
     },
     {
-      "mvn-path": "babashka/process/0.6.23/process-0.6.23.jar",
+      "mvn-path": "babashka/process/0.6.27/process-0.6.27.jar",
       "mvn-repo": "https://repo.clojars.org/",
-      "hash": "sha256-iUMqatsqYdPNfc06AyahJOTXFmY4PRpluMIAxtJxz/k="
+      "hash": "sha256-EUN+qyaNoM4U2vNEf0Vt/YcIuHowPEE794FJbwwqj6Y="
     },
     {
-      "mvn-path": "babashka/process/0.6.23/process-0.6.23.pom",
+      "mvn-path": "babashka/process/0.6.27/process-0.6.27.pom",
       "mvn-repo": "https://repo.clojars.org/",
-      "hash": "sha256-6vUM4wt1XXFrLT+H9rFalv5yZ3RC963ACYoRg1n1vKc="
+      "hash": "sha256-y5KK3T8C4dtaDJ4eXKr03y51h09YmDos9sTZYhC6ihk="
     },
     {
       "mvn-path": "borkdude/dynaload/0.3.5/dynaload-0.3.5.jar",
