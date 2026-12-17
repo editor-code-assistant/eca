@@ -285,7 +285,7 @@
 
 (defn ^:private base-chat-request!
   [{:keys [rid extra-headers body url-relative-path api-url api-key on-error on-stream on-response-headers
-           on-usage-updated on-tools-called-wrapper http-client cancelled? stream-idle-timeout-seconds]}]
+           on-usage-updated on-tools-called-wrapper http-client cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   (let [url (join-api-url api-url (or url-relative-path chat-completions-path))
         extra-headers (if (fn? extra-headers)
                         (extra-headers {:body body})
@@ -307,6 +307,8 @@
                                                           :body (json/generate-string body)
                                                           :throw-exceptions? false
                                                           :http-client (client/merge-with-global-http-client http-client)
+                                                          :middleware (when on-stream
+                                                                        (client/stream-middleware cancelled? response-headers-timeout-seconds))
                                                           :as (if on-stream :stream :json)})]
         (when on-response-headers
           (on-response-headers resp-headers))
@@ -351,8 +353,7 @@
                 (on-error (response-error->error-data error resp-headers))
                 (response-body->result body on-tools-called-wrapper))))))
       (catch Exception e
-        (on-error {:exception e
-                   :message (llm-util/connection-error-message e)})))))
+        (on-error (llm-util/request-error e))))))
 
 (defn ^:private replay-blocking-chunk?
   "Whether a streamed chunk makes the current request unsafe to replay.
@@ -753,7 +754,7 @@
   [{:keys [model user-messages instructions temperature api-key api-url url-relative-path
            max-output-tokens past-messages tools extra-payload extra-headers supports-image?
            image-output? think-tag-start think-tag-end reasoning-history dialect http-client
-           cancelled? stream-idle-timeout-seconds]}
+           cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}
    {:keys [on-message-received on-error on-prepare-tool-call on-tools-called on-reason on-usage-updated
            on-response-headers retry-request] :as callbacks}]
   (let [think-tag-start (or think-tag-start "<think>")
@@ -846,6 +847,7 @@
                                                         :api-key (or fresh-api-key api-key)
                                                         :url-relative-path url-relative-path
                                                         :cancelled? cancelled?
+                                                        :response-headers-timeout-seconds response-headers-timeout-seconds
                                                         :stream-idle-timeout-seconds stream-idle-timeout-seconds
                                                         :on-error wrapped-on-error
                                                         :on-response-headers on-response-headers
@@ -977,6 +979,7 @@
       :tool-calls* tool-calls*
       :on-tools-called-wrapper on-tools-called-wrapper
       :cancelled? cancelled?
+      :response-headers-timeout-seconds response-headers-timeout-seconds
       :stream-idle-timeout-seconds stream-idle-timeout-seconds
       :on-error wrapped-on-error
       :on-response-headers on-response-headers

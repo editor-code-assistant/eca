@@ -5,11 +5,14 @@
             [eca.config :as config]
             [eca.logger :as logger]
             [hato.client :as hato]
+            [hato.middleware :as middleware]
             [matcher-combinators.test :refer [match?]])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.io IOException]
            [java.net InetSocketAddress Proxy ProxySelector URI]
-           [java.nio.charset StandardCharsets]))
+           [java.nio.charset StandardCharsets]
+           [java.util.concurrent CompletableFuture]
+           [java.util.zip GZIPOutputStream]))
 
 (set! *warn-on-reflection* true)
 
@@ -277,6 +280,82 @@
                             (.write (.getResponseBody exchange) body))))))
     (.start server)
     server))
+
+(deftest stream-headers-before-gzip-body-test
+  (let [server (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+        headers (promise)
+        release (promise)]
+    (.createContext server "/"
+                    (reify HttpHandler
+                      (handle [_ exchange]
+                        (with-open [^HttpExchange exchange exchange]
+                          (.set (.getResponseHeaders exchange) "Content-Encoding" "gzip")
+                          (.sendResponseHeaders exchange 200 0)
+                          (.flush (.getResponseBody exchange))
+                          (deliver headers true)
+                          (deref release 10000 nil)
+                          (with-open [out (GZIPOutputStream. (.getResponseBody exchange))]
+                            (.write out (.getBytes "ok" StandardCharsets/UTF_8)))))))
+    (.start server)
+    (try
+      (let [url (str "http://127.0.0.1:" (.getPort (.getAddress server)))
+            opts {:as :stream :middleware (client/stream-middleware nil 1)}
+            result (future (with-open [^java.io.InputStream body (:body (hato/post url opts))]
+                             (slurp body)))]
+        (is (true? (deref headers 5000 false)))
+        (is (= :waiting (deref result 1600 :waiting)) "gzip data may arrive after the header deadline")
+        (deliver release true)
+        (is (= "ok" (deref result 5000 :timeout))))
+      (finally
+        (deliver release true)
+        (.stop server 0)))))
+
+(deftest stop-during-gzip-header-test
+  ;; A completed HTTP future can run Hato's response callback on the caller itself.
+  (let [reading (promise)
+        closed (promise)
+        body (proxy [java.io.InputStream] []
+               (read [] (deliver reading true) (deref closed 10000 nil) -1)
+               (close [] (deliver closed true)))
+        response {:status 200 :headers {"content-encoding" "gzip"} :body body}]
+    (with-redefs [hato/request* (fn [_ respond _]
+                                 (CompletableFuture/completedFuture (respond response)))]
+      (try
+        (let [result (future
+                       (try
+                         (hato/post "http://localhost/" {:as :stream
+                                                        :middleware (client/stream-middleware #(realized? reading) 0)})
+                         (catch Exception e (ex-data e))))]
+          (is (true? (deref reading 3000 false)))
+          (is (= {:silent? true} (deref result 2000 :blocked)))
+          (is (realized? closed)))
+        (finally
+          (deliver closed true))))))
+
+(deftest stop-racing-response-test
+  (let [stopped? (atom true)
+        closed? (atom false)
+        body (proxy [java.io.InputStream] [] (close [] (reset! closed? true)))
+        post! #(hato/post "http://localhost/" {:as :stream
+                                              :middleware (client/stream-middleware (fn [] @stopped?) 0)})]
+    (with-redefs [hato/request* (fn [_ respond _]
+                                 (reset! stopped? true)
+                                 (CompletableFuture/completedFuture (respond {:status 200 :body body})))]
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"cancelled" (post!)))
+      (is (false? @closed?) "an already stopped prompt sends no request")
+      (reset! stopped? false)
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"cancelled" (post!)))
+      (is @closed? "Stop closes a response that has already won the race with cancellation"))
+    (testing "Stop also closes the decoder, not just its input"
+      (reset! stopped? false)
+      (reset! closed? false)
+      (with-redefs [hato/request* (fn [_ respond _]
+                                   (CompletableFuture/completedFuture
+                                    (respond {:status 200 :headers {"content-encoding" "gzip"}
+                                              :body (java.io.ByteArrayInputStream. (byte-array 0))})))
+                    middleware/gunzip (fn [_] (reset! stopped? true) body)]
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"cancelled" (post!)))
+        (is @closed?)))))
 
 (deftest no-proxy-loopback-test
   (let [requests (atom [])

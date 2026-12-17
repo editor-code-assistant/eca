@@ -274,6 +274,12 @@
       "markdownDescription": "Timeout in seconds to wait without receiving data before considering a LLM stream stalled. Keepalive pings don't count as data.",
       "default": 300
     },
+    "responseHeadersTimeoutSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Seconds to wait for response headers on each streaming LLM request. Set 0 to disable. Does not limit the stream itself.",
+      "default": 900
+    },
     "connectTimeoutSeconds": {
       "type": "integer",
       "description": "Timeout in seconds to establish outgoing HTTP connections (e.g. to LLM providers). Set 0 to disable. Read from file-based config only (like network settings), not initializationOptions.",
@@ -1006,6 +1012,11 @@
           "default": 60,
           "description": "Maximum total delay before retrying a provider rate limit, including ECA's one-second safety buffer. The delay is derived from retry-after or provider-specific reset data and defaults to a 60-second cap. When the total delay exceeds the cap, ECA gives up retrying and surfaces the reset time in the error.",
           "markdownDescription": "Maximum total delay before retrying a provider rate limit, including ECA's one-second safety buffer. The delay is derived from `retry-after` or provider-specific reset data and defaults to a 60-second cap. When the total delay exceeds the cap, ECA gives up retrying and surfaces the reset time in the error."
+        },
+        "responseHeadersTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Overrides the global responseHeadersTimeoutSeconds for this provider. Set 0 to disable."
         },
         "streamIdleTimeoutSeconds": {
           "type": "integer",

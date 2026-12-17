@@ -61,7 +61,7 @@
       (logger/warn logger-tag "Error getting model:" (ex-message e))
       [])))
 
-(defn ^:private base-chat-request! [{:keys [rid url body on-error on-stream extra-headers cancelled? stream-idle-timeout-seconds]}]
+(defn ^:private base-chat-request! [{:keys [rid url body on-error on-stream extra-headers cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   (let [reason-id (str (random-uuid))
         reasoning?* (atom false)
         response* (atom nil)
@@ -79,6 +79,8 @@
                                     :body (json/generate-string body)
                                     :throw-exceptions? false
                                     :http-client (client/merge-with-global-http-client {})
+                                    :middleware (when on-stream
+                                                  (client/stream-middleware cancelled? response-headers-timeout-seconds))
                                     :as (if on-stream :stream :json)})]
         (if (not= 200 status)
           (let [body-str (if on-stream (slurp body) body)]
@@ -117,8 +119,7 @@
               (reset! response*
                       {:output-text (:content (:message body))})))))
       (catch Exception e
-        (on-error {:exception e
-                   :message (llm-util/connection-error-message e)})))
+        (on-error (llm-util/request-error e))))
     @response*))
 
 (defn ^:private ->tools [tools]
@@ -183,7 +184,7 @@
          messages)))
 
 (defn chat! [{:keys [model user-messages reason? instructions api-url past-messages tools max-output-tokens
-                     extra-headers extra-payload cancelled? stream-idle-timeout-seconds]}
+                     extra-headers extra-payload cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}
              {:keys [on-message-received on-error on-prepare-tool-call on-tools-called
                      on-reason on-usage-updated] :as callbacks}]
   (let [messages (concat
@@ -231,6 +232,7 @@
                                                   :tools (->tools tools))
                                      :extra-headers extra-headers
                                      :cancelled? cancelled?
+                                     :response-headers-timeout-seconds response-headers-timeout-seconds
                                      :stream-idle-timeout-seconds stream-idle-timeout-seconds
                                      :on-error on-error
                                      :on-stream handle-stream})))
@@ -260,6 +262,7 @@
       :body body
       :extra-headers extra-headers
       :cancelled? cancelled?
+      :response-headers-timeout-seconds response-headers-timeout-seconds
       :stream-idle-timeout-seconds stream-idle-timeout-seconds
       :on-error on-error
       :on-stream on-stream-fn})))
@@ -286,7 +289,7 @@
   "A request's options (the declaration's `:request-opts`): no API key, nor
    web search or reasoning history."
   [_opts {:keys [model flat-instructions user-messages max-output-tokens supports-image? past-messages tools
-                 extra-payload extra-headers api-url model-capabilities cancelled? stream-idle-timeout-seconds]}]
+                 extra-payload extra-headers api-url model-capabilities cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   {:api-url api-url
    :reason? (:reason? model-capabilities)
    :supports-image? supports-image?
@@ -299,6 +302,7 @@
    :extra-payload extra-payload
    :extra-headers extra-headers
    :cancelled? cancelled?
+   :response-headers-timeout-seconds response-headers-timeout-seconds
    :stream-idle-timeout-seconds stream-idle-timeout-seconds})
 
 (defn ^:private default-model

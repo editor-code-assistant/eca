@@ -312,7 +312,7 @@
         (case reason
           :cancelled (is (true? (:silent? (ex-data (:exception (first @errors*))))))
           :idle-timeout (is (match? {:idle-timeout? true
-                                     :message "Stream idle timeout: no data received for 300 seconds"}
+                                     :message "Stream idle timeout: no data received for 300 seconds (streamIdleTimeoutSeconds)."}
                                     (first @errors*)))
           (is (= "test read failure" (ex-message (:exception (first @errors*))))))))))
 

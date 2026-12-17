@@ -369,7 +369,7 @@
           :sync? true}))
       (is (= #{:model :instructions :user-messages :max-output-tokens :reason? :supports-image? :image-output?
                :past-messages :tools :think-tag-start :think-tag-end :reasoning-history :extra-payload :extra-headers
-               :api-url :api-key :cancelled? :stream-idle-timeout-seconds}
+               :api-url :api-key :cancelled? :response-headers-timeout-seconds :stream-idle-timeout-seconds}
              (set (keys @captured*))))
       (is (match? {:model "gemini-x"
                    :reason? true
@@ -1152,6 +1152,37 @@
                                               :models {"claude-sonnet-4-6" {:extraPayload {:stream stream}}}}}}
             :provider-auth {:api-key "test-key"}}
            (dissoc overrides :stream))))
+
+(deftest waiting-for-response-headers-test
+  (doseq [stop? [true false]]
+    (testing (if stop? "Stop is silent even when the provider disables the deadline"
+                 "the global deadline is terminal even with a matching retry rule")
+      (with-open [server (doto (java.net.ServerSocket.)
+                           (.bind (java.net.InetSocketAddress. "127.0.0.1" 0))
+                           (.setSoTimeout 5000))]
+        (let [stopped? (atom false)
+              events (atom [])
+              record! #(swap! events conj %)
+              opts (-> (make-prompt-opts {:cancelled? #(deref stopped?)
+                                          :on-error record! :on-retry record!
+                                          :on-response-headers record! :on-message-received record!})
+                       (assoc-in [:config :responseHeadersTimeoutSeconds] 1)
+                       (update-in [:config :providers "anthropic"] merge
+                                  (cond-> {:url (str "http://127.0.0.1:" (.getLocalPort server))
+                                           :retryRules [{:errorPattern "headers"}]
+                                           :retry {:maxRetries 1 :baseDelayMs 0}}
+                                    stop? (assoc :responseHeadersTimeoutSeconds 0))))
+              result (future (llm-api/sync-or-async-prompt! opts) :done)]
+          (with-open [peer (.accept server)]
+            (.setSoTimeout peer 5000)
+            (let [in (.getInputStream peer)]
+              (is (= (int \P) (.read in)) "POST started")
+              (when stop?
+                (is (= :waiting (deref result 1600 :waiting)))
+                (reset! stopped? true))
+              (is (= :done (deref result 3000 :timeout)))
+              (is (pos? (alength (.readAllBytes in))) "the client closes the pending request")))
+          (is (= (if stop? [] [:response-headers-timeout]) (mapv :error/type @events))))))))
 
 (deftest refresh-provider-auth-fn-used-for-initial-and-retry-test
   (testing "refresh-provider-auth-fn supplies a fresh provider-auth on each prompt! call"

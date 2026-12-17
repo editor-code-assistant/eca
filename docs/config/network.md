@@ -49,6 +49,21 @@ When the variable is absent or empty, or no entry matches, the configured proxy
 continues to be used. This bypass list applies to ECA's environment-configured
 Hato proxies; it does not change JVM proxy properties or other HTTP clients.
 
+## Streaming requests
+
+`responseHeadersTimeoutSeconds` limits how long ECA waits for the response headers
+of each streaming LLM request, starting when it sends the request. The default is
+`900` seconds. Set it globally or override it under `providers.<provider>`.
+Set `0` to disable the limit. Stop still cancels a pending request.
+
+This limit does not cover reading the response, running tools or waiting for
+subagents. It does not apply to non-streaming requests. If it expires, ECA
+reports the error without automatically resending the request, since the
+provider may already be processing it.
+
+`connectTimeoutSeconds` limits connection setup. `streamIdleTimeoutSeconds`
+limits gaps in an open stream.
+
 ## Connection and TLS errors
 
 A `Connection closed unexpectedly` message, including TLS record-layer alerts such as
