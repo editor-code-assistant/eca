@@ -3249,9 +3249,9 @@
     (let [{:keys [chat-id]}
           (prompt!
            {:message "Run 3 read-only tool calls simultaneously."}
-           {:all-tools-mock (constantly [{:name "ro_tool_1" :full-name "eca__ro_tool_1" :server {:name "eca"}}
-                                         {:name "ro_tool_2" :full-name "eca__ro_tool_2" :server {:name "eca"}}
-                                         {:name "ro_tool_3" :full-name "eca__ro_tool_3" :server {:name "eca"}}])
+           {:all-tools-mock (constantly [{:name "ro_tool_1" :full-name "eca__ro_tool_1" :server {:name "eca"} :parallel-safe? true}
+                                         {:name "ro_tool_2" :full-name "eca__ro_tool_2" :server {:name "eca"} :parallel-safe? true}
+                                         {:name "ro_tool_3" :full-name "eca__ro_tool_3" :server {:name "eca"} :parallel-safe? true}])
             :api-mock
             (fn [{:keys [on-first-response-received
                          on-message-received
@@ -3353,9 +3353,9 @@
           {:keys [chat-id]}
           (prompt!
            {:message "Run 3 read-only tool calls simultaneously."}
-           {:all-tools-mock (constantly [{:name "ro_tool_1" :full-name "eca__ro_tool_1" :server {:name "eca"}}
-                                         {:name "ro_tool_2" :full-name "eca__ro_tool_2" :server {:name "eca"}}
-                                         {:name "ro_tool_3" :full-name "eca__ro_tool_3" :server {:name "eca"}}])
+           {:all-tools-mock (constantly [{:name "ro_tool_1" :full-name "eca__ro_tool_1" :server {:name "eca"} :parallel-safe? true}
+                                         {:name "ro_tool_2" :full-name "eca__ro_tool_2" :server {:name "eca"} :parallel-safe? true}
+                                         {:name "ro_tool_3" :full-name "eca__ro_tool_3" :server {:name "eca"} :parallel-safe? true}])
             :api-mock
             (fn [{:keys [on-first-response-received
                          on-prepare-tool-call
@@ -5324,8 +5324,7 @@
 (deftest tool-call-approve-remembers-in-chat-session-test
   (let [waiting-tool-call (fn [tool-call]
                             (merge {:status :waiting-approval
-                                    :approved?* (promise)
-                                    :future-cleanup-complete?* (promise)}
+                                    :approved?* (promise)}
                                    tool-call))
         shell-call (waiting-tool-call {:name "shell_command" :full-name "eca__shell_command" :server "eca"
                                        :origin :native :arguments {"command" "git status && rg foo"}})

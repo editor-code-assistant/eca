@@ -94,6 +94,7 @@
 (def definitions
   {"ask_user"
    {:description (tools.util/read-tool-description "ask_user")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"question" {:type "string"
                                           :description "The question to ask the user."}

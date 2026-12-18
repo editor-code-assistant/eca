@@ -628,6 +628,7 @@
 (def definitions
   {"directory_tree"
    {:description (tools.util/read-tool-description "directory_tree")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"path" {:type "string"
                                       :description "The absolute path to the directory."}
@@ -639,6 +640,7 @@
     :summary-fn #'directory-tree-summary}
    "read_file"
    {:description (tools.util/read-tool-description "read_file")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"path" {:type "string"
                                       :description "The absolute path to the file to read."}
@@ -652,6 +654,7 @@
     :summary-fn #'read-file-summary}
    "view_image"
    {:description (tools.util/read-tool-description "view_image")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"path" {:type "string"
                                       :description "The absolute path to the image file (png, jpg, jpeg, gif, webp)."}}
@@ -690,6 +693,7 @@
     :details-before-fn #'edit-file-details-before}
    "preview_file_change"
    {:description (tools.util/read-tool-description "preview_file_change")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"path" {:type "string"
                                       :description "The absolute file path to preview changes for."}
@@ -717,6 +721,7 @@
     :summary-fn #'move-file-summary}
    "grep"
    {:description (tools.util/read-tool-description "grep")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"path" {:type "string"
                                       :description "The absolute path to search in."}

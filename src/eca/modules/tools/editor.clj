@@ -237,6 +237,7 @@
 (def definitions
   {"editor_diagnostics"
    {:description (tools.util/read-tool-description "editor_diagnostics")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"path" {:type "string"
                                       :description "Optional absolute path to a file to return diagnostics only for that file."}}
@@ -249,6 +250,7 @@
                     "Checking all diagnostics"))}
    "editor_definition"
    {:description (tools.util/read-tool-description "editor_definition")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"path" {:type "string"
                                       :description "Absolute path to the file where the symbol appears."}
@@ -269,6 +271,7 @@
                     "LSP definition"))}
    "editor_references"
    {:description (tools.util/read-tool-description "editor_references")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"path" {:type "string"
                                       :description "Absolute path to the file where the symbol appears."}

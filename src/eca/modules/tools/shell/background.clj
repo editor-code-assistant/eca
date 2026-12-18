@@ -72,6 +72,7 @@
 (def definitions
   {"bg_job"
    {:description (tools.util/read-tool-description "bg_job")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"action" {:type "string"
                                         :enum ["list" "read_output" "kill"]

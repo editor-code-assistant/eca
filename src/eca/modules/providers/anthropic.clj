@@ -751,7 +751,7 @@
                                                                    (merge {:id (:id content-block)
                                                                            :full-name (:name content-block)}
                                                                           (llm-util/parse-tool-call-arguments (:input-json content-block)))))
-                                                               (vals @content-block*))]
+                                                               (map val (sort-by key @content-block*)))]
                                                (when-let [{:keys [new-messages tools fresh-api-key]} (on-tools-called tool-calls)]
                                                  (let [messages (-> new-messages
                                                                     message-sanitize/sanitize-outbound-messages

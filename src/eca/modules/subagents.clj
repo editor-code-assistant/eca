@@ -566,6 +566,7 @@
    (let [catalog (agents-catalog config parent-agent-name)]
      {"spawn_agent"
       {:description (str (tools.util/read-tool-description "spawn_agent") catalog)
+       :parallel-safe? true
        :normalize-arguments-fn normalize-arguments
        ;; Kept after a `prompts.tools` override of the description.
        :description-suffix catalog

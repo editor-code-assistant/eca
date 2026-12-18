@@ -427,6 +427,7 @@
   (let [catalog (rules-catalog config db chat-id agent-name)]
     {"fetch_rule"
      {:description (str (tools.util/read-tool-description "fetch_rule") catalog)
+      :parallel-safe? true
       ;; Kept after a `prompts.tools` override of the description.
       :description-suffix catalog
       :parameters {:type "object"

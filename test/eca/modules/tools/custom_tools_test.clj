@@ -8,6 +8,10 @@
 ;; other tests add modules, e.g. :shell/before-exec handlers
 (h/reset-components-before-test)
 
+(deftest parallel-safe-test
+  (let [tools (m.custom-tools/definitions {:customTools {"read" {:parallelSafe true} "write" {}}})]
+    (is (= [true false] (mapv (comp :parallel-safe? tools) ["read" "write"])))))
+
 (deftest definitions-test
   (testing "when a valid tool is configured"
     (let [mock-custom-tools {"file-search"

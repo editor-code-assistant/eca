@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Git and file edits now run in the order the model requested. Only adjacent parallel-safe calls run together. MCP servers and custom tools can opt in with `parallelSafe: true`.
 - Return a shell command's output and exit code when the shell exits, even if a background process keeps stdout or stderr open.
 - Stop now cancels streaming LLM requests even before response headers arrive. Limit this wait with `responseHeadersTimeoutSeconds` (default 900, `0` disables it).
 
