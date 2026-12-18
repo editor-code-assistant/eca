@@ -4,6 +4,7 @@
 
 - Return a shell command's output and exit code when the shell exits, even if a background process keeps stdout or stderr open.
 - Stop now cancels streaming LLM requests even before response headers arrive. Limit this wait with `responseHeadersTimeoutSeconds` (default 900, `0` disables it).
+- Normalize quoted chat retention days and finish startup cleanup progress after errors (#735).
 
 ## 0.182.0
 

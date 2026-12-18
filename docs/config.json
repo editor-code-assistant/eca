@@ -137,8 +137,8 @@
     },
     "chatRetentionDays": {
       "type": "integer",
-      "description": "Number of days to keep chats (since last update) and tool call output cache before cleanup. Set to 0 to disable cleanup entirely.",
-      "markdownDescription": "Number of days to keep chats (since last update) and tool call output cache before cleanup. Set to `0` to disable cleanup entirely.",
+      "description": "Number of days to keep chats (since last update) and tool call output cache before cleanup. Set to 0 to disable cleanup entirely. Integer strings are accepted; invalid values disable cleanup.",
+      "markdownDescription": "Number of days to keep chats (since last update) and tool call output cache before cleanup. Set to `0` to disable cleanup entirely. Integer strings are accepted; invalid values disable cleanup.",
       "default": 30
     },
     "agent": {
