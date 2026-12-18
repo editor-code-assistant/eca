@@ -267,7 +267,7 @@
       (let [result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run run-event-data)]
 
         (is (match? {:status :check-approval
-                     :actions [:init-arguments :init-approval-promise :init-future-cleanup-promise :send-toolCallRun]}
+                     :actions [:init-arguments :init-approval-promise :send-toolCallRun]}
                     result)
             "Expected next state to be :check-approval with actions of :init-approval-promise and :send-toolCallRun")
 
@@ -322,7 +322,7 @@
       ;; Step 2: :preparing -> :check-approval
       (let [result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run run-event-data)]
         (is (match? {:status :check-approval
-                     :actions [:init-arguments :init-approval-promise :init-future-cleanup-promise :send-toolCallRun]}
+                     :actions [:init-arguments :init-approval-promise :send-toolCallRun]}
                     result)
             "Expected transition to :check-approval with init promise and send run actions")
 
@@ -475,8 +475,7 @@
               result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :execution-end result-data)]
 
           (is (match? {:status :cleanup
-                       :actions [:save-execution-result :send-toolCalled :log-metrics :send-progress :emit-tool-called]
-                       :finally-actions [:deliver-future-cleanup-completed]}
+                       :actions [:save-execution-result :send-toolCalled :log-metrics :send-progress :emit-tool-called]}
                       result)
               "Expected transition to :cleanup with send toolCalled and record metrics actions")
 
@@ -514,7 +513,6 @@
                                                                      {:name "shell" :origin :native :arguments-text "{}"})
                           (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run
                                                                      {:approved?* (promise)
-                                                                      :future-cleanup-complete?* (promise)
                                                                       :name "shell"
                                                                       :origin :native
                                                                       :arguments {}
@@ -607,8 +605,7 @@
                 "Expected transition from :executing to :stopping with relevant actions"))
           (let [result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-executing" :stop-attempted)]
             (is (match? {:status :cleanup
-                         :actions [:save-execution-result :send-toolCallRejected :emit-tool-called]
-                         :finally-actions [:deliver-future-cleanup-completed]}
+                         :actions [:save-execution-result :send-toolCallRejected :emit-tool-called]}
                         result)
                 "Expected transition from :stopping to :cleanup with relevant actions"))))
 
@@ -727,7 +724,6 @@
           run! (fn [tool-call-id name server & [tool-traits]]
                  (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run
                                                             (merge {:approved?* (promise)
-                                                                    :future-cleanup-complete?* (promise)
                                                                     :name name
                                                                     :server server
                                                                     :origin :native
@@ -1089,8 +1085,7 @@
               result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :execution-end error-result)]
 
           (is (match? {:status :cleanup
-                       :actions [:save-execution-result :send-toolCalled :log-metrics :send-progress :emit-tool-called]
-                       :finally-actions [:deliver-future-cleanup-completed]}
+                       :actions [:save-execution-result :send-toolCalled :log-metrics :send-progress :emit-tool-called]}
                       result)
               "Expected transition to :cleanup with send toolCalled and record metrics actions")
 

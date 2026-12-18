@@ -314,7 +314,7 @@
    :command (:command server-config)
    :args (:args server-config)
    :url (:url server-config)
-   :tools (get-in db [:mcp-clients mcp-name :tools])
+   :tools (some->> (get-in db [:mcp-clients mcp-name :tools]) (mapv #(dissoc % :parallel-safe?)))
    :prompts (get-in db [:mcp-clients mcp-name :prompts])
    :resources (get-in db [:mcp-clients mcp-name :resources])
    :instructions (get-in db [:mcp-clients mcp-name :instructions])
@@ -363,7 +363,8 @@
    :description (or (not-empty (:description tool))
                     (not-empty (:title tool))
                     (str "MCP tool: " (:name tool)))
-   :parameters (:inputSchema tool)})
+   :parameters (:inputSchema tool)
+   :parallel-safe? (true? (get-in tool [:annotations :readOnlyHint]))})
 
 (defn ^:private format-jsonrpc-error
   "Format a JSON-RPC error map into a readable string for logging."
@@ -1689,9 +1690,11 @@
    then the disabled ones that don't run."
   [{:keys [db config]}]
   (concat
-   (for [[server-name {:keys [tools version status]}] (:mcp-clients db)]
+   (for [[server-name {:keys [tools version status]}] (:mcp-clients db)
+         :let [parallel? (true? (get-in config [:mcpServers server-name :parallelSafe]))]]
      {:type :mcp :name server-name :version version :status status
-      :tools (some->> tools (mapv with-clojure-mcp-details))})
+      :tools (some->> tools (mapv #(cond-> (with-clojure-mcp-details %)
+                                     parallel? (assoc :parallel-safe? true))))})
    (for [[server-name server-config] (:mcpServers config)
          :when (and (get server-config :disabled false)
                     (not (contains? (:mcp-clients db) server-name)))]

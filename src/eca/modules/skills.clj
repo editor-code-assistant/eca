@@ -175,6 +175,7 @@
 (def definitions
   {"skill"
    {:description (tools.util/read-tool-description "skill")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"name" {:type "string"
                                       :description "The skill identifier from available skills to load (e.g. review-pr)"}}

@@ -132,7 +132,7 @@
    ;; the modules' chat state (eca.api/swap-chat-state!)
    :modules {:acme/notes {:seen 2}}
    ;; live/transient state that must NOT be exported:
-   :tool-calls {"t1" {:status :completed :approved?* (promise) :future-cleanup-complete?* (promise) :future (future 1)}}
+   :tool-calls {"t1" {:status :completed :approved?* (promise) :future (future 1)}}
    :last-status-payload {:x 1}
    :prompt-cache {:provider :stuff}})
 
@@ -270,7 +270,7 @@
               {:role "user" :content "secret user text here" :created-at 6}]
    :tool-calls {"t1" {:status :completed :name "read_file" :full-name "eca__read_file"
                       :origin :native :start-time 100
-                      :approved?* (promise) :future-cleanup-complete?* (promise) :future (future 1)
+                      :approved?* (promise) :future (future 1)
                       :arguments {:path "/etc/passwd"}}}})
 
 (def ^:private db-to-dump
@@ -344,7 +344,6 @@
         (is (= :completed (:status tc)))
         (is (= "read_file" (:name tc)))
         (is (not (contains? tc :approved?*)))
-        (is (not (contains? tc :future-cleanup-complete?*)))
         (is (not (contains? tc :future)))
         (is (not (contains? tc :arguments)))))
     (testing "auth summary exposes presence/expiry but no secrets"

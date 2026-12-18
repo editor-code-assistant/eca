@@ -1290,10 +1290,10 @@
                 (is (= "subagent-isolation" (:subagent-chat-id details)))
                 (is (match? {:subagent-chat-id nil :model nil} details)))))))
       (reset! db* baseline)
-      (testing "settled interruption resets its outcome and ignores unstarted cleanup promises"
+      (testing "settled interruption resets its outcome and ignores a rejected tool call"
         (swap! db* assoc-in [:managed-chats "subagent-isolation" :interrupted?] true)
         (swap! db* assoc-in [:chats "subagent-isolation" :tool-calls "rejected"]
-               {:status :rejected :future-cleanup-complete?* (promise)})
+               {:status :rejected})
         (with-redefs [f.chat/prompt (fn [params & _]
                                      (is (= "high" (:variant params)))
                                      (swap! db* assoc-in [:chats "subagent-isolation" :status] :idle))]

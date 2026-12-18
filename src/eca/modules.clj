@@ -163,6 +163,7 @@
       (not (nil-or boolean? (:subagents? tool))) (conj ":subagents? must be a boolean")
       (not (nil-or boolean? (:listed? tool))) (conj ":listed? must be a boolean")
       (not (nil-or boolean? (:asks-user? tool))) (conj ":asks-user? must be a boolean")
+      (not (nil-or boolean? (:parallel-safe? tool))) (conj ":parallel-safe? must be a boolean")
       (not (nil-or string? (:progress-text tool))) (conj ":progress-text must be a string"))))
 
 (defn ^:private command-problems

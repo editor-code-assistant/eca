@@ -730,8 +730,8 @@
                             (swap! db* update-in [:chats chat-id :messages] (fnil conj []) msg))
           tool-calls [{:id "call-1" :full-name "eca__tool_a" :arguments {} :arguments-text "{}"}
                       {:id "call-2" :full-name "eca__tool_b" :arguments {} :arguments-text "{}"}]
-          all-tools  [{:name "tool_a" :full-name "eca__tool_a" :origin :eca :server {:name "eca"}}
-                      {:name "tool_b" :full-name "eca__tool_b" :origin :eca :server {:name "eca"}}]
+          all-tools  [{:name "tool_a" :full-name "eca__tool_a" :origin :eca :server {:name "eca"} :parallel-safe? true}
+                      {:name "tool_b" :full-name "eca__tool_b" :origin :eca :server {:name "eca"} :parallel-safe? true}]
           tool-b-ran (promise)
           called-tools* (atom [])
           approver (future
@@ -762,6 +762,150 @@
         (is (true? (deref approver 10000 ::timeout))
             "the allowed tool must run before the pending approval is answered")
         (is (= #{"eca__tool_a" "eca__tool_b"} (set @called-tools*)))))))
+
+(defn ^:private with-batch [ids parallel asks call! check!]
+  (h/reset-components!)
+  (let [db* (h/db*)
+        ctx {:db* db* :chat-id "chat" :agent :default :provider "openai"
+             :messenger (h/messenger) :metrics (h/metrics) :config (h/config)}
+        tools (mapv #(cond-> {:name % :full-name (str "eca__" %) :origin :native :server {:name "eca"}}
+                       (parallel %) (assoc :parallel-safe? true)) ids)
+        calls (mapv #(assoc (select-keys % [:full-name]) :id (:name %) :arguments {}) tools)
+        history! #(swap! db* update-in [:chats "chat" :messages] conj %)
+        waiting (promise)
+        status #(get-in @db* [:chats "chat" :tool-calls % :status])]
+    (swap! db* assoc-in [:chats "chat"] {:status :running :messages []
+                                         :tool-calls (zipmap ids (repeat {:status :preparing}))})
+    (add-watch db* ::waiting
+               (fn [_ _ _ db]
+                 (doseq [id asks :when (= :waiting-approval (get-in db [:chats "chat" :tool-calls id :status]))]
+                   (deliver waiting id))))
+    (with-redefs [f.tools/all-tools (constantly tools)
+                  m.approval/approval (fn [_ tool & _] (if (asks (:name tool)) :ask :allow))
+                  f.tools/call-tool! (fn [_ _ _ id & _] (call! id))
+                  f.chat.lifecycle/maybe-renew-auth-token (constantly nil)]
+      (let [batch (future
+                    (try
+                      ((f.chat.tool-batch/on-tools-called! ctx (atom "") history! []) calls)
+                      :done
+                      (catch clojure.lang.ExceptionInfo e
+                        (if (= "Chat prompt stopped" (ex-message e)) :stopped (throw e)))))]
+        (try
+          (check! {:waiting waiting :status status :batch batch
+                   :answer! #(f.chat.tool-calls/transition-tool-call! db* ctx %1 %2 {:reason {:code :user}})})
+          (finally
+            (remove-watch db* ::waiting)
+            (future-cancel batch)))))))
+
+(deftest tool-groups-test
+  (doseq [[ids parallel first-group] [[["a" "b"] #{} ["a"]]
+                                     [["p1" "p2" "a" "p3"] #{"p1" "p2" "p3"} ["p1" "p2"]]]]
+    (let [started (zipmap ids (repeatedly promise))
+          release (promise)
+          events (atom [])]
+      (with-batch ids parallel #{}
+        (fn [id]
+          (swap! events conj [:start id])
+          (deliver (started id) true)
+          (when (some #{id} first-group) (deref release 10000 nil))
+          (swap! events conj [:end id])
+          {:contents []})
+        (fn [{:keys [batch status]}]
+          (doseq [id first-group] (is (true? (deref (started id) 3000 false)) id))
+          (is (every? #(= :preparing (status %)) (drop (count first-group) ids)))
+          (deliver release true)
+          (is (= :done (deref batch 3000 :timeout)))
+          (is (= (mapv (fn [id] [:start id]) (sort first-group))
+                 (sort (take (count first-group) @events))))
+          (is (= (mapv (fn [id] [:end id]) (sort first-group))
+                 (sort (take (count first-group) (drop (count first-group) @events)))))
+          (is (= (mapcat (fn [id] [[:start id] [:end id]]) (drop (count first-group) ids))
+                 (drop (* 2 (count first-group)) @events)))
+          (is (every? #(= :completed (status %)) ids)))))))
+
+(deftest alone-approval-test
+  (doseq [answer [:user-approve :user-reject]]
+    (let [ran (atom [])]
+      (with-batch ["before" "ask" "after"] #{"before" "after"} #{"ask"}
+        (fn [id]
+          (swap! ran conj id)
+          {:contents []})
+        (fn [{:keys [waiting status answer! batch]}]
+          (is (= "ask" (deref waiting 3000 :timeout)))
+          (is (= ["before"] @ran))
+          (is (= :completed (status "before")))
+          (is (= :preparing (status "after")))
+          (answer! "ask" answer)
+          (is (= :done (deref batch 3000 :timeout)))
+          (is (= (if (= :user-approve answer) ["before" "ask" "after"] ["before" "after"]) @ran)))))))
+
+(deftest failed-alone-test
+  (let [ran (atom [])]
+    (with-batch ["a" "b"] #{} #{}
+      (fn [id]
+        (swap! ran conj id)
+        {:error (= "a" id) :contents []})
+      (fn [{:keys [batch]}]
+        (is (= :done (deref batch 3000 :timeout)))
+        (is (= ["a" "b"] @ran))))))
+
+(deftest stop-batch-test
+  (doseq [[parallel asks] [[#{} #{"a" "b"}] [#{"a" "b"} #{"a" "b"}] [#{} #{}]]]
+    (let [started (promise)
+          ran (atom [])]
+      (with-batch ["a" "b"] parallel asks
+        (fn [id]
+          (swap! ran conj id)
+          (deliver started id)
+          (try (deref (promise) 10000 nil) (catch InterruptedException _))
+          {:contents []})
+        (fn [{:keys [waiting status batch]}]
+          (is (= "a" (deref (if (seq asks) waiting started) 3000 :timeout)))
+          (is (= :preparing (status "b")))
+          (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics))
+          (is (= :stopped (deref batch 3000 :timeout)))
+          (is (= (if (seq asks) [] ["a"]) @ran))
+          (is (not-any? #(= "b" (get-in % [:content :id])) (get-in (h/db) [:chats "chat" :messages])))
+          (is (= [:toolCallRejected] (for [{:keys [content]} (:chat-content-received (h/messages))
+                                           :when (= "b" (:id content))]
+                                       (:type content)))))))))
+
+(deftest stop-waits-for-worker-test
+  (let [started (promise)
+        release (promise)]
+    ;; The stopped call's work after its handler returned, like a slow hook.
+    (with-redefs [f.tools/tool-call-details-after-invocation (fn [& _] (deref release 10000 nil) nil)]
+      (with-batch ["a"] #{} #{}
+        (fn [_]
+          (deliver started true)
+          (try (deref (promise) 10000 nil) (catch InterruptedException _))
+          {:contents []})
+        (fn [{:keys [batch]}]
+          (is (true? (deref started 3000 false)))
+          (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics))
+          (is (= :waiting (deref batch 300 :waiting)))
+          (deliver release true)
+          (is (= :stopped (deref batch 3000 :timeout))))))))
+
+(deftest stop-during-start-test
+  ;; Stop arrives while the call is being set up: before its approval promise
+  ;; is stored, or before its worker is registered.
+  (doseq [[stop-at state] [[:init-approval-promise {:status :rejected}]
+                           [:add-future {:status :completed :error true
+                                         :outputs [{:type :text :text "Tool call was stopped."}]}]]]
+    (let [execute @#'f.chat.tool-calls/execute-action!
+          ran (atom [])]
+      (with-redefs [f.chat.tool-calls/execute-action!
+                    (fn [action & args]
+                      (when (= stop-at action)
+                        (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics)))
+                      (apply execute action args))]
+        (with-batch ["a" "b"] #{} #{}
+          (fn [id] (swap! ran conj id) {:contents []})
+          (fn [{:keys [batch]}]
+            (is (= :stopped (deref batch 3000 :timeout)))
+            (is (empty? @ran))
+            (is (match? state (f.chat.tool-calls/get-tool-call-state (h/db) "chat" "a")))))))))
 
 (deftest report-tool-call-progress!-test
   (let [chat-id "test-chat"
@@ -897,27 +1041,6 @@
                    :post-tool-call-stop-reason "halt"
                    :post-tool-call-stop-ended-by {:module :eca/hooks :by "hook 'guard'"}}
                   (get-in @db* [:chats "chat-1" :tool-calls "tool-1"]))))))
-
-(deftest cleanup-signal-follows-hooks-test
-  (doseq [[status event] [[:executing :execution-end] [:stopping :stop-attempted]]
-          failure [nil :action :status]]
-    (let [done (promise)
-          db* (atom {:chats {"child" {:tool-calls {"tool" {:status status
-                                                          :future-cleanup-complete?* done}}}}})
-          execute @#'f.chat.tool-calls/execute-action!]
-      (with-redefs [f.chat.tool-calls/execute-action!
-                    (fn [action & args]
-                      (if (= :deliver-future-cleanup-completed action)
-                        (apply execute action args)
-                        (do (is (not (realized? done)) "Actions must finish before the join is released")
-                            (when (= :action failure) (throw (ex-info "action failed" {}))))))
-                    f.chat.lifecycle/trigger-chat-status-hook!
-                    (fn [_]
-                      (is (not (realized? done)) "Status hook is part of tool-side work")
-                      (when (= :status failure) (throw (ex-info "status failed" {}))))]
-        (try (f.chat.tool-calls/transition-tool-call! db* {:chat-id "child"} "tool" event {})
-             (catch clojure.lang.ExceptionInfo e (is failure (ex-message e))))
-        (is (realized? done) "Exceptions must also release the join")))))
 
 (deftest rejected-tool-call-output-contents-test
   (testing "states the call did not run and made no changes (#507)"
@@ -1190,8 +1313,7 @@
                     (cond-> {:status :waiting-approval
                              :name (:name tool) :full-name (:full-name tool) :server "fs" :origin :mcp
                              :arguments {"path" "/tmp/a"}
-                             :approved?* (promise)
-                             :future-cleanup-complete?* (promise)}
+                             :approved?* (promise)}
                       covered? (assoc :remembered-approval-covers?
                                       (fn [db]
                                         (#'m.approval/remembered-approval-covers?

@@ -137,15 +137,13 @@
    - send-* notifications
    - set-* set various state values
    - add- and remove-resources
-   - init, delivery and removal of approval and future-cleanup promises
+   - init, delivery and removal of the approval promise
    - future cancellation
    - logging/metrics
 
    Note: All actions are run in the order specified.
    Note: The :send-* actions should be last, so that they have the latest values of the state context.
    Note: The :status is updated before any actions are run, so the actions are in the context of the latest :status.
-   Note: :finally-actions run after the actions and the status hook, even when they throw.
-   The future-cleanup promise is delivered there, so a stop joins the post-tool hooks too.
 
    Note: all choices (i.e. conditionals) have to be made in code and result
    in different events being sent to the state machine.
@@ -162,7 +160,7 @@
 
    [:preparing :tool-run]
    {:status :check-approval
-    :actions [:init-arguments :init-approval-promise :init-future-cleanup-promise :send-toolCallRun]}
+    :actions [:init-arguments :init-approval-promise :send-toolCallRun]}
    ;; All promises must be deref'ed.
 
    [:check-approval :approval-ask]
@@ -195,8 +193,7 @@
 
    [:executing :execution-end]
    {:status :cleanup
-    :actions [:save-execution-result :send-toolCalled :log-metrics :send-progress :emit-tool-called]
-    :finally-actions [:deliver-future-cleanup-completed]}
+    :actions [:save-execution-result :send-toolCalled :log-metrics :send-progress :emit-tool-called]}
 
    [:cleanup :cleanup-finished]
    {:status :completed
@@ -216,8 +213,7 @@
 
    [:stopping :stop-attempted]
    {:status :cleanup
-    :actions [:save-execution-result :send-toolCallRejected :emit-tool-called]
-    :finally-actions [:deliver-future-cleanup-completed]}
+    :actions [:save-execution-result :send-toolCallRejected :emit-tool-called]}
 
    ;; And now all the :stop-requested transitions
 
@@ -376,16 +372,12 @@
 
     ;; Actions on parts of the state
     :deliver-approval-false
-    (deliver (get-in @db* [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :approved?*])
-             false)
+    (when-let [approved?* (:approved?* (get-tool-call-state @db* (:chat-id chat-ctx) tool-call-id))]
+      (deliver approved?* false))
 
     :deliver-approval-true
     (deliver (get-in @db* [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :approved?*])
              true)
-
-    :deliver-future-cleanup-completed
-    (when-let [p (get-in @db* [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :future-cleanup-complete?*])]
-      (deliver p true))
 
     :cancel-future
     (when-let [f (get-in @db* [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :future])]
@@ -402,7 +394,6 @@
     (swap! db* update-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id] assoc
            ;; :status (keyword) is initialized by the state transition machinery
            ;; :approved?* (promise) is initialized by the :init-approval-promise action
-           ;; :future-cleanup-complete?* (promise) is initialized by the :init-future-cleanup-promise action
            ;; :arguments (map), :summary, :details, :manual-approval, the
            ;; tool's :asks-user? and :remembered-approval-covers? are initialized
            ;; by the :init-arguments action
@@ -419,12 +410,11 @@
                              :text "No reason"})
 
     :init-approval-promise
-    (swap! db* assoc-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :approved?*]
-           (:approved?* event-data))
-
-    :init-future-cleanup-promise
-    (swap! db* assoc-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :future-cleanup-complete?*]
-           (:future-cleanup-complete?* event-data))
+    ;; Stop may have seen :check-approval before the promise was installed.
+    (let [approved?* (:approved?* event-data)
+          db (swap! db* assoc-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :approved?*] approved?*)]
+      (when (= :rejected (:status (get-tool-call-state db (:chat-id chat-ctx) tool-call-id)))
+        (deliver approved?* false)))
 
     :init-arguments
     (swap! db* update-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id]
@@ -445,9 +435,11 @@
            (:start-time event-data))
 
     :add-future
-    (swap! db* assoc-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :future]
-           ;; start the future by forcing the delay and save it in the call state
-           (force (:delayed-future event-data)))
+    ;; Stop may have seen :executing before the worker was registered.
+    (let [f (force (:delayed-future event-data))
+          db (swap! db* assoc-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :future] f)]
+      (when (and f (= :stopping (:status (get-tool-call-state db (:chat-id chat-ctx) tool-call-id))))
+        (future-cancel f)))
 
     :remove-future
     (swap! db* update-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id]
@@ -467,7 +459,7 @@
 
     :remove-all-promises
     (swap! db* update-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id]
-           dissoc :approved?* :future-cleanup-complete?* :remembered-approval-covers?)
+           dissoc :approved?* :remembered-approval-covers?)
 
     ;; Logging actions
     :log-rejection
@@ -491,8 +483,7 @@
    - event: Event keyword (e.g., :tool-prepare, :tool-run, :user-approve)
    - event-data: Optional map with event-specific data
 
-   Returns: the transition, {:status new-status :actions actions-executed}
-   plus its :finally-actions, if any.
+   Returns: the transition, {:status new-status :actions actions-executed}.
 
    Throws: ex-info if the transition is invalid for the current state.
 
@@ -509,7 +500,7 @@
                                      db)))
         current-status (get-in old-db status-path :initial) ; Default to :initial if no state
         transition-key [current-status event]
-        {:keys [status actions finally-actions] :as transition} (get tool-call-state-machine transition-key)]
+        {:keys [status actions] :as transition} (get tool-call-state-machine transition-key)]
 
     (logger/debug logger-tag "Tool call transition"
                   {:tool-call-id tool-call-id :current-status current-status :event event :status status})
@@ -523,13 +514,9 @@
                          :tool-call-id tool-call-id
                          :valid-events valid-events}))))
 
-    (try
-      (doseq [action actions]
-        (execute-action! action db* chat-ctx tool-call-id event-data))
-      (f.chat.lifecycle/trigger-chat-status-hook! (assoc chat-ctx :db* db*))
-      (finally
-        (doseq [action finally-actions]
-          (execute-action! action db* chat-ctx tool-call-id event-data))))
+    (doseq [action actions]
+      (execute-action! action db* chat-ctx tool-call-id event-data))
+    (f.chat.lifecycle/trigger-chat-status-hook! (assoc chat-ctx :db* db*))
 
     transition))
 

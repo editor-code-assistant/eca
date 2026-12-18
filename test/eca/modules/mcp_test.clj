@@ -20,6 +20,19 @@
    [plumcp.core.support.http-client :as phc]
    [ring.util.codec :as ring.util]))
 
+(deftest parallel-tools-test
+  (let [tools (mapv #'m.mcp/tool->internal [{:name "read" :annotations {:readOnlyHint true}}
+                                            {:name "write" :annotations {:readOnlyHint false}}
+                                            {:name "other"}])
+        db {:mcp-clients {"docs" {:tools tools}}}
+        flags (fn [config]
+                (let [server (first (#'m.mcp/tool-servers {:db db :config config}))]
+                  (mapv #(true? (:parallel-safe? %)) (:tools server))))
+        config {:mcpServers {"docs" {:command "docs"}}}]
+    (is (= [true false false] (flags config)))
+    (is (= [true true true] (flags (assoc-in config [:mcpServers "docs" :parallelSafe] true))))
+    (is (not-any? #(contains? % :parallel-safe?) (:tools (#'m.mcp/->server "docs" {} :running db))))))
+
 (deftest tool-servers-test
   (let [tool-servers #(#'m.mcp/tool-servers {:db %1 :config (or %2 {})})]
     (testing "no servers"

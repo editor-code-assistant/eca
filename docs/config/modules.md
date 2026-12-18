@@ -203,6 +203,7 @@ ECA warns about config keys that neither it nor a loaded module knows, at startu
 | `:replaces` | Optional. A built-in tool it takes over, like `"eca__read_file"`. |
 | `:subagents?` | Optional. `false` keeps the tool from subagents, like `spawn_agent` and `ask_user`. |
 | `:asks-user?` | Optional. `true` when a running call waits for the user's answer, like `ask_user`'s: `chatStatusChanged` hooks and remote clients see it as a pending question, and `preToolCall` hooks see an allowed call as ask. |
+| `:parallel-safe?` | Optional. `true` promises that a call of the tool can run at the same time as parallel-safe calls next to it in the same model response, like `read_file`'s. Otherwise it runs alone, in the order the model wrote the calls. |
 | `:progress-text` | Optional. What editors show while a call runs, instead of "Calling tool", like `spawn_agent`'s "Waiting subagent". |
 | `:listed?` | Optional. `false` leaves the tool out of the tool lists clients get, like `compact_chat`; the model still gets it. |
 

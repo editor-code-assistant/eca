@@ -142,6 +142,11 @@
                   :await-refresh (fn [_ctx timeout-ms]
                                    (swap! calls* conj [:await-refresh timeout-ms]))}})
 
+(deftest parallel-server-tool-test
+  (with-modules [(assoc-in (tool-server-module :acme/docs "docs" "Found it.") [:tool-servers :list]
+                           (constantly [{:name "docs" :tools [{:name "lookup" :parallel-safe? true}]}]))]
+    (is (true? (:parallel-safe? (tool-named {} "docs__lookup"))))))
+
 (deftest tool-servers-test
   (with-modules [(tool-server-module :acme/docs "docs" "Found it.")
                  (tool-server-module :acme/docs-copy "docs" "Copy.")]
