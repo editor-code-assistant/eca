@@ -80,7 +80,7 @@
                                                                      :tool "eca__git"
                                                                      :timeout-ms default-timeout})))]
                          (do
-                           (state-transition-fn :resources-created {:resources {:process proc}})
+                           (m.shell/register-process! state-transition-fn proc)
                            (try (deref proc default-timeout ::timeout)
                                 (catch InterruptedException e
                                   (let [msg (or (.getMessage e) "Git tool call was interrupted")]
