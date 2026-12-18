@@ -100,6 +100,17 @@
      :errors @errors* :retries @retries* :sleeps @sleeps* :closed @closed*
      :tool-calls @tool-calls*}))
 
+(deftest tool-order-test
+  (let [blocks (mapcat (fn [i]
+                         [["content_block_start" {:index i :content_block {:type "tool_use" :id (str i) :name "tool"}}]
+                          ["content_block_delta" {:index i :delta {:type "input_json_delta" :partial_json "{}"}}]
+                          ["content_block_stop" {:index i}]])
+                       (reverse (range 12)))
+        events (concat (take 1 tool-events) blocks (drop 4 tool-events))
+        {:keys [tool-calls]} (post-tool-scenario! {:initial-response (fn [_ respond] (respond events))
+                                                  :child-response (fn [_ respond] (respond final-events))})]
+    (is (= [(mapv str (range 12))] (mapv #(mapv :id %) tool-calls)))))
+
 (deftest invalid-tool-arguments-test
   (testing "a tool call with invalid JSON arguments reaches the chat marked with :arguments-error instead of failing the response"
     (let [{:keys [requests tool-calls messages errors retries]}

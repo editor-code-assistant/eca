@@ -887,6 +887,9 @@
                          body))
         body (prepare-body base-body)
         tool-call-by-item-id* (atom {})
+        ;; :stream-order keeps the calls in arrival order, as in openai-chat.
+        record-call (fn [calls item-id call]
+                      (assoc calls item-id (assoc call :stream-order (get-in calls [item-id :stream-order] (count calls)))))
         reasoning-item-id* (atom nil)
         sync-result* (when-not callbacks (atom nil))
         on-stream-fn
@@ -919,7 +922,7 @@
                                                                           (some (fn [[k v]]
                                                                                   (when (= done-call-id (:id v)) k)))))]
                                              (assoc-in m [existing-key :arguments] args)
-                                             (assoc m done-item-id {:arguments args})))))
+                                             (record-call m done-item-id {:arguments args})))))
                 "web_search_call" (on-server-web-search {:status :finished
                                                          :id (-> data :item :id)
                                                          :output nil})
@@ -965,7 +968,7 @@
                                       item-id (-> data :item :id)
                                       function-name (-> data :item :name)
                                       function-args (-> data :item :arguments)]
-                                  (swap! tool-call-by-item-id* assoc item-id {:full-name function-name :id call-id})
+                                  (swap! tool-call-by-item-id* record-call item-id {:full-name function-name :id call-id})
                                   (on-prepare-tool-call {:id call-id
                                                          :full-name function-name
                                                          :arguments-text function-args}))
@@ -985,7 +988,7 @@
                     tool-calls (or (seq (keep (fn [{:keys [id call_id name arguments] :as output}]
                                                 (when (= "function_call" (:type output))
                                                   (when-not (some #(= call_id (:id %)) (vals @tool-call-by-item-id*))
-                                                    (swap! tool-call-by-item-id* assoc id {:full-name name :id call_id})
+                                                    (swap! tool-call-by-item-id* record-call id {:full-name name :id call_id})
                                                     (on-prepare-tool-call {:id call_id
                                                                            :full-name name
                                                                            :arguments-text arguments}))
@@ -1002,7 +1005,7 @@
                                                           :item-id item-id
                                                           :full-name full-name}
                                                          (llm-util/parse-tool-call-arguments arguments))))
-                                              @tool-call-by-item-id*)))]
+                                              (sort-by (comp :stream-order val) @tool-call-by-item-id*))))]
                 (on-usage-updated (let [input-cache-read-tokens (-> response :usage :input_tokens_details :cached_tokens)]
                                     {:input-tokens (if input-cache-read-tokens
                                                      (- (-> response :usage :input_tokens) input-cache-read-tokens)
