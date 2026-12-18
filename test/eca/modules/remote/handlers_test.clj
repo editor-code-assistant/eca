@@ -703,6 +703,11 @@
           (is (= 400 (:status (subscribe (assoc sub :prefs {:kinds [1 2]})))))
           (is (= 400 (:status (m.remote.handlers/handle-push-subscribe (components) {:body "not json"}))))
           (is (= ["https://push.example/h"] (mapv :endpoint (m.remote.push-store/subscriptions))))))
+      (testing "subscribe records the host of the server that took it"
+        (let [c (components)]
+          (swap! (:db* c) assoc :remote-host "a.example:7777")
+          (m.remote.handlers/handle-push-subscribe c (json-request (push-subscription "https://push.example/h"))))
+        (is (= ["a.example:7777"] (mapv :host (m.remote.push-store/subscriptions)))))
       (testing "unsubscribe removes it, and needs the endpoint"
         (is (= 204 (:status (m.remote.handlers/handle-push-unsubscribe (components) (json-request {:endpoint "https://push.example/h"})))))
         (is (= [] (m.remote.push-store/subscriptions)))

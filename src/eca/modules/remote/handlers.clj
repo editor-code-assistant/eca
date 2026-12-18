@@ -587,10 +587,13 @@
 
 (defn handle-push-subscribe [{:keys [db*]} request]
   (if-let [subscription (valid-push-subscription (parse-body request))]
+    ;; Recorded with this server's host: other ECAs share the store, and
+    ;; push only to their own devices (see `push-store/for-host?`).
     (do (m.remote.push-store/add-subscription!
-         (update subscription :prefs #(if (nil? (:kinds %))
-                                        (assoc % :kinds (default-push-kinds db*))
-                                        %)))
+         (cond-> (update subscription :prefs #(if (nil? (:kinds %))
+                                                (assoc % :kinds (default-push-kinds db*))
+                                                %))
+           (:remote-host @db*) (assoc :host (:remote-host @db*))))
         (no-content))
     (error-response 400 "invalid_request" "Invalid push subscription: it needs an https endpoint, keys.p256dh and keys.auth")))
 

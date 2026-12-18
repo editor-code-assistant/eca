@@ -176,6 +176,8 @@ The remote API serves them:
 
 ECA keeps its VAPID keypair and the subscriptions in `~/.cache/eca/push/` (`vapid-keys.json` and `subscriptions.json`), readable by their owner only. The keypair is created on first use and must stay: subscriptions are bound to it. If `vapid-keys.json` can't be read, ECA logs an error and sends nothing instead of replacing it; fix or delete the file (deleting it means devices must subscribe again). A subscription the push service reports gone is removed.
 
+Every ECA of a user on a machine shares these files (several workspaces each run their own). A subscription records the host of the server that took it, and each server pushes only to its own, so a device gets one notification per event. Subscriptions stored before ECA recorded the host reach every server until their client connects again, which subscribes again.
+
 Each notification is encrypted for its device ([RFC 8291](https://www.rfc-editor.org/rfc/rfc8291)): the push service only relays ciphertext. It carries the chat id, its kind, and, when known, the chat's title, the workspace name, the tool call or question, and the host to open the chat on.
 
 ECA pushes only while the remote server runs, never about inline chats (answered in the editor), and these kinds:

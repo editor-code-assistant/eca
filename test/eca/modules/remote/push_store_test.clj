@@ -166,7 +166,7 @@
 (deftest notify-chat-event-test
   (testing "the payload carries what the notification shows, clipped"
     (let [sent* (atom nil)]
-      (with-redefs [m.remote.push-store/notify-all! (fn [payload kind opts]
+      (with-redefs [m.remote.push-store/notify-all! (fn [payload kind opts _host]
                                                       (reset! sent* [(json/parse-string payload true) kind opts]))]
         (m.remote.push-store/notify-chat-event! {:env "test"}
                                                 {:chat-id "c1" :kind :approval :title (apply str (repeat 100 "t"))
@@ -184,25 +184,25 @@
   (testing "clips by code point, never splitting a surrogate pair"
     (let [sent* (atom nil)
           emoji "\uD83D\uDE00"]
-      (with-redefs [m.remote.push-store/notify-all! (fn [payload _kind _opts] (reset! sent* (json/parse-string payload true)))]
+      (with-redefs [m.remote.push-store/notify-all! (fn [payload _kind _opts _host] (reset! sent* (json/parse-string payload true)))]
         (m.remote.push-store/notify-chat-event! {:env "test"} {:chat-id "c1" :kind :question
                                                                :detail (apply str (repeat 130 emoji))})
         (let [detail (:detail @sent*)]
           (is (= (str (apply str (repeat 119 emoji)) "\u2026") detail))))))
   (testing "a question is urgent too"
     (let [sent* (atom nil)]
-      (with-redefs [m.remote.push-store/notify-all! (fn [_payload kind opts] (reset! sent* [kind opts]))]
+      (with-redefs [m.remote.push-store/notify-all! (fn [_payload kind opts _host] (reset! sent* [kind opts]))]
         (m.remote.push-store/notify-chat-event! {:env "test"} {:chat-id "c1" :kind :question})
         (is (= ["question" {:urgency "high" :ttl 3600}] @sent*)))))
   (testing "what isn't known isn't sent; finished isn't urgent"
     (let [sent* (atom nil)]
-      (with-redefs [m.remote.push-store/notify-all! (fn [payload _kind opts] (reset! sent* [(json/parse-string payload true) opts]))]
+      (with-redefs [m.remote.push-store/notify-all! (fn [payload _kind opts _host] (reset! sent* [(json/parse-string payload true) opts]))]
         (m.remote.push-store/notify-chat-event! {:env "test"} {:chat-id "c1" :kind :finished})
         (is (= [{:chatId "c1" :kind "finished"} {:urgency "normal"}] @sent*)))))
   (testing "runs off-thread outside tests"
     (with-temp-store
       (let [sent (promise)]
-        (with-redefs [m.remote.push-store/notify-all! (fn [_ kind _] (deliver sent kind))]
+        (with-redefs [m.remote.push-store/notify-all! (fn [_ kind _ _] (deliver sent kind))]
           (m.remote.push-store/notify-chat-event! {:chat-id "c1" :kind :finished})
           (is (= "finished" (deref sent 5000 :timeout))))))))
 
@@ -232,3 +232,29 @@
                                             {:status 201 :gone? false})]
           (m.remote.push-store/notify-all! "{}"))
         (is (= 3 (count @sent*)))))))
+
+(deftest notify-all-host-test
+  (with-temp-store
+    (m.remote.push-store/add-subscription! (assoc (subscription "https://push.example/a") :host "a.example:7777"))
+    (m.remote.push-store/add-subscription! (assoc (subscription "https://push.example/b") :host "b.example:7778"))
+    (m.remote.push-store/add-subscription! (subscription "https://push.example/older"))
+    (let [recipients (fn [host]
+                       (let [sent* (atom [])]
+                         (with-redefs [m.remote.push/send! (fn [{:keys [endpoint]} _ _ _]
+                                                             (swap! sent* conj endpoint)
+                                                             {:status 201 :gone? false})]
+                           (m.remote.push-store/notify-all! "{}" "finished" nil host))
+                         @sent*))]
+      (testing "each server pushes only to the devices it took, as ECAs on a machine share the store"
+        (is (= ["https://push.example/a" "https://push.example/older"] (recipients "a.example:7777")))
+        (is (= ["https://push.example/b" "https://push.example/older"] (recipients "b.example:7778"))))
+      (testing "a subscription stored before it recorded its host, or no host, reaches every server"
+        (is (= ["https://push.example/older"] (recipients "c.example:7779")))
+        (is (= 3 (count (recipients nil))))))))
+
+(deftest notify-chat-event-host-test
+  (testing "the event's host picks the subscriptions"
+    (let [sent* (atom nil)]
+      (with-redefs [m.remote.push-store/notify-all! (fn [_payload _kind _opts host] (reset! sent* host))]
+        (m.remote.push-store/notify-chat-event! {:env "test"} {:chat-id "c1" :kind :finished :host "a.example:7777"})
+        (is (= "a.example:7777" @sent*))))))

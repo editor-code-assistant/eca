@@ -224,16 +224,28 @@
   (logger/warn logger-tag "Unknown push transport" (:transport subscription))
   {:status nil :gone? false})
 
+(defn for-host?
+  "Whether `subscription` belongs to the server at `host`: every ECA on the
+   machine shares the store, so each pushes only to the devices it took.
+   Subscriptions stored before they recorded their `:host` belong to all
+   (their clients re-subscribe on connect, which records it); so does
+   everything without a `host`."
+  [subscription host]
+  (let [owner (:host subscription)]
+    (or (nil? host) (nil? owner) (= host owner))))
+
 (defn notify-all!
   "Sends `payload` to every stored subscription, one after the other; prunes
    subscriptions the push service reports gone (404/410). Never throws.
-   With `kind`, only subscriptions that want that kind are notified. `opts`
+   With `kind`, only subscriptions that want that kind are notified; with
+   `host`, only those of the server at that host (see `for-host?`). `opts`
    go to each send (see `send-push!`)."
-  ([payload] (notify-all! payload nil nil))
-  ([payload kind] (notify-all! payload kind nil))
-  ([payload kind opts]
+  ([payload] (notify-all! payload nil nil nil))
+  ([payload kind] (notify-all! payload kind nil nil))
+  ([payload kind opts] (notify-all! payload kind opts nil))
+  ([payload kind opts host]
    (try
-     (let [subs (cond->> (subscriptions)
+     (let [subs (cond->> (filterv #(for-host? % host) (subscriptions))
                   kind (filterv #(kind-enabled? % kind)))]
        (when (seq subs)
          (let [vapid (vapid-keys!)
@@ -283,7 +295,8 @@
    `:finished`, `:approval` or `:question`. The payload carries what a
    notification shows (the chat's title, the workspace, the tool call or the
    question, the server's host to open the chat on), encrypted for each
-   subscription (RFC 8291): the push service only relays ciphertext. Runs
+   subscription (RFC 8291): the push service only relays ciphertext. Only
+   the subscriptions this server took (at `host`) are notified. Runs
    off-thread, as sends can block seconds, through `shared/future*`, so
    `config` {:env \"test\"} runs it inline. Returns what `shared/future*`
    returns."
@@ -296,4 +309,4 @@
                                     :detail (some-> detail (clip max-detail))
                                     :host host)]
      (shared/future* config
-       (notify-all! (json/generate-string payload) kind (send-opts kind))))))
+       (notify-all! (json/generate-string payload) kind (send-opts kind) host)))))
