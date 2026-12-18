@@ -56,9 +56,17 @@
   [resource-kwd resource]
   (logger/debug logger-tag "About to destroy resource" {:resource-kwd resource-kwd})
   (case resource-kwd
-    :process (p/destroy-tree resource)
+    :process (shell/destroy-if-running! resource)
     (logger/warn logger-tag "Unknown resource keyword" {:tool-name "eca__shell_command"
                                                         :resource-kwd resource-kwd})))
+
+(defn register-process! [state-transition-fn proc]
+  (try
+    (state-transition-fn :resources-created {:resources {:process proc}})
+    (catch Exception e
+      ;; Stop can reject registration after spawn, leaving cleanup unaware of proc.
+      (shell/destroy-if-running! proc)
+      (throw e))))
 
 (def ^:private initial-output-wait-ms 2000)
 (def ^:private initial-output-poll-ms 200)
@@ -179,7 +187,7 @@
                                                                                  :tool "eca__shell_command"
                                                                                  :timeout-ms timeout})))]
                    (do
-                     (state-transition-fn :resources-created {:resources {:process proc}})
+                     (register-process! state-transition-fn proc)
                      (try (deref proc
                                  timeout
                                  ::timeout)

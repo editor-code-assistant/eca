@@ -7,6 +7,7 @@
    [clojure.test :refer [deftest is testing]]
    [eca.features.chat.lifecycle :as f.chat.lifecycle]
    [eca.features.chat.tool-batch :as f.chat.tool-batch]
+   [eca.features.chat.tool-calls :as f.chat.tool-calls]
    [eca.features.tools :as f.tools]
    [eca.modules :as modules]
    [eca.modules.approval :as m.approval]
@@ -226,6 +227,21 @@
             (shell-command {"command" "sleep 1" "background" "nap"} (assoc tool-ctx :db* (h/db*))))
           (is (= "nice sleep 1" (:script @captured)))
           (is (match? [{:command "sleep 1" :background? true :timeout-ms nil}] @events*)))))))
+
+(deftest stop-before-process-registration-test
+  (doseq [handler [(get-in m.shell/definitions ["shell_command" :handler])
+                   (get-in m.git/definitions ["git" :handler])]]
+    (let [db* (h/db*)
+          path [:chats chat-id :tool-calls "call-1"]
+          transition! (partial f.chat.tool-calls/transition-tool-call! db* (ctx) "call-1")
+          destroyed* (atom [])]
+      (swap! db* assoc-in path {:status :executing})
+      (with-redefs [shell/start-shell-process! (fn [_] (transition! :stop-requested) :proc)
+                    shell/destroy-if-running! #(swap! destroyed* conj %)]
+        (handler {"command" "git status"} {:db @db*
+                                           :call-state-fn #(get-in @db* path)
+                                           :state-transition-fn transition!})
+        (is (= [:proc] @destroyed*) (str handler))))))
 
 (deftest git-tool-before-exec-test
   (let [captured (atom nil)

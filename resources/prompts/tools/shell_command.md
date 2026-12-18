@@ -17,8 +17,7 @@ Before executing the command, please follow these steps:
   - Capture the output of the command.
 
 Background execution:
-  - Set `background` to a brief description for long-running commands that don't terminate on their own
-    (e.g., `"dev-server"`, `"file-watcher"`, `"docker-compose"`).
+  - For long-running commands, set `background` to a brief description (e.g., `"dev-server"`, `"file-watcher"`, `"docker-compose"`) instead of using `&` or `nohup`.
   - Background commands return immediately with a job ID.
   - Use `eca__bg_job` with action `read_output` to check output, or `kill` to stop the process.
   - Background jobs are stopped when ECA exits. For a process that must keep running after you finish (e.g. a service the user asked you to set up), start it detached instead: `nohup <command> > <log file> 2>&1 &`.

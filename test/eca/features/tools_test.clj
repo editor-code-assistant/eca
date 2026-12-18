@@ -437,11 +437,14 @@
                    {:name "lookup" :server {:name "docs"}} {} nil
                    {:error false :contents [{:type :text :text "{\"a\": 1}"}]}
                    {:db db :config config}))))
-    (testing "a call's resources go to its tool's cleanup, found by full name"
-      (let [destroyed* (atom nil)]
-        (with-redefs [p/destroy-tree #(reset! destroyed* %)]
-          (f.tools/tool-call-destroy-resource! "eca__shell_command" :process :the-process db config))
-        (is (= :the-process @destroyed*))))))
+    (testing "each tool's cleanup only destroys trees of still-running processes"
+      (doseq [tool ["eca__shell_command" "eca__git"]]
+        (let [destroyed* (atom [])]
+          (with-redefs [p/alive? #(= :running %)
+                        p/destroy-tree #(swap! destroyed* conj %)]
+            (f.tools/tool-call-destroy-resource! tool :process :running db config)
+            (f.tools/tool-call-destroy-resource! tool :process :exited db config))
+          (is (= [:running] @destroyed*) tool))))))
 
 (deftest resolve-tool-test
   (let [native-tool {:name "write_file" :full-name "eca__write_file" :server {:name "eca"} :origin :native}

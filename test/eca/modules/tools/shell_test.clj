@@ -5,6 +5,7 @@
    [clojure.test :refer [are deftest is testing]]
    [eca.modules.tools.shell :as m.shell]
    [eca.shared :as shared]
+   [eca.shell :as shell]
    [eca.test-helper :as h]
    [matcher-combinators.test :refer [match?]]))
 
@@ -48,7 +49,7 @@
                      {:type :text
                       :text "Stderr:\nSome error"}]}
          (with-redefs [fs/exists? (constantly true)
-                       p/process (constantly (future {:exit 1 :err "Some error"}))]
+                       shell/start-shell-process! (constantly (future {:exit 1 :err "Some error"}))]
            ((get-in m.shell/definitions ["shell_command" :handler])
             {"command" "ls -lh"}
             {:db {:workspace-folders [{:uri (h/file-uri "file:///project/foo") :name "foo"}]}
@@ -64,7 +65,7 @@
                      {:type :text
                       :text "Stdout:\nSome text"}]}
          (with-redefs [fs/exists? (constantly true)
-                       p/process (constantly (future {:exit 0 :out "Some text" :err "Other text"}))]
+                       shell/start-shell-process! (constantly (future {:exit 0 :out "Some text" :err "Other text"}))]
            ((get-in m.shell/definitions ["shell_command" :handler])
             {"command" "ls -lh"}
             {:db {:workspace-folders [{:uri (h/file-uri "file:///project/foo") :name "foo"}]}
@@ -78,7 +79,7 @@
                      {:type :text
                       :text "Stdout:\nSome text"}]}
          (with-redefs [fs/exists? (constantly true)
-                       p/process (constantly (future {:exit 0 :out "Some text"}))]
+                       shell/start-shell-process! (constantly (future {:exit 0 :out "Some text"}))]
            ((get-in m.shell/definitions ["shell_command" :handler])
             {"command" "ls -lh"
              "working_directory" (h/file-path "/project/foo/src")}
@@ -91,7 +92,7 @@
           :contents [{:type :text
                       :text "Command timed out after 50 ms"}]}
          (with-redefs [fs/exists? (constantly true)
-                       p/process (constantly (future (Thread/sleep 1000) {:exit 0 :err "ok"}))]
+                       shell/start-shell-process! (constantly (promise))]
            ((get-in m.shell/definitions ["shell_command" :handler])
             {"command" "ls -lh"
              "timeout" 50}
@@ -99,36 +100,74 @@
              :call-state-fn call-state-fn
              :state-transition-fn state-transition-fn}))))))
 
+(deftest foreground-shell-large-output-test
+  (testing "capture both outputs beyond the pipe buffer, including stderr on Windows"
+    (let [script (if h/windows?
+                   "[Console]::Out.Write('0' * 131072); [Console]::Error.Write('0' * 262144)"
+                   "printf '%0131072d' 0; printf '%0262144d' 0 >&2")
+          proc (shell/start-shell-process! {:cwd (System/getProperty "user.dir") :script script})
+          {:keys [exit out err]} (deref proc 10000 nil)]
+      (is (= 0 exit))
+      (is (= 131072 (count out)))
+      (is (= 262144 (count err))))))
+
+(when-not h/windows?
+  (deftest foreground-shell-process-test
+    (let [handler (get-in m.shell/definitions ["shell_command" :handler])
+          run-command (fn [command timeout started]
+                        (let [state* (atom {:status :executing})]
+                          (handler {"command" command "timeout" timeout "working_directory" (System/getProperty "user.dir")}
+                                   {:call-state-fn #(deref state*)
+                                    :state-transition-fn (fn [event {:keys [resources]}]
+                                                           (case event
+                                                             :resources-created (do (swap! state* assoc :resources resources)
+                                                                                    (deliver started (:process resources)))
+                                                             :resources-destroyed (swap! state* dissoc :resources)))})))]
+      (testing "an exited shell returns its output without waiting for a child holding both pipes"
+        ;; Give the readers time to start before the shell exits. The child outlives the timeout.
+        (is (match? {:error true
+                     :contents [{:text "Exit code: 7"}
+                                {:text "Stderr:\nwarning"}
+                                {:text "Stdout:\nready"}]}
+                    (run-command "(sleep 3; echo late) & sleep 0.1; echo ready; echo warning >&2; exit 7" 1500 (promise)))))
+      (testing "timeout stops a running command even if it closed its outputs"
+        (let [started (promise)]
+          (is (match? {:error true :contents [{:text "Command timed out after 100 ms"}]}
+                      (run-command "exec sleep 5 >/dev/null 2>&1" 100 started)))
+          (is (some? (some-> (deref started 1000 nil) (deref 1500 nil) :exit)))))
+      (testing "timeout releases both readers even if the command ignores termination"
+        (let [started (promise)]
+          (run-command "trap '' TERM; exec sleep 3 >/dev/null 2>&1" 100 started)
+          (let [proc (deref started 1000 nil)]
+            (is (= "" (deref (:out proc) 500 nil)))
+            (is (= "" (deref (:err proc) 500 nil))))))
+      (testing "Stop interrupts the wait and releases the process and both readers"
+        (let [started (promise)
+              call (future (run-command "exec sleep 5" 10000 started))
+              proc (deref started 3000 nil)]
+          (is (future-cancel call))
+          (is (some? (some-> proc (deref 1500 nil) :exit))))))))
+
 (deftest shell-env-injection-test
-  (testing "spawned process env marks ECA-spawned commands with chat id"
-    (let [captured-opts (atom nil)]
-      (with-redefs [fs/exists? (constantly true)
-                    p/process (fn [opts]
-                                (reset! captured-opts opts)
-                                (future {:exit 0 :out "ok"}))]
-        ((get-in m.shell/definitions ["shell_command" :handler])
-         {"command" "ls -lh"}
-         {:db {:workspace-folders [{:uri (h/file-uri "file:///project/foo") :name "foo"}]}
-          :chat-id "chat-123"
-          :call-state-fn call-state-fn
-          :state-transition-fn state-transition-fn}))
-      (is (match?
-           {:extra-env {"ECA_AGENT" "1"
-                        "ECA_CHAT_ID" "chat-123"}}
-           @captured-opts))))
-  (testing "ECA_CHAT_ID is omitted when there is no chat id"
-    (let [captured-opts (atom nil)]
-      (with-redefs [fs/exists? (constantly true)
-                    p/process (fn [opts]
-                                (reset! captured-opts opts)
-                                (future {:exit 0 :out "ok"}))]
-        ((get-in m.shell/definitions ["shell_command" :handler])
-         {"command" "ls -lh"}
-         {:db {:workspace-folders [{:uri (h/file-uri "file:///project/foo") :name "foo"}]}
-          :call-state-fn call-state-fn
-          :state-transition-fn state-transition-fn}))
-      (is (= "1" (get-in @captured-opts [:extra-env "ECA_AGENT"])))
-      (is (not (contains? (:extra-env @captured-opts) "ECA_CHAT_ID"))))))
+  (let [spawn p/process
+        command-env (fn [chat-id]
+                      (let [env* (atom nil)]
+                        (with-redefs [p/process (fn [opts]
+                                                  (reset! env* (:extra-env opts))
+                                                  (spawn opts))]
+                          (is (match? {:error false}
+                                      ((get-in m.shell/definitions ["shell_command" :handler])
+                                       {"command" "echo ok" "working_directory" (System/getProperty "user.dir")}
+                                       {:chat-id chat-id
+                                        :call-state-fn call-state-fn
+                                        :state-transition-fn state-transition-fn}))))
+                        @env*))]
+    (testing "spawned process env marks ECA-spawned commands with chat id"
+      (is (match? {"ECA_AGENT" "1" "ECA_CHAT_ID" "chat-123"} (command-env "chat-123"))))
+    (testing "ECA_CHAT_ID is omitted when there is no chat id"
+      (let [env (command-env nil)]
+        (is (= "1" (get env "ECA_AGENT")))
+        (is (not (contains? env "ECA_CHAT_ID")))))))
 
 (deftest shell-stores-process-test
   (testing "Shell command stores the process as a resource in the tool call state"
@@ -144,7 +183,7 @@
                        {:type :text
                         :text "Stdout:\nalso ok"}]}
            (with-redefs [fs/exists? (constantly true)
-                         p/process (constantly (reset! proc (future {:exit 0 :out "also ok"})))]
+                         shell/start-shell-process! (constantly (reset! proc (future {:exit 0 :out "also ok"})))]
              ((get-in m.shell/definitions ["shell_command" :handler])
               {"command" "ls -lh"}
               {:db {:workspace-folders [{:uri (h/file-uri "file:///project/foo") :name "foo"}]}
@@ -177,7 +216,7 @@
                                 {:type :text
                                  :text "Stdout:\nSome output"}]}
                     (with-redefs [fs/exists? (constantly true)
-                                  p/process (constantly (future {:exit 0 :out "Some output"}))]
+                                  shell/start-shell-process! (constantly (future {:exit 0 :out "Some output"}))]
                       ((get-in m.shell/definitions ["shell_command" :handler])
                        {"command" command}
                        {:db {:workspace-folders [{:uri (h/file-uri "file:///project/foo") :name "foo"}]}

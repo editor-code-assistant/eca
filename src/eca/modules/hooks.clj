@@ -5,7 +5,6 @@
    them; disabling the module turns them all off."
   (:require
    [babashka.fs :as fs]
-   [babashka.process :as p]
    [camel-snake-kebab.core :as csk]
    [cheshire.core :as json]
    [clojure.string :as string]
@@ -104,17 +103,12 @@
 
 (defn run-shell-cmd [opts]
   (try
-    (let [timeout-ms (or (:timeout opts) default-hook-timeout-ms)
-          proc (shell/start-shell-process! opts)
-          result (deref proc timeout-ms ::timeout)]
-      (if (= result ::timeout)
+    (let [timeout-ms (or (:timeout opts) default-hook-timeout-ms)]
+      (if-let [result (shell/run-shell-process! opts timeout-ms)]
+        (select-keys result [:exit :out :err])
         (do
           (logger/warn logger-tag "Hook timed out" {:timeout-ms timeout-ms})
-          (p/destroy-tree proc)
-          {:exit 1 :out nil :err (format "Hook timed out after %d seconds" (/ timeout-ms 1000))})
-        {:exit (:exit result)
-         :out (:out result)
-         :err (:err result)}))
+          {:exit 1 :out nil :err (str "Hook timed out after " (/ timeout-ms 1000M) " s")})))
     (catch Exception e
       (let [msg (or (.getMessage e) "Caught an Exception during execution of hook")]
         (logger/warn logger-tag "Got an Exception during execution" {:message msg})

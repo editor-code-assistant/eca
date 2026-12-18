@@ -14,6 +14,7 @@
    [eca.features.tools :as f.tools]
    [eca.logger :as logger]
    [eca.modules.hooks :as m.hooks]
+   [eca.shell :as shell]
    [eca.test-helper :as h]
    [matcher-combinators.test :refer [match?]]))
 
@@ -26,6 +27,28 @@
 (defn set-action-payload [a*]
   (fn [p]
     (reset! a* p)))
+
+(deftest shell-hook-timeout-test
+  (with-redefs [shell/run-shell-process! (constantly nil)]
+    (are [ms message] (= message (:err (m.hooks/run-shell-cmd {:timeout ms})))
+      500 "Hook timed out after 0.5 s"
+      1500 "Hook timed out after 1.5 s"
+      1501 "Hook timed out after 1.501 s"
+      30000 "Hook timed out after 30 s")))
+
+(deftest interrupted-shell-hook-test
+  (let [start shell/start-shell-process!
+        started (promise)
+        opts {:cwd (System/getProperty "user.dir")
+              :script (if h/windows? "Start-Sleep -Seconds 5" "exec sleep 5 >/dev/null 2>&1")}]
+    (with-redefs [shell/start-shell-process! (fn [opts]
+                                              (let [proc (start opts)]
+                                                (deliver started proc)
+                                                proc))]
+      (let [call (future (m.hooks/run-shell-cmd opts))
+            proc (deref started 3000 nil)]
+        (is (future-cancel call))
+        (is (some? (some-> proc (deref 1500 nil) :exit)))))))
 
 (deftest map->snake-cased-map-test
   (testing "converts top-level keyword keys only"
