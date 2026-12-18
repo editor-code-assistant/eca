@@ -84,8 +84,7 @@
                      {:toolUseId (:id content)
                       :content (into [{:text (if (string/blank? text) "(no content)" text)}]
                                      (map ->image-block)
-                                     image-contents)
-                      :status (if (:error content) "error" "success")}}]})
+                                     image-contents)}}]})
 
        "reason"
        {:role "assistant"

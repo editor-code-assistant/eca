@@ -5,6 +5,7 @@
    [eca.client-test-helpers :refer [with-client-proxied]]
    [eca.modules.providers.bedrock :as m.bedrock]
    [hato.client :as http]
+   [matcher-combinators.matchers :as m]
    [matcher-combinators.test :refer [match?]])
   (:import
    [java.io ByteArrayInputStream ByteArrayOutputStream]))
@@ -98,11 +99,21 @@
                   :content [{:toolUse {:toolUseId "t1" :name "get_weather" :input {:city "Paris"}}}]}
                  {:role "user"
                   :content [{:toolResult {:toolUseId "t1"
-                                          :status "success"
+                                          :status m/absent
                                           :content [{:text string?}]}}]}]
                 (#'m.bedrock/normalize-conversation
                  [{:role "tool_call" :content {:id "t1" :full-name "get_weather" :arguments {:city "Paris"}}}
                   {:role "tool_call_output" :content {:id "t1" :output {:contents [{:type :text :text "sunny"}]}}}]
+                 nil false))))
+
+  (testing "a nonzero exit code reaches the model without an error status"
+    (is (match? [{:content [{:toolResult {:status m/absent
+                                          :content [{:text #"Exit code: 1\nStdout:\nfile.clj"}]}}]}]
+                (#'m.bedrock/normalize-conversation
+                 [{:role "tool_call_output"
+                   :content {:id "t1" :error true
+                             :output {:contents [{:type :text :text "Exit code: 1"}
+                                                 {:type :text :text "Stdout:\nfile.clj"}]}}}]
                  nil false))))
 
   (testing "consecutive same-role messages are merged"
