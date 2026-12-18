@@ -269,12 +269,11 @@
     (let [running* (promise)
           worker (future
                    (deliver running* true)
-                   (try
-                     ;; Stop may have reached the call before its worker began.
-                     (when (= :executing (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
-                       (run-tool!))
-                     ;; However the worker ends: tool done, handler skipped, or cut short.
-                     (finally (deliver cleanup* true))))]
+                   ;; Stop may have reached the call before its worker began.
+                   (let [run? (= :executing (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))]
+                     (try
+                       (when run? (run-tool!))
+                       (finally (deliver cleanup* run?)))))]
       ;; Returned once it runs, so a cancel always finds a worker that delivers `cleanup*`.
       @running*
       worker)))
@@ -296,7 +295,9 @@
         (try
           ;; The worker ended without finishing the stopped call.
           (when (= :stopping (:status (state)))
-            (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :stop-attempted
+            ;; Only a worker that invoked the tool owes it a postToolCall hook.
+            (f.chat.tool-calls/transition-tool-call! db* chat-ctx id
+                                                     (if @cleanup* :stop-attempted :stopped-before-run)
                                                      (assoc (select-keys (state) [:name :full-name :server :origin :arguments])
                                                             :reason {:code :user-stop}
                                                             :error true
@@ -384,42 +385,43 @@
                         arguments                                                     (normalize-arguments (:arguments decision-plan))
                         _                                                             (swap! db* assoc-in [:chats chat-id :tool-calls id :arguments] arguments)
                         tool-call                                                     (assoc tool-call :arguments arguments)
-                        ask?                                                          (= :ask decision)
-                        details                                                       (when-not arguments-error
-                                                                                        (f.tools/tool-call-details-before-invocation resolved-tool arguments @db* config chat-id ask? id))
-                        summary                                                       (f.tools/tool-call-summary all-tools full-name arguments config @db*)]
+                        ask?                                                          (= :ask decision)]
                     {:id id
                      :cleanup* cleanup*
                      :group (if (true? (:parallel-safe? resolved-tool)) :parallel idx)
                      :ask? ask?
                      :stop-batch? (and tool-call-blocked-by-hook? stop-turn?)
-                     :run! (fn run-tool-call! []
-                             ;; An earlier call of the batch may have been approved & remembered
-                             ;; since the decision, covering this one.
-                             (let [remembered? (and (= :ask decision)
-                                                    (f.chat.tool-calls/remembered-approval-covers-call?
-                                                     @db* {:remembered-approval-covers? remembered-approval-covers?}))
-                                   decision (if remembered? :allow decision)
-                                   reason (if remembered? f.chat.tool-calls/remembered-approval-reason reason)]
-                               (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :tool-run {:approved?*                  approved?*
-                                                                                                   :name                        name
-                                                                                                   :server                      server-name
-                                                                                                   :origin                      origin
-                                                                                                   :arguments                   arguments
-                                                                                                   :manual-approval             (= :ask decision)
-                                                                                                   :asks-user?                  (:asks-user? resolved-tool)
-                                                                                                   :remembered-approval-covers? remembered-approval-covers?
-                                                                                                   :details                     details
-                                                                                                   :summary                     summary})
-                               (when-not (#{:stopping :cleanup :rejected} (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
-                                 (case decision
-                                   ;; Waiting before checking again: an approval remembered meanwhile
-                                   ;; is then seen either here or by the approval of the other call.
-                                   :ask   (do (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-ask {:progress-text f.chat.tool-calls/waiting-approval-progress-text})
-                                              (f.chat.tool-calls/approve-if-remembered! db* chat-ctx id))
-                                   :allow (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-allow {:reason reason})
-                                   :deny  (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-deny {:reason reason})
-                                   (logger/warn logger-tag "Unknown value of approval" {:approval decision :tool-call-id id}))))
+                     :run!
+                         (fn run-tool-call! []
+                           ;; An earlier call may have changed the file or granted approval.
+                           (let [remembered? (and ask?
+                                                  (f.chat.tool-calls/remembered-approval-covers-call?
+                                                   @db* {:remembered-approval-covers? remembered-approval-covers?}))
+                                 decision (if remembered? :allow decision)
+                                 reason (if remembered? f.chat.tool-calls/remembered-approval-reason reason)
+                                 details (when-not arguments-error
+                                           (f.tools/tool-call-details-before-invocation resolved-tool arguments @db* config chat-id (= :ask decision) id))
+                                 summary (f.tools/tool-call-summary all-tools full-name arguments config @db*)]
+                             (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+                             (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :tool-run {:approved?*                  approved?*
+                                                                                                 :name                        name
+                                                                                                 :server                      server-name
+                                                                                                 :origin                      origin
+                                                                                                 :arguments                   arguments
+                                                                                                 :manual-approval             (= :ask decision)
+                                                                                                 :asks-user?                  (:asks-user? resolved-tool)
+                                                                                                 :remembered-approval-covers? remembered-approval-covers?
+                                                                                                 :details                     details
+                                                                                                 :summary                     summary})
+                             (when-not (#{:stopping :cleanup :rejected} (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
+                               (case decision
+                                 ;; Waiting before checking again: an approval remembered meanwhile
+                                 ;; is then seen either here or by the approval of the other call.
+                                 :ask   (do (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-ask {:progress-text f.chat.tool-calls/waiting-approval-progress-text})
+                                            (f.chat.tool-calls/approve-if-remembered! db* chat-ctx id))
+                                 :allow (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-allow {:reason reason})
+                                 :deny  (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-deny {:reason reason})
+                                 (logger/warn logger-tag "Unknown value of approval" {:approval decision :tool-call-id id})))
                              (if (and @approved?* (not tool-call-blocked-by-hook?))
                                (when-not (#{:stopping :cleanup} (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
                                  (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
@@ -548,7 +550,7 @@
                                                                                       :arguments arguments
                                                                                       :reason    {:code code}
                                                                                       :details   details
-                                                                                      :summary   summary}))))}))
+                                                                                      :summary   summary})))))}))
                 prepared (reduce (fn [acc [idx tool-call]]
                                    (let [prepared-call (prepare-tool-call idx tool-call)]
                                      ;; preToolCall continue:false short-circuits the rest of this batch.

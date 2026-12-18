@@ -629,23 +629,45 @@
                         result)
                 "Expected a transition from :cleanup on :stop-requested to be a nop"))))
 
-      ;; Test :rejected -> :cleanup
-      (testing ":rejected -> :cleanup (should handle gracefully)"
-        (let [approved?* (promise)]
-          (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-rejected" :tool-prepare
-                                                         {:name "test" :origin "test" :arguments-text "{}"})
-          (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-rejected" :tool-run
-                                                         {:approved?* approved?* :name "test" :origin "test" :arguments {} :manual-approval true})
-          (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-rejected" :approval-ask
-                                                         {:state :running :text "Waiting"})
-          (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-rejected" :user-reject)
+      (testing "other events are still invalid after rejection"
+        (swap! db* assoc-in [:chats chat-id :tool-calls "tool-rejected"] {:status :rejected})
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Invalid state transition"
+                              (f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-rejected" :user-approve)))))))
 
-          ;; Try to stop an already rejected tool call
-          (is (thrown-with-msg?
-               clojure.lang.ExceptionInfo
-               #"Invalid state transition"
-               (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-rejected" :stop-requested))
-              "Expected exception as already rejected tool calls cannot be stopped"))))))
+(deftest stop-continues-past-finished-call-test
+  (doseq [[initial event terminal] [[:cleanup :cleanup-finished :completed]
+                                    [:waiting-approval :user-reject :rejected]]]
+    (h/reset-components!)
+    (let [db* (h/db*)
+          ctx (assoc (h/components) :chat-id "chat")
+          snapshot (promise)
+          resume (promise)
+          worker (future (deref (promise) 10000 nil))
+          active f.chat.tool-calls/get-active-tool-calls]
+      (swap! db* assoc-in [:chats "chat"]
+             {:status :running
+              :tool-calls {"a" {:status initial :approved?* (promise) :outputs ["original"]}
+                           "b" {:status :executing :future worker}}})
+      (try
+        (with-redefs [f.chat.tool-calls/get-active-tool-calls
+                      (fn [db id]
+                        (let [calls (active db id)]
+                          (deliver snapshot true)
+                          (deref resume 5000 nil)
+                          calls))]
+          (let [stop (future (f.chat/prompt-stop {:chat-id "chat"} db* (h/messenger) (h/config) (h/metrics)))]
+            (is (true? (deref snapshot 3000 false)))
+            (f.chat.tool-calls/transition-tool-call! db* ctx "a" event)
+            (let [finished (f.chat.tool-calls/get-tool-call-state @db* "chat" "a")]
+              (deliver resume true)
+              (is (not= :timeout (deref stop 3000 :timeout)))
+              (is (= terminal (:status finished)))
+              (is (= finished (f.chat.tool-calls/get-tool-call-state @db* "chat" "a")))
+              (is (future-cancelled? worker))
+              (is (true? (get-in @db* [:chats "chat" :prompt-finished?]))))))
+        (finally
+          (deliver resume true)
+          (future-cancel worker))))))
 
 ;; TODO: This test and the previous test seem to be testing similar things.  Clean up.
 (deftest transition-tool-call-stop-transitions-test

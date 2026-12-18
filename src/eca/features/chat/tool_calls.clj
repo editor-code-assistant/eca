@@ -33,14 +33,13 @@
   [db chat-id tool-call-id]
   (get-in db [:chats chat-id :tool-calls tool-call-id]))
 
-(defn get-active-tool-calls
-  "Returns a map of tool-call-id -> tool calls that are still active.
+(def ^:private terminal-statuses #{:completed :rejected})
 
-  Active tool calls are those not in the following states: :completed, :rejected."
+(defn get-active-tool-calls
+  "Returns the chat's active tool calls by id."
   [db chat-id]
   (->> (get-in db [:chats chat-id :tool-calls] {})
-       (remove (fn [[_ state]]
-                 (#{:completed :rejected} (:status state))))
+       (remove (fn [[_ state]] (terminal-statuses (:status state))))
        (into {})))
 
 (def waiting-approval-progress-text "Waiting for tool call approval")
@@ -132,6 +131,7 @@
    - :resources-created   - Some new resources were created during the call.
    - :resources-destroyed - Some existing resources were destroyed.
    - :stop-attempted      - We have done all we can to stop the tool call.  The tool may or may not be actually stopped.
+   - :stopped-before-run  - Stop reached the worker before it invoked the tool.
 
    Actions:
    - send-* notifications
@@ -215,13 +215,11 @@
    {:status :cleanup
     :actions [:save-execution-result :send-toolCallRejected :emit-tool-called]}
 
-   ;; And now all the :stop-requested transitions
+   [:stopping :stopped-before-run]
+   {:status :cleanup
+    :actions [:save-execution-result :send-toolCallRejected]}
 
-   ;; Note: There are, currently, no transitions from the terminal statuses
-   ;; on :stop-requested.
-   ;; This is because :stop-requested is only sent to active statuses.
-   ;; Also, we don't want to have transitions out from terminal states,
-   ;; even if they are self-transitions.
+   ;; Stop requests for active calls.
 
    [:executing :stop-requested]
    {:status :stopping
@@ -483,42 +481,33 @@
    - event: Event keyword (e.g., :tool-prepare, :tool-run, :user-approve)
    - event-data: Optional map with event-specific data
 
-   Returns: the transition, {:status new-status :actions actions-executed}.
-
-   Throws: ex-info if the transition is invalid for the current state.
-
-   Note: The status is updated before any actions are run.
-   Actions are run in the order specified."
-  [db* chat-ctx tool-call-id event & [event-data]]
-  (let [status-path [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :status]
-        ;; The transition is chosen from the status in the same swap that
-        ;; changes it, so of two concurrent events only one leaves a status.
-        [old-db] (swap-vals! db* (fn [db]
-                                   (if-let [status (:status (get tool-call-state-machine
-                                                                 [(get-in db status-path :initial) event]))]
-                                     (assoc-in db status-path status)
-                                     db)))
-        current-status (get-in old-db status-path :initial) ; Default to :initial if no state
-        transition-key [current-status event]
-        {:keys [status actions] :as transition} (get tool-call-state-machine transition-key)]
-
-    (logger/debug logger-tag "Tool call transition"
-                  {:tool-call-id tool-call-id :current-status current-status :event event :status status})
-
-    (when-not status
-      (let [valid-events (map second (filter #(= current-status (first %))
-                                             (keys tool-call-state-machine)))]
-        (throw (ex-info "Invalid state transition"
-                        {:current-status current-status
-                         :event event
-                         :tool-call-id tool-call-id
-                         :valid-events valid-events}))))
-
-    (doseq [action actions]
-      (execute-action! action db* chat-ctx tool-call-id event-data))
-    (f.chat.lifecycle/trigger-chat-status-hook! (assoc chat-ctx :db* db*))
-
-    transition))
+   Returns the transition, or nil if Stop reached a finished call.
+   Throws ex-info for other invalid transitions. Actions run in order after the status changes."
+  [db* {:keys [chat-id] :as chat-ctx} tool-call-id event & [event-data]]
+  (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
+    (let [status-path [:chats chat-id :tool-calls tool-call-id :status]
+          ;; Choose and apply the transition in the same swap.
+          [old-db] (swap-vals! db* (fn [db]
+                                     (if-let [status (:status (get tool-call-state-machine
+                                                                   [(get-in db status-path :initial) event]))]
+                                       (assoc-in db status-path status)
+                                       db)))
+          current-status (get-in old-db status-path :initial)
+          {:keys [status actions] :as transition} (get tool-call-state-machine [current-status event])]
+      ;; A call can finish after Stop takes its snapshot of active calls.
+      (when-not (and (= :stop-requested event) (terminal-statuses current-status))
+        (when-not transition
+          (throw (ex-info "Invalid state transition"
+                          {:current-status current-status
+                           :event event
+                           :tool-call-id tool-call-id
+                           :valid-events (for [[from e] (keys tool-call-state-machine) :when (= from current-status)] e)})))
+        (logger/debug logger-tag "Tool call transition"
+                      {:tool-call-id tool-call-id :current-status current-status :event event :status status})
+        (doseq [action actions]
+          (execute-action! action db* chat-ctx tool-call-id event-data))
+        (f.chat.lifecycle/trigger-chat-status-hook! (assoc chat-ctx :db* db*))
+        transition))))
 
 (def remembered-approval-reason
   "The reason a call allowed by a remembered approval gets, as when

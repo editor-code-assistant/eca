@@ -2,6 +2,7 @@
   (:require
    [clojure.string :as string]
    [clojure.test :refer [are deftest is testing]]
+   [babashka.fs :as fs]
    [eca.config :as config]
    [eca.features.chat :as f.chat]
    [eca.features.chat.lifecycle :as f.chat.lifecycle]
@@ -839,6 +840,45 @@
           (is (= :done (deref batch 3000 :timeout)))
           (is (= (if (= :user-approve answer) ["before" "ask" "after"] ["before" "after"]) @ran)))))))
 
+(deftest edit-preview-follows-previous-write-test
+  (let [path (str (fs/create-temp-file {:suffix ".txt"}))
+        db* (h/db*)
+        ctx (assoc (h/components) :chat-id "chat" :agent :default :provider "openai")
+        history! #(swap! db* update-in [:chats "chat" :messages] conj %)
+        calls [{:id "write" :full-name "eca__write_file" :arguments {"path" path "content" "alpha=on\nbeta=on\n"}}
+               {:id "edit" :full-name "eca__edit_file" :arguments {"path" path "original_content" "on"
+                                                                  "new_content" "off" "all_occurrences" true}}]
+        waiting (promise)]
+    (try
+      (spit path "alpha=off\nbeta=on\n")
+      (swap! db* assoc-in [:chats "chat"] {:status :running :messages []
+                                           :tool-calls {"write" {:status :preparing} "edit" {:status :preparing}}})
+      (add-watch db* ::preview
+                 (fn [_ _ _ db]
+                   (when (= :waiting-approval (get-in db [:chats "chat" :tool-calls "edit" :status]))
+                     (deliver waiting true))))
+      (with-redefs [m.approval/approval (fn [_ tool & _] (if (= "edit_file" (:name tool)) :ask :allow))
+                    f.chat.lifecycle/maybe-renew-auth-token (constantly nil)]
+        (let [batch (future ((f.chat.tool-batch/on-tools-called! ctx (atom "") history! []) calls))]
+          (try
+            (is (true? (deref waiting 5000 false)))
+            (let [preview (some (fn [{:keys [content]}]
+                                  (when (and (= "edit" (:id content)) (= :toolCallRun (:type content)))
+                                    (:details content)))
+                                (:chat-content-received (h/messages)))]
+              (is (match? {:linesAdded 2 :linesRemoved 2} preview))
+              (f.chat.tool-calls/transition-tool-call! db* ctx "edit" :user-approve)
+              (is (not= :timeout (deref batch 5000 :timeout)))
+              (is (= "alpha=off\nbeta=off\n" (slurp path)))
+              (is (= [(:diff preview) (:diff preview)]
+                     (for [{:keys [content]} (get-in @db* [:chats "chat" :messages])
+                           :when (= "edit" (:id content))]
+                       (get-in content [:details :diff])))))
+            (finally (future-cancel batch)))))
+      (finally
+        (remove-watch db* ::preview)
+        (fs/delete-if-exists path)))))
+
 (deftest failed-alone-test
   (let [ran (atom [])]
     (with-batch ["a" "b"] #{} #{}
@@ -872,9 +912,9 @@
 
 (deftest stop-waits-for-worker-test
   (let [started (promise)
+        in-hook (promise)
         release (promise)]
-    ;; The stopped call's work after its handler returned, like a slow hook.
-    (with-redefs [f.tools/tool-call-details-after-invocation (fn [& _] (deref release 10000 nil) nil)]
+    (with-redefs [m.hooks/post-tool-call (fn [& _] (deliver in-hook true) (deref release 10000 nil) nil)]
       (with-batch ["a"] #{} #{}
         (fn [_]
           (deliver started true)
@@ -883,6 +923,7 @@
         (fn [{:keys [batch]}]
           (is (true? (deref started 3000 false)))
           (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics))
+          (is (true? (deref in-hook 3000 false)))
           (is (= :waiting (deref batch 300 :waiting)))
           (deliver release true)
           (is (= :stopped (deref batch 3000 :timeout))))))))
@@ -895,7 +936,8 @@
                                          :outputs [{:type :text :text "Tool call was stopped."}]}]]]
     (let [execute @#'f.chat.tool-calls/execute-action!
           ran (atom [])]
-      (with-redefs [f.chat.tool-calls/execute-action!
+      (with-redefs [m.hooks/post-tool-call (fn [& _] (swap! ran conj :post-tool-call) nil)
+                    f.chat.tool-calls/execute-action!
                     (fn [action & args]
                       (when (= stop-at action)
                         (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics)))
@@ -904,7 +946,7 @@
           (fn [id] (swap! ran conj id) {:contents []})
           (fn [{:keys [batch]}]
             (is (= :stopped (deref batch 3000 :timeout)))
-            (is (empty? @ran))
+            (is (empty? @ran) "neither the handler nor its postToolCall hook ran")
             (is (match? state (f.chat.tool-calls/get-tool-call-state (h/db) "chat" "a")))))))))
 
 (deftest report-tool-call-progress!-test

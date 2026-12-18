@@ -374,7 +374,11 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
 ### Parallel tool calls
 
-ECA runs the tool calls of a model response in the order the model wrote them. An MCP call runs alone by default. A call of a tool with `annotations.readOnlyHint: true` can run at the same time as parallel-safe calls next to it. Set `parallelSafe: true` to allow this for every tool of a server:
+ECA groups consecutive parallel-safe calls in a model response. Each other call runs alone. ECA runs these groups in the order the model requested, waiting for each group to finish before starting the next.
+
+Within a group, an automatically approved call can start while an earlier call waits for your approval. Either call can finish first.
+
+MCP tools run alone by default unless they declare `annotations.readOnlyHint: true`. Set `parallelSafe: true` to allow all tools on a server to run in parallel:
 
 ```json
 {"mcpServers": {"docs": {"command": "docs-server", "parallelSafe": true}}}
