@@ -235,6 +235,25 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
     Signs in via OAuth with a free account. To use an [API key](https://equibles.com/dashboard/apikeys) instead, drop `?auth=oauth` and add an `Authorization: Bearer ${env:EQUIBLES_API_KEY}` header. [Docs](https://equibles.com/docs/mcp/tools).
 
+=== "Firecrawl"
+
+    [Firecrawl](https://www.firecrawl.dev/?utm_source=eca&utm_medium=integration): web search, page scraping to markdown, site mapping and crawling, plus [Firecrawl Alexandria](https://alexandria.firecrawl.dev/?utm_source=eca&utm_medium=integration) for structured data.
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "mcpServers": {
+        "firecrawl": {
+          "url": "https://mcp.firecrawl.dev/v2/mcp",
+          "headers": {
+            "Authorization": "Bearer ${env:FIRECRAWL_API_KEY}"
+          }
+        }
+      }
+    }
+    ```
+
+    Get a key at [firecrawl.dev/app/api-keys](https://www.firecrawl.dev/app/api-keys?utm_source=eca&utm_medium=integration), or drop `headers` and use `https://mcp.firecrawl.dev/v2/mcp-oauth` to sign in via OAuth. [Docs](https://docs.firecrawl.dev/mcp-server?utm_source=eca&utm_medium=integration).
+
 === "FXMacroData"
 
     [FXMacroData](https://fxmacrodata.com): macroeconomic releases, central bank rates, release calendars and FX rates for 22 currencies.
