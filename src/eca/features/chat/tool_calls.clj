@@ -121,6 +121,9 @@
    Events:
    - :tool-prepare        - LLM preparing tool call (can happen multiple times).
    - :tool-run            - LLM ready to run tool call.
+   - :prepare-approval    - Manual tool-run, notified only once waiting for approval.
+   - :server-start        - The provider is already running this tool.
+   - :server-stop         - Stop a provider tool locally without waiting for a worker.
    - :user-approve        - User approves tool call.
    - :user-reject         - User rejects tool call.
    - :send-reject         - A made-up event to cause a toolCallReject.  Used in a context where the message data is available.
@@ -154,6 +157,10 @@
    {:status :preparing
     :actions [:init-tool-call-state :send-toolCallPrepare]}
 
+   [:initial :server-start]
+   {:status :executing
+    :actions [:send-toolCallPrepare :send-toolCallRun :send-toolCallRunning :send-progress]}
+
    [:preparing :tool-prepare]
    {:status :preparing
     :actions [:send-toolCallPrepare]} ; Multiple prepares allowed
@@ -161,11 +168,15 @@
    [:preparing :tool-run]
    {:status :check-approval
     :actions [:init-arguments :init-approval-promise :send-toolCallRun]}
-   ;; All promises must be deref'ed.
+
+   ;; A client can answer a manual toolCallRun as soon as we send it.
+   [:preparing :prepare-approval]
+   {:status :check-approval
+    :actions [:init-arguments :init-approval-promise]}
 
    [:check-approval :approval-ask]
    {:status :waiting-approval
-    :actions [:send-progress]}
+    :actions [:send-toolCallRun :send-progress]}
 
    [:check-approval :approval-allow]
    {:status :execution-approved
@@ -221,6 +232,11 @@
 
    ;; Stop requests for active calls.
 
+   ;; Provider tools have no local worker to cancel or to finish cleanup.
+   [:executing :server-stop]
+   {:status :completed
+    :actions [:set-decision-reason :send-toolCallRejected]}
+
    [:executing :stop-requested]
    {:status :stopping
     :actions [:cancel-future]}
@@ -261,15 +277,16 @@
   (case action
     ;; Notification actions
     :save-execution-result
-    (swap! db* update-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id]
-           merge
-           (select-keys event-data [:outputs :error :total-time-ms]))
+    (do
+      ;; Record a provider result only if it beat Stop, before the post-call hooks.
+      (when-let [record-history! (:record-history! event-data)] (record-history!))
+      (swap! db* update-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id]
+             merge
+             (select-keys event-data [:outputs :error :total-time-ms])))
 
     :send-progress
-    (f.chat.lifecycle/send-content! chat-ctx :system
-                                    {:type :progress
-                                     :state :running
-                                     :text (progress-text @db* (:chat-id chat-ctx) (:progress-text event-data))})
+    (when-let [text (progress-text @db* (:chat-id chat-ctx) (:progress-text event-data))]
+      (f.chat.lifecycle/send-content! chat-ctx :system {:type :progress :state :running :text text}))
 
     :send-toolCallPrepare
     (f.chat.lifecycle/send-content! chat-ctx :assistant
@@ -283,17 +300,10 @@
                                      :summary (:summary event-data)))
 
     :send-toolCallRun
-    (f.chat.lifecycle/send-content! chat-ctx :assistant
-                                    (assoc-some
-                                     {:type :toolCallRun
-                                      :id tool-call-id
-                                      :name (:name event-data)
-                                      :server (:server event-data)
-                                      :origin (:origin event-data)
-                                      :arguments (:arguments event-data)
-                                      :manual-approval (:manual-approval event-data)}
-                                     :details (:details event-data)
-                                     :summary (:summary event-data)))
+    (let [state (get-tool-call-state @db* (:chat-id chat-ctx) tool-call-id)]
+      (f.chat.lifecycle/send-content! chat-ctx :assistant
+                                      (assoc (select-keys state [:name :server :origin :arguments :manual-approval :details :summary])
+                                             :type :toolCallRun :id tool-call-id)))
 
     :send-toolCallRunning
     (f.chat.lifecycle/send-content! chat-ctx :assistant
@@ -416,13 +426,16 @@
 
     :init-arguments
     (swap! db* update-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id]
-           #(-> %
-                (assoc :arguments (:arguments event-data))
-                (assoc-some :summary (:summary event-data)
-                            :details (:details event-data)
-                            :manual-approval (:manual-approval event-data)
-                            :asks-user? (:asks-user? event-data)
-                            :remembered-approval-covers? (:remembered-approval-covers? event-data))))
+           assoc-some
+           :name (:name event-data)
+           :server (:server event-data)
+           :origin (:origin event-data)
+           :arguments (:arguments event-data)
+           :summary (:summary event-data)
+           :details (:details event-data)
+           :manual-approval (:manual-approval event-data)
+           :asks-user? (:asks-user? event-data)
+           :remembered-approval-covers? (:remembered-approval-covers? event-data))
 
     :set-decision-reason
     (swap! db* assoc-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :decision-reason]
@@ -471,40 +484,58 @@
     ;; Default case for unknown actions
     (logger/warn logger-tag "Unknown action" {:action action :tool-call-id tool-call-id})))
 
-(defn transition-tool-call!
-  "Execute an event-driven state transition for a tool call.
+(defn ^:private next-transition
+  "Choose the transition, ignoring stale answers, stops and provider callbacks."
+  [db {:keys [chat-id prompt-id]} tool-call-id event {:keys [answer-to]}]
+  (let [chat (get-in db [:chats chat-id])
+        {:keys [status origin approved?*] :or {status :initial}} (get-in chat [:tool-calls tool-call-id])]
+    (cond
+      ;; Stop marks the chat before visiting its calls. Check again at the point of registration or completion.
+      (and (= :server-start event) (f.chat.lifecycle/chat-stop-reason chat prompt-id)) nil
+      (and (= :execution-end event) (= :server origin)
+           (or (= :completed status) (f.chat.lifecycle/chat-stop-reason chat prompt-id))) nil
 
-   Args:
-   - db*: Database atom
-   - chat-ctx: Chat context map with :chat-id, :request-id, :messenger
-   - tool-call-id: Tool call identifier
-   - event: Event keyword (e.g., :tool-prepare, :tool-run, :user-approve)
-   - event-data: Optional map with event-specific data
+      ;; Don't apply an answer to a call replaced since we looked it up.
+      (and answer-to (or (not= :waiting-approval status)
+                         (not (identical? answer-to approved?*))
+                         (= :stopping (:status chat)))) nil
 
-   Returns the transition, or nil if Stop reached a finished call.
-   Throws ex-info for other invalid transitions. Actions run in order after the status changes."
-  [db* {:keys [chat-id] :as chat-ctx} tool-call-id event & [event-data]]
-  (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
-    (let [status-path [:chats chat-id :tool-calls tool-call-id :status]
-          ;; Choose and apply the transition in the same swap.
-          [old-db] (swap-vals! db* (fn [db]
-                                     (if-let [status (:status (get tool-call-state-machine
-                                                                   [(get-in db status-path :initial) event]))]
-                                       (assoc-in db status-path status)
-                                       db)))
-          current-status (get-in old-db status-path :initial)
-          {:keys [status actions] :as transition} (get tool-call-state-machine [current-status event])]
-      ;; A call can finish after Stop takes its snapshot of active calls.
-      (when-not (and (= :stop-requested event) (terminal-statuses current-status))
-        (when-not transition
+      (and (= :stop-requested event) (terminal-statuses status)) nil
+
+      (and (= :stop-requested event) (= :server origin) (= :executing status))
+      (get tool-call-state-machine [:executing :server-stop])
+
+      :else
+      (or (get tool-call-state-machine [status event])
           (throw (ex-info "Invalid state transition"
-                          {:current-status current-status
+                          {:current-status status
                            :event event
                            :tool-call-id tool-call-id
-                           :valid-events (for [[from e] (keys tool-call-state-machine) :when (= from current-status)] e)})))
+                           :valid-events (for [[from e] (keys tool-call-state-machine) :when (= from status)] e)}))))))
+
+(defn transition-tool-call!
+  "Apply `event` and run its actions in order. Returns nil for a stale event."
+  [db* {:keys [chat-id] :as chat-ctx} tool-call-id event & [event-data]]
+  (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
+    (let [path [:chats chat-id :tool-calls tool-call-id]
+          transition-for #(next-transition % chat-ctx tool-call-id event event-data)
+          server-call (when (= :server-start event) (dissoc event-data :arguments-text :progress-text))
+          remember (when (= :user-approve event) (:remember-approval event-data))
+          [old-db] (swap-vals! db* (fn [db]
+                                     (if-let [status (:status (transition-for db))]
+                                       ;; Stop must see the provider origin as soon as the call is executing.
+                                       (let [call (or server-call (get-in db path))]
+                                         (cond-> (assoc-in db path (assoc call :status status))
+                                           ;; Grant permission before delivery wakes the batch.
+                                           remember (db/update-remembered-approvals chat-id remember)))
+                                       db)))
+          current-status (:status (get-in old-db path) :initial)]
+      (when-let [{:keys [status actions] :as transition} (transition-for old-db)]
         (logger/debug logger-tag "Tool call transition"
                       {:tool-call-id tool-call-id :current-status current-status :event event :status status})
-        (doseq [action actions]
+        ;; Stop can reject a provider call between Prepare, Run and Running.
+        (doseq [action actions
+                :while (or (not server-call) (= :executing (:status (get-in @db* path))))]
           (execute-action! action db* chat-ctx tool-call-id event-data))
         (f.chat.lifecycle/trigger-chat-status-hook! (assoc chat-ctx :db* db*))
         transition))))
@@ -530,14 +561,8 @@
   (let [state (get-tool-call-state @db* (:chat-id chat-ctx) tool-call-id)]
     (when (and (= :waiting-approval (:status state))
                (remembered-approval-covers-call? @db* state))
-      (try
-        (transition-tool-call! db* chat-ctx tool-call-id :user-approve
-                               {:reason remembered-approval-reason})
-        true
-        (catch clojure.lang.ExceptionInfo e
-          ;; Another event (the user's answer, a stop) changed the status first.
-          (when-not (= "Invalid state transition" (ex-message e))
-            (throw e)))))))
+      (boolean (transition-tool-call! db* chat-ctx tool-call-id :user-approve
+                                      {:answer-to (:approved?* state) :reason remembered-approval-reason})))))
 
 (defn approve-remembered-waiting-calls!
   "Approves the tool calls waiting for approval in `chat-id`'s chat session (its

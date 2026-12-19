@@ -320,11 +320,11 @@
       (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-prepare prepare-event-data)
 
       ;; Step 2: :preparing -> :check-approval
-      (let [result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run run-event-data)]
+      (let [result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :prepare-approval run-event-data)]
         (is (match? {:status :check-approval
-                     :actions [:init-arguments :init-approval-promise :send-toolCallRun]}
+                     :actions [:init-arguments :init-approval-promise]}
                     result)
-            "Expected transition to :check-approval with init promise and send run actions")
+            "Expected to prepare the approval before notifying the client")
 
         (let [tool-state (#'f.chat.tool-calls/get-tool-call-state @db* chat-id tool-call-id)]
           (is (= :check-approval (:status tool-state))
@@ -335,9 +335,9 @@
       ;; Step 3: :check-approval -> :waiting-approval (manual approval needed)
       (let [result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :approval-ask manual-approve-event-data)]
         (is (match? {:status :waiting-approval
-                     :actions [:send-progress]}
+                     :actions [:send-toolCallRun :send-progress]}
                     result)
-            "Expected transition to :waiting-approval with send progress action")
+            "Expected the manual request on entering :waiting-approval")
 
         (let [tool-state (#'f.chat.tool-calls/get-tool-call-state @db* chat-id tool-call-id)]
           (is (= :waiting-approval (:status tool-state))
@@ -407,7 +407,7 @@
 
       (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-prepare
                                                      {:name "test" :origin "test" :arguments-text "{}"})
-      (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run
+      (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :prepare-approval
                                                      {:approved?* approved?* :name "test" :origin "test" :arguments {} :manual-approval true})
       (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :approval-ask
                                                      {:state :running :text "Waiting"})
@@ -511,7 +511,7 @@
           ask-approval! (fn [tool-call-id]
                           (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-prepare
                                                                      {:name "shell" :origin :native :arguments-text "{}"})
-                          (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run
+                          (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :prepare-approval
                                                                      {:approved?* (promise)
                                                                       :name "shell"
                                                                       :origin :native
@@ -693,7 +693,7 @@
         (let [approved?* (promise)]
           (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-2" :tool-prepare
                                                          {:name "test" :origin "test" :arguments-text "{}"})
-          (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-2" :tool-run
+          (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-2" :prepare-approval
                                                          {:approved?* approved?* :name "test" :origin "test" :arguments {} :manual-approval true})
           (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-2" :approval-ask
                                                          {:state :running :text "Waiting"})
@@ -743,14 +743,14 @@
                                                                  :server server
                                                                  :origin :native
                                                                  :arguments-text "{}"}))
-          run! (fn [tool-call-id name server & [tool-traits]]
-                 (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run
+          run! (fn [tool-call-id event name server & [tool-traits]]
+                 (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id event
                                                             (merge {:approved?* (promise)
                                                                     :name name
                                                                     :server server
                                                                     :origin :native
                                                                     :arguments {}
-                                                                    :manual-approval true}
+                                                                    :manual-approval (= :prepare-approval event)}
                                                                    tool-traits)))]
       (swap! db* assoc-in [:chats chat-id] {:id chat-id :status :running})
       (with-redefs [m.hooks/run-shell-cmd
@@ -759,9 +759,8 @@
                       {:exit 0 :out nil :err nil})]
         ;; Hook stdin keys are snake_case and :status is serialized as a string.
         (prepare! "tool-1" "shell" "eca")
-        (run! "tool-1" "shell" "eca")
-        (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-1" :approval-ask
-                                                   {:progress-text "Waiting for tool call approval"})
+        (run! "tool-1" :prepare-approval "shell" "eca")
+        (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-1" :approval-ask)
         (is (match? {:status "running"
                      :awaiting_user_input true
                      :waiting_reason "toolApproval"
@@ -771,9 +770,8 @@
                     (last-hook)))
 
         (prepare! "tool-2" "shell" "eca")
-        (run! "tool-2" "shell" "eca")
-        (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-2" :approval-ask
-                                                   {:progress-text "Waiting for tool call approval"})
+        (run! "tool-2" :prepare-approval "shell" "eca")
+        (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "tool-2" :approval-ask)
         (is (match? {:pending_approval_tool_call_ids ["tool-1" "tool-2"]
                      :awaiting_user_input true}
                     (last-hook)))
@@ -794,7 +792,7 @@
 
         (prepare! "question" "ask_user" "eca")
         ;; the tool batch passes ask_user's :asks-user?
-        (run! "question" "ask_user" "eca" {:asks-user? true})
+        (run! "question" :tool-run "ask_user" "eca" {:asks-user? true})
         (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx "question" :approval-allow
                                                    {:reason {:code :user-config-allow
                                                              :text "allowed"}})
@@ -1180,7 +1178,7 @@
       ;; Tool 2
       (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx-2 tool-call-id :tool-prepare
                                                      {:name "test2" :origin "test" :arguments-text "{}"})
-      (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx-2 tool-call-id :tool-run
+      (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx-2 tool-call-id :prepare-approval
                                                      {:approved?* approved-2* :name "test2" :origin "test" :arguments {} :manual-approval true})
 
       (let [state-1 (#'f.chat.tool-calls/get-tool-call-state @db* chat-id-1 tool-call-id)
@@ -1226,7 +1224,7 @@
       ;; Set up tool call with promise but don't approve/reject
       (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-prepare
                                                      {:name "test" :origin "test" :arguments-text "{}"})
-      (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :tool-run
+      (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :prepare-approval
                                                      {:approved?* approved?* :name "test" :origin "test" :arguments {} :manual-approval true})
 
       ;; Verify promise times out when not delivered

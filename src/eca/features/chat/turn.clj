@@ -261,8 +261,7 @@
    `:provider-auth`, `:all-tools`, `:auto-continue-limit` and the request's
    state: `:auto-continue-count*` (consecutive recoveries; reset when a
    response completes and its tools run), `:received-msgs*` (the streamed
-   text), `:reasonings*`, `:server-tool-times*`, `:pending-server-tool-uses*`,
-   and `:add-to-history!`."
+   text), `:reasonings*`, `:pending-server-tool-uses*` and `:add-to-history!`."
   [{:keys [db* config chat-id provider model full-model agent] :as chat-ctx} user-messages]
   (let [db @db*
         model-capabilities (get-in db [:models full-model])
@@ -272,7 +271,6 @@
         auto-continue-count* (atom (:auto-continue-count chat-ctx 0))
         received-msgs* (atom "")
         reasonings* (atom {})
-        server-tool-times* (atom {})
         pending-server-tool-uses* (atom {})
         current-api (:api (llm-api/provider->api-handler provider model model-capabilities config))]
     {:chat-ctx chat-ctx
@@ -285,7 +283,6 @@
      :auto-continue-count* auto-continue-count*
      :received-msgs* received-msgs*
      :reasonings* reasonings*
-     :server-tool-times* server-tool-times*
      :pending-server-tool-uses* pending-server-tool-uses*
      :add-to-history! (partial add-to-history! chat-ctx current-api)}))
 

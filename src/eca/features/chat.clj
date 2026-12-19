@@ -559,55 +559,40 @@
                          (update :variant #(or % (get-in @db* [:chats chat-id :variant])))))]
         (prompt params db* messenger config metrics)))))
 
+(defn ^:private remembered-approval-update
+  "Build the session approval update outside the transition's retryable swap."
+  [{:keys [name full-name origin arguments]} db config]
+  ;; Only native tools have granular keys, not MCP tools with the same name.
+  (if-let [{command-keys :keys} (when (= :native origin)
+                                  (f.tools/tool-approval-keys (or full-name name) arguments db config))]
+    (when (seq command-keys)
+      #(update-in % [full-name :remembered-command-keys] (fnil into #{}) command-keys))
+    #(assoc-in % [full-name :remember-to-approve?] true)))
+
 (defn tool-call-approve
   [{:keys [chat-id tool-call-id save]} db* messenger config metrics]
   (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
-    (if-not (get-in @db* [:chats chat-id :tool-calls tool-call-id])
-      (logger/warn logger-tag "tool-call-approve ignored: unknown chat or tool-call"
-                   {:chat-id chat-id :tool-call-id tool-call-id})
-      (let [chat-ctx {:chat-id chat-id
-                      :db* db*
-                      :config config
-                      :metrics metrics
-                      :messenger messenger}
-            remember? (= "session" save)]
-        ;; Remembered before approving, so the batch's next calls, which run once
-        ;; this one is approved, see it.
-        (when remember?
-          ;; Remembered for the chat session (the root chat, shared with its
-          ;; subagents) by full tool name, never server-wide. #639
-          (let [{tool-call-name :name :keys [full-name origin arguments]}
-                (get-in @db* [:chats chat-id :tool-calls tool-call-id])]
-            ;; Granular keys only exist for native tools, an MCP tool named
-            ;; like one (e.g. `git`) is remembered as a whole tool.
-            (if-let [{keys' :keys} (when (= :native origin)
-                                     (f.tools/tool-approval-keys (or full-name tool-call-name) arguments @db* config))]
-              ;; Granular remember (e.g. shell commands): remember only the
-              ;; derived keys instead of whitelisting the whole tool. #153
-              (when (seq keys')
-                (swap! db* db/update-remembered-approvals chat-id
-                       update-in [full-name :remembered-command-keys] (fnil into #{}) keys'))
-              (swap! db* db/update-remembered-approvals chat-id
-                     assoc-in [full-name :remember-to-approve?] true))))
-        (f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :user-approve
-                                                 {:reason {:code :user-choice-allow
-                                                           :text "Tool call allowed by user choice"}})
-        (when remember?
-          (f.chat.tool-calls/approve-remembered-waiting-calls! db* (dissoc chat-ctx :chat-id) chat-id))))))
+    (let [db @db*
+          call (f.chat.tool-calls/get-tool-call-state db chat-id tool-call-id)]
+      (when (= :waiting-approval (:status call))
+        (let [chat-ctx {:chat-id chat-id :db* db* :config config :metrics metrics :messenger messenger}
+              remember (when (= "session" save) (remembered-approval-update call db config))
+              answer {:reason {:code :user-choice-allow :text "Tool call allowed by user choice"}
+                      :answer-to (:approved?* call)
+                      :remember-approval remember}
+              approved? (f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :user-approve answer)]
+          (when (and approved? remember)
+            (f.chat.tool-calls/approve-remembered-waiting-calls! db* (dissoc chat-ctx :chat-id) chat-id)))))))
 
 (defn tool-call-reject
   [{:keys [chat-id tool-call-id]} db* messenger config metrics]
   (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
-    (if-not (get-in @db* [:chats chat-id :tool-calls tool-call-id])
-      (logger/warn logger-tag "tool-call-reject ignored: unknown chat or tool-call"
-                   {:chat-id chat-id :tool-call-id tool-call-id})
-      (let [chat-ctx {:chat-id chat-id
-                      :db* db*
-                      :config config
-                      :metrics metrics
-                      :messenger messenger}]
+    (let [call (f.chat.tool-calls/get-tool-call-state @db* chat-id tool-call-id)
+          chat-ctx {:chat-id chat-id :db* db* :config config :metrics metrics :messenger messenger}]
+      (when (= :waiting-approval (:status call))
         (f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :user-reject
-                                                 {:reason {:code :user-choice-deny
+                                                 {:answer-to (:approved?* call)
+                                                  :reason {:code :user-choice-deny
                                                            :text "Tool call rejected by user choice"}})))))
 
 (defn query-context

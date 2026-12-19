@@ -398,26 +398,29 @@
                                                   (f.chat.tool-calls/remembered-approval-covers-call?
                                                    @db* {:remembered-approval-covers? remembered-approval-covers?}))
                                  decision (if remembered? :allow decision)
+                                 manual-approval? (= :ask decision)
                                  reason (if remembered? f.chat.tool-calls/remembered-approval-reason reason)
                                  details (when-not arguments-error
-                                           (f.tools/tool-call-details-before-invocation resolved-tool arguments @db* config chat-id (= :ask decision) id))
+                                           (f.tools/tool-call-details-before-invocation resolved-tool arguments @db* config chat-id manual-approval? id))
                                  summary (f.tools/tool-call-summary all-tools full-name arguments config @db*)]
                              (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
-                             (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :tool-run {:approved?*                  approved?*
-                                                                                                 :name                        name
-                                                                                                 :server                      server-name
-                                                                                                 :origin                      origin
-                                                                                                 :arguments                   arguments
-                                                                                                 :manual-approval             (= :ask decision)
-                                                                                                 :asks-user?                  (:asks-user? resolved-tool)
-                                                                                                 :remembered-approval-covers? remembered-approval-covers?
-                                                                                                 :details                     details
-                                                                                                 :summary                     summary})
+                             (f.chat.tool-calls/transition-tool-call!
+                              db* chat-ctx id (if manual-approval? :prepare-approval :tool-run)
+                              {:approved?* approved?*
+                               :name name
+                               :server server-name
+                               :origin origin
+                               :arguments arguments
+                               :manual-approval manual-approval?
+                               :asks-user? (:asks-user? resolved-tool)
+                               :remembered-approval-covers? remembered-approval-covers?
+                               :details details
+                               :summary summary})
                              (when-not (#{:stopping :cleanup :rejected} (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
                                (case decision
                                  ;; Waiting before checking again: an approval remembered meanwhile
                                  ;; is then seen either here or by the approval of the other call.
-                                 :ask   (do (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-ask {:progress-text f.chat.tool-calls/waiting-approval-progress-text})
+                                 :ask   (do (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-ask)
                                             (f.chat.tool-calls/approve-if-remembered! db* chat-ctx id))
                                  :allow (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-allow {:reason reason})
                                  :deny  (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-deny {:reason reason})

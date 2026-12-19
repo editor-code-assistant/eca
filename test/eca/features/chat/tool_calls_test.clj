@@ -853,20 +853,17 @@
       (spit path "alpha=off\nbeta=on\n")
       (swap! db* assoc-in [:chats "chat"] {:status :running :messages []
                                            :tool-calls {"write" {:status :preparing} "edit" {:status :preparing}}})
-      (add-watch db* ::preview
-                 (fn [_ _ _ db]
-                   (when (= :waiting-approval (get-in db [:chats "chat" :tool-calls "edit" :status]))
-                     (deliver waiting true))))
+      (add-watch (:messages* (h/messenger)) ::preview
+                 (fn [_ _ _ messages]
+                   (let [{:keys [id type details]} (:content (peek (:chat-content-received messages)))]
+                     (when (and (= "edit" id) (= :toolCallRun type))
+                       (deliver waiting details)))))
       (with-redefs [m.approval/approval (fn [_ tool & _] (if (= "edit_file" (:name tool)) :ask :allow))
                     f.chat.lifecycle/maybe-renew-auth-token (constantly nil)]
         (let [batch (future ((f.chat.tool-batch/on-tools-called! ctx (atom "") history! []) calls))]
           (try
-            (is (true? (deref waiting 5000 false)))
-            (let [preview (some (fn [{:keys [content]}]
-                                  (when (and (= "edit" (:id content)) (= :toolCallRun (:type content)))
-                                    (:details content)))
-                                (:chat-content-received (h/messages)))]
-              (is (match? {:linesAdded 2 :linesRemoved 2} preview))
+            (let [preview (deref waiting 5000 :timeout)]
+              (is (match? {:linesAdded 2 :linesRemoved 2 :diff string?} preview))
               (f.chat.tool-calls/transition-tool-call! db* ctx "edit" :user-approve)
               (is (not= :timeout (deref batch 5000 :timeout)))
               (is (= "alpha=off\nbeta=off\n" (slurp path)))
@@ -876,7 +873,7 @@
                        (get-in content [:details :diff])))))
             (finally (future-cancel batch)))))
       (finally
-        (remove-watch db* ::preview)
+        (remove-watch (:messages* (h/messenger)) ::preview)
         (fs/delete-if-exists path)))))
 
 (deftest failed-alone-test
@@ -929,9 +926,9 @@
           (is (= :stopped (deref batch 3000 :timeout))))))))
 
 (deftest stop-during-start-test
-  ;; Stop arrives while the call is being set up: before its approval promise
-  ;; is stored, or before its worker is registered.
+  ;; Stop arrives during approval setup, notification or worker registration.
   (doseq [[stop-at state] [[:init-approval-promise {:status :rejected}]
+                           [:send-toolCallRun {:status :rejected}]
                            [:add-future {:status :completed :error true
                                          :outputs [{:type :text :text "Tool call was stopped."}]}]]]
     (let [execute @#'f.chat.tool-calls/execute-action!
@@ -947,6 +944,11 @@
           (fn [{:keys [batch]}]
             (is (= :stopped (deref batch 3000 :timeout)))
             (is (empty? @ran) "neither the handler nor its postToolCall hook ran")
+            (is (= :toolCallRejected (last (for [{:keys [content]} (:chat-content-received (h/messages))
+                                                  :when (= "a" (:id content))]
+                                              (:type content)))))
+            (when (= :rejected (:status state))
+              (is (= :user-prompt-stop (get-in (h/db) [:chats "chat" :messages 1 :content :rejection-reason]))))
             (is (match? state (f.chat.tool-calls/get-tool-call-state (h/db) "chat" "a")))))))))
 
 (deftest report-tool-call-progress!-test
@@ -1252,6 +1254,14 @@
                             :content {:type :toolCallRejected :id "call-1" :reason :userConfigDeny}}])
                 (:chat-content-received (h/messages)))))
 
+  (testing "an unresolved tool keeps the name and origin sent during preparation"
+    (run-tool-rounds! {:approval :deny
+                       :chat {:tool-calls {"call-1" {:name "gone" :origin :unknown}}}
+                       :rounds [[(assoc (valid-call "call-1") :full-name "gone")]]})
+    (is (match? [{:type :toolCallRun :name "gone" :origin :unknown}
+                 {:type :toolCallRejected :name "gone" :origin :unknown}]
+                (filter #(= "call-1" (:id %)) (map :content (:chat-content-received (h/messages)))))))
+
   (testing "a reopened chat shows it rejected too, with what clients showed of it live"
     (run-tool-rounds! {:approval :deny :rounds [[(valid-call "call-1")]]})
     (let [shown {:id "call-1" :name "test_tool" :server "eca" :origin :eca :summary "Test tool"}
@@ -1299,52 +1309,66 @@
           (is (nil? (:remembered-approval-covers? plan))))))))
 
 (deftest on-tools-called!-approve-and-remember-covers-later-calls-of-the-batch-test
-  (testing "approving & remembering a call allows the batch's calls of the same tool without asking"
+  (doseq [[answer expected] [[:remember ["a" "b"]] [:once ["a"]] [:reject []]]]
     (h/reset-components!)
-    (let [chat-id "test-chat"
-          db* (h/db*)
-          prepared {:status :preparing :name "write_file" :full-name "fs__write_file" :server "fs" :origin :mcp}
-          _ (swap! db* #(-> %
-                            (assoc-in [:chats chat-id :status] :running)
-                            (assoc-in [:chats chat-id :messages] [])
-                            (assoc-in [:chats chat-id :tool-calls "call-1"] prepared)
-                            (assoc-in [:chats chat-id :tool-calls "call-2"] prepared)))
-          chat-ctx {:db* db* :config (h/config) :chat-id chat-id :provider "openai" :agent :default
-                    :messenger (h/messenger) :metrics (h/metrics)}
-          add-to-history! (fn [msg] (swap! db* update-in [:chats chat-id :messages] (fnil conj []) msg))
-          tool-calls [{:id "call-1" :full-name "fs__write_file" :arguments {"path" "/tmp/a"} :arguments-text "{}"}
-                      {:id "call-2" :full-name "fs__write_file" :arguments {"path" "/tmp/b"} :arguments-text "{}"}]
-          called-tools* (atom [])
-          approver (future
-                     (loop [attempts 0]
-                       (when (and (< attempts 500)
-                                  (not= :waiting-approval (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id "call-1"))))
-                         (Thread/sleep 10)
-                         (recur (inc attempts))))
-                     (f.chat/tool-call-approve {:chat-id chat-id :tool-call-id "call-1" :save "session"}
-                                               db* (h/messenger) (h/config) (h/metrics)))]
-      (with-redefs [f.tools/all-tools                           (constantly [write-file-tool])
-                    m.hooks/trigger-if-matches!                 (fn [_ _ _ _ _] nil)
-                    f.tools/call-tool!                          (fn [_ arguments & _]
-                                                                  (swap! called-tools* conj arguments)
-                                                                  {:contents [{:text "ok" :type :text}]})
-                    f.tools/tool-call-details-before-invocation (constantly nil)
-                    f.tools/tool-call-details-after-invocation  (constantly nil)
-                    f.tools/tool-call-summary                   (constantly "Tool")
-                    f.chat.lifecycle/maybe-renew-auth-token            (fn [_] nil)]
-        (let [run (future ((f.chat.tool-batch/on-tools-called! chat-ctx (atom "") add-to-history! []) tool-calls))]
-          (is (not= ::timeout (deref run 10000 ::timeout))
-              "the second call must not wait for another approval")
-          (when (= ::timeout (deref run 0 ::timeout))
-            ;; unblock the batch so the test ends
-            (some-> (f.chat.tool-calls/get-tool-call-state @db* chat-id "call-2") :approved?* (deliver false))))
-        @approver
-        (is (= #{{"path" "/tmp/a"} {"path" "/tmp/b"}} (set @called-tools*)))
-        (is (match? (m/embeds [{:content {:type :toolCallRun :id "call-1" :manual-approval true}}
-                               {:content {:type :toolCallRun :id "call-2" :manual-approval false}}])
-                    (:chat-content-received (h/messages))))
-        (is (= :user-config-allow
-               (get-in (f.chat.tool-calls/get-tool-call-state @db* chat-id "call-2") [:decision-reason :code])))))))
+    (let [db* (h/db*)
+          ctx (assoc (h/components) :chat-id "chat" :provider "openai" :agent :default)
+          prepared (assoc write-file-tool :status :preparing :server "fs")
+          history! #(swap! db* update-in [:chats "chat" :messages] conj %)
+          calls (mapv (fn [id] {:id id :full-name "fs__write_file" :arguments {"path" id}}) ["a" "b"])
+          ran (atom [])
+          requested (promise)
+          send! f.chat.lifecycle/send-content!
+          reply! (fn [handler id & [save]]
+                   (handler {:chat-id "chat" :tool-call-id id :save save} db* (h/messenger) (h/config) (h/metrics)))]
+      (swap! db* assoc-in [:chats "chat"] {:status :running :messages [] :tool-calls {"a" prepared "b" prepared}})
+      (with-redefs [f.tools/all-tools (constantly [write-file-tool])
+                    f.tools/call-tool! (fn [_ args & _] (swap! ran conj (get args "path")) {:contents []})
+                    f.chat.lifecycle/maybe-renew-auth-token (constantly nil)
+                    f.chat.lifecycle/send-content!
+                    (fn [chat-ctx role {:keys [type manual-approval id] :as content}]
+                      (send! chat-ctx role content)
+                      (when (and (= :toolCallRun type) manual-approval)
+                        ;; An automated client can reply before the notification returns.
+                        (cond
+                          (= "b" id) (reply! f.chat/tool-call-reject id)
+                          (= :remember answer) (deliver requested true)
+                          :else (do (reply! (if (= :once answer) f.chat/tool-call-approve f.chat/tool-call-reject) id)
+                                    (reply! f.chat/tool-call-approve id "session")))))]
+        (let [batch (future ((f.chat.tool-batch/on-tools-called! ctx (atom "") history! []) calls))]
+          (try
+            (when (= :remember answer)
+              ;; A separate thread answers while the batch is free to continue. #707
+              (is (true? (deref requested 3000 false)))
+              (reply! f.chat/tool-call-approve "a" "session"))
+            (is (not= ::timeout (deref batch 3000 ::timeout)))
+            (finally (future-cancel batch))))
+        (is (= expected @ran))
+        (is (= [["a" true] ["b" (not= :remember answer)]]
+               (for [{:keys [content]} (:chat-content-received (h/messages))
+                     :when (= :toolCallRun (:type content))]
+                 [(:id content) (:manual-approval content)])))
+        (is (= (if (= :remember answer) :user-config-allow :user-choice-deny)
+               (get-in @db* [:chats "chat" :tool-calls "b" :decision-reason :code])))))))
+
+(deftest stop-during-approve-and-remember-test
+  (doseq [stop-at [:chat :tool]]
+    (let [db* (h/db*)
+          approved?* (promise)
+          call {:status :waiting-approval :approved?* approved?* :origin :native
+                :full-name "eca__shell_command" :arguments {"command" "git status"}}]
+      (swap! db* assoc-in [:chats "chat"] {:status :running :tool-calls {"a" call}})
+      (with-redefs [f.tools/tool-approval-keys
+                    (fn [& _]
+                      ;; Stop marks the chat first, then visits each tool.
+                      (case stop-at
+                        :chat (swap! db* assoc-in [:chats "chat" :status] :stopping)
+                        :tool (f.chat/prompt-stop {:chat-id "chat"} db* (h/messenger) (h/config) (h/metrics)))
+                      {:keys #{"git status"} :complete? true})]
+        (f.chat/tool-call-approve {:chat-id "chat" :tool-call-id "a" :save "session"}
+                                  db* (h/messenger) (h/config) (h/metrics)))
+      (is (= (if (= :chat stop-at) ::pending false) (deref approved?* 0 ::pending)))
+      (is (nil? (get-in @db* [:chats "chat" :remembered-approvals]))))))
 
 (deftest tool-call-approve-and-remember-approves-waiting-calls-test
   (testing "approving & remembering approves the session's waiting calls it covers"
@@ -1367,8 +1391,15 @@
                                   "t3" (waiting "sub" write-file-tool {:covered? false})
                                   "t4" (waiting "sub" delete-tool)}}
               "other" {:id "other" :tool-calls {"t5" (waiting "other" write-file-tool)}}})
-      (f.chat/tool-call-approve {:chat-id "parent" :tool-call-id "t1" :save "session"}
-                                (h/db*) (h/messenger) config (h/metrics))
+      (let [execute! @#'f.chat.tool-calls/execute-action!]
+        (with-redefs [f.chat.tool-calls/execute-action!
+                      (fn [action db* ctx id data]
+                        (when (and (= "t1" id) (= :deliver-approval-true action))
+                          (is (true? (get-in @db* [:chats "parent" :remembered-approvals "fs__write_file" :remember-to-approve?]))
+                              "the permission must be visible before the batch wakes up"))
+                        (execute! action db* ctx id data))]
+          (f.chat/tool-call-approve {:chat-id "parent" :tool-call-id "t1" :save "session"}
+                                    (h/db*) (h/messenger) config (h/metrics))))
       (let [state (fn [chat-id id] (f.chat.tool-calls/get-tool-call-state (h/db) chat-id id))
             approved? (fn [chat-id id] (deref (:approved?* (state chat-id id)) 0 ::pending))]
         (is (= :execution-approved (:status (state "parent" "t1"))))
