@@ -400,7 +400,6 @@
                                               :summary summary})
     (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :tool-run
                                              {:approved?* (promise)
-                                              :future-cleanup-complete?* (promise)
                                               :name name
                                               :server :llm
                                               :origin :server

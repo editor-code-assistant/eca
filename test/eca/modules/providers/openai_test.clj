@@ -1362,6 +1362,22 @@
                (get-in (first @requests*) [:body :prompt_cache_key]))
             "Body should use the default $USER@ECA key when no cache key is provided")))))
 
+(deftest fallback-tool-order-test
+  (let [ids (atom [])
+        items (mapv #(hash-map :type "function_call" :id (str "item-" %) :call_id (str %) :name "tool")
+                    (range 12))]
+    (with-redefs [m.openai/base-responses-request!
+                  (fn [{:keys [on-stream]}]
+                    (doseq [item items]
+                      (on-stream "response.output_item.added" {:item (assoc item :arguments "")}))
+                    (doseq [item (reverse items)]
+                      (on-stream "response.output_item.done" {:item (assoc item :arguments "{}")}))
+                    (on-stream "response.completed" {:response {:output [] :status "completed"
+                                                                :usage {:input_tokens 10 :output_tokens 5}}}))]
+      (m.openai/create-response! (base-provider-params)
+                                 (base-callbacks {:on-tools-called (fn [calls] (reset! ids (mapv :id calls)) nil)}))
+      (is (= (mapv :call_id items) @ids)))))
+
 (deftest create-response-tool-calls-fallback-via-atom-test
   (testing "empty output in response.completed still triggers on-tools-called via atom fallback"
     (let [tools-called* (atom [])

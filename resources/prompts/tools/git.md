@@ -39,7 +39,8 @@ EOF
 4. Return the PR URL.
 
 # Rules when using this tool
-- Don't run Git commands that could lock the same index in parallel. Use `&&` only when one `operation` covers all commands and no intermediate result needs review.
+- Send independent Git commands as separate calls in one response. Wait for confirmation of success before requesting dependent operations, including any that need a SHA or other value from an earlier call's output.
+- Use `&&` only when one `operation` covers all commands and no intermediate result needs review.
 - Never use interactive flags (`-i`, `--interactive`): no interactive terminal, so they hang; use a non-interactive equivalent and say why
 - Push and git config changes only on explicit request; when asked, do it without re-asking
 - Do not create empty commits

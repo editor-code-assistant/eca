@@ -383,6 +383,19 @@
 
 ;; --- handle-stream branches ---
 
+(deftest tool-order-test
+  (let [blocks (atom {})
+        ids (atom [])
+        ctx {:on-prepare-tool-call (constantly nil)
+             :on-tools-called (fn [calls] (reset! ids (mapv :id calls)) nil)}]
+    (doseq [i (reverse (range 12))]
+      (#'m.bedrock/handle-stream "contentBlockStart"
+                                {:contentBlockIndex i :start {:toolUse {:toolUseId (str i) :name "tool"}}} blocks ctx)
+      (#'m.bedrock/handle-stream "contentBlockDelta"
+                                {:contentBlockIndex i :delta {:toolUse {:input "{}"}}} blocks ctx))
+    (#'m.bedrock/handle-stream "messageStop" {:stopReason "tool_use"} blocks ctx)
+    (is (= (mapv str (range 12)) @ids))))
+
 (deftest handle-stream-test
   (let [events* (atom [])
         ctx {:on-message-received #(swap! events* conj [:msg %])

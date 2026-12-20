@@ -712,8 +712,8 @@
 
 (defn ^:private sanitize-tool-calls
   "Keep only the serializable, diagnostic parts of the live tool-call state
-   machine. Drops the promises/futures (:approved?*, :future-cleanup-complete?*,
-   :future) and any content-bearing fields."
+   machine. Drops the promises/futures (:approved?*, :future) and any
+   content-bearing fields."
   [tool-calls]
   (into {}
         (map (fn [[id tc]]

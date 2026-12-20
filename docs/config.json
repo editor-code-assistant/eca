@@ -1421,6 +1421,12 @@
           "description": "Command template with {{argument_name}} placeholders.",
           "markdownDescription": "Command template with {{argument_name}} placeholders."
         },
+        "parallelSafe": {
+          "type": "boolean",
+          "default": false,
+          "description": "Let calls of this tool run at the same time as parallel-safe calls next to them in the same model response. By default each call runs alone.",
+          "markdownDescription": "Let calls of this tool run at the same time as parallel-safe calls next to them in the same model response. By default each call runs alone."
+        },
         "schema": {
           "type": "object",
           "description": "Schema defining the tool's parameters.",
@@ -1721,6 +1727,12 @@
           "description": "Whether this MCP server is disabled.",
           "markdownDescription": "Whether this MCP server is disabled.",
           "default": false
+        },
+        "parallelSafe": {
+          "type": "boolean",
+          "default": false,
+          "description": "Let calls of every tool of this server run at the same time as parallel-safe calls next to them in the same model response. By default only tools with readOnlyHint set to true do.",
+          "markdownDescription": "Let calls of every tool of this server run at the same time as parallel-safe calls next to them in the same model response. By default only tools with `readOnlyHint` set to `true` do."
         },
         "headers": {
           "type": "object",

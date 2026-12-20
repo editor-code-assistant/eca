@@ -372,6 +372,18 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
     Get a key at [you.com/api](https://you.com/api?utm_source=editor-code-assistant-eca&utm_medium=2026-08-oss-integrations&utm_content=docs), or use `https://api.you.com/mcp?profile=free` without a key for basic search. Specialized profiles like `?tools=you-finance` are also available.
 
+### Parallel tool calls
+
+ECA groups consecutive parallel-safe calls in a model response. Each other call runs alone. ECA runs these groups in the order the model requested, waiting for each group to finish before starting the next.
+
+Within a group, an automatically approved call can start while an earlier call waits for your approval. Either call can finish first.
+
+MCP tools run alone by default unless they declare `annotations.readOnlyHint: true`. Set `parallelSafe: true` to allow all tools on a server to run in parallel:
+
+```json
+{"mcpServers": {"docs": {"command": "docs-server", "parallelSafe": true}}}
+```
+
 ## Custom Tools
 
 You can define your own command-line tools that the LLM can use. These are configured via the `customTools` key in your `config.json`.
@@ -380,6 +392,7 @@ The `customTools` value is an object where each key is the name of your tool. Ea
 
 -   `description`: A clear description of what the tool does. This is crucial for the LLM to decide when to use it.
 -   `command`: An string representing the command and its static arguments.
+-   `parallelSafe`: Set to `true` only if a call of this tool can run at the same time as parallel-safe calls next to it in the same model response. Defaults to `false` (runs alone).
 -   `schema`: An object that defines the parameters the LLM can provide.
     -   `properties`: An object where each key is an argument name.
     -   `required`: An array of required argument names.

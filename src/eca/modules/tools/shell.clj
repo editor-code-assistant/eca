@@ -263,6 +263,7 @@
 (def definitions
   {"shell_command"
    {:description (tools.util/read-tool-description "shell_command")
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"command" {:type "string"
                                          :description "The shell command to execute."}

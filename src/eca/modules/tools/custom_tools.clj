@@ -66,6 +66,7 @@
     {tool-name
      {:name tool-name
       :description (:description tool-config)
+      :parallel-safe? (true? (:parallelSafe tool-config))
       :parameters {:type "object"
                    :properties (:properties schema)
                    :required (:required schema)}

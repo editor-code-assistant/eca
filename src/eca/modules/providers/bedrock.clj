@@ -466,7 +466,8 @@
     "messageStop"
     (case (:stopReason data)
       "tool_use"
-      (let [tool-calls (->> (vals @content-block*)
+      (let [tool-calls (->> (sort-by key @content-block*)
+                            (map val)
                             (filter #(= :tool-use (:type %)))
                             (mapv (fn [{:keys [toolUseId name input-json]}]
                                     (merge {:id toolUseId

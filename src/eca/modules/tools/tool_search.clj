@@ -104,6 +104,7 @@
 (def definitions
   {tool-name
    {:description (tools.util/read-tool-description tool-name)
+    :parallel-safe? true
     :parameters {:type "object"
                  :properties {"query" {:type "string"
                                        :description "Keywords describing the capability you need, matched against deferred tool names and descriptions. Omit to list the deferred tools."}
