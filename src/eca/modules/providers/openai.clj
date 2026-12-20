@@ -492,11 +492,19 @@
       (let [message (transcription-error-message status body subscription?)]
         (throw (ex-info message {:error-response {:type "error" :message message} :status status}))))))
 
+;; OpenAI models cite web search results with private-use characters:
+;; U+E200 "cite" (U+E202 id)+ U+E201, e.g. ids "turn0search1" or "turn2view0".
+;; The service usually turns them into url_citation annotations, but sometimes
+;; leaves them in the text, where no client can resolve the ids.
+(defn ^:private strip-citation-markers [text]
+  (string/replace text #"\uE200cite(?:\uE202[^\s\uE200\uE201\uE202]+)+\uE201" ""))
+
 (defn ^:private response-body->result [body]
-  {:output-text (reduce
-                 #(str %1 (:text %2))
-                 ""
-                 (:content (last (:output body))))})
+  {:output-text (strip-citation-markers
+                 (reduce
+                  #(str %1 (:text %2))
+                  ""
+                  (:content (last (:output body)))))})
 
 (defn ^:private non-blank-str [value]
   (let [value (if (coll? value) (first value) value)
@@ -891,6 +899,7 @@
         record-call (fn [calls item-id call]
                       (assoc calls item-id (assoc call :stream-order (get-in calls [item-id :stream-order] (count calls)))))
         reasoning-item-id* (atom nil)
+        held-citation-text* (atom "")
         sync-result* (when-not callbacks (atom nil))
         on-stream-fn
         (if callbacks
@@ -898,8 +907,14 @@
             (case event
               ;; text
               "response.output_text.delta"
-              (on-message-received {:type :text
-                                    :text (:delta data)})
+              ;; A trailing unfinished citation marker waits for the next delta,
+              ;; or the message end. Cite ids have no spaces, so a space releases it.
+              (let [text (strip-citation-markers (str @held-citation-text* (:delta data)))
+                    held (or (re-find #"\uE200[^\s\uE201]*\z" text) "")
+                    text (subs text 0 (- (count text) (count held)))]
+                (reset! held-citation-text* held)
+                (when (seq text)
+                  (on-message-received {:type :text :text text})))
               ;; tools
               "response.function_call_arguments.delta" (when-let [call (get @tool-call-by-item-id* (:item_id data))]
                                                          (on-prepare-tool-call {:id (:id call)
@@ -908,6 +923,9 @@
 
               "response.output_item.done"
               (case (:type (:item data))
+                "message" (let [[held] (reset-vals! held-citation-text* "")]
+                            (when (seq held)
+                              (on-message-received {:type :text :text held})))
                 "reasoning" (do (reset! reasoning-item-id* nil)
                                 (on-reason {:status :finished
                                             :id (-> data :item :id)
@@ -1048,7 +1066,7 @@
                 "response.output_text.delta"
                 (.append sb ^String (:delta data))
                 "response.completed"
-                (reset! sync-result* {:output-text (.toString sb)})
+                (reset! sync-result* {:output-text (strip-citation-markers (.toString sb))})
                 nil))))
         result (base-responses-request!
                 {:rid (llm-util/gen-rid)
