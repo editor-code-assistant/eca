@@ -289,6 +289,22 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
     Get a key at [mobilebox.dev/signup](https://mobilebox.dev/signup) ($5 starter credit), or drop `headers` to sign in via OAuth. Continue on a $10 or $100 monthly plan; cloud Android costs $0.01/min and iOS simulators $0.03/min, billed per second. Ask the agent to delete its phone at the end. [Docs](https://mobilebox.dev/docs).
 
+=== "Health Vietnam"
+
+    [Health Vietnam](https://github.com/healthvietnam/healthvietnam.com): public, read-only Streamable HTTP MCP server exposing 12 tools for evidence-based medical guide search, WHO Asia-Pacific clinical calculators (`calculate_health_metric`), medical directory lookup, and healthcare jobs across 15 languages.
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "mcpServers": {
+        "healthvietnam": {
+          "url": "https://healthvietnam.com/mcp"
+        }
+      }
+    }
+    ```
+
+    No API key or sign-in is required, and all tools are read-only and non-diagnostic. Keep personally identifiable health information (PHI) out of prompts sent to a public remote MCP endpoint. Five companion `SKILL.md` packs are also available via `npx skills add healthvietnam/healthvietnam.com`.
+
 === "Serply"
 
     [Serply](https://serply.io): Google (web, news, scholar, maps, jobs, videos) and Bing search, URL scraping.
