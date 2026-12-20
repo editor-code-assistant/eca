@@ -734,6 +734,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#parallel-tool-calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      Parallel tool calls
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1466,6 +1475,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#parallel-tool-calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      Parallel tool calls
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1945,12 +1963,19 @@ interpolation (<code>${env:...}</code>, <code>${file:...}</code>, <code>${cmd:..
 </div>
 </div>
 </div>
+<h3 id="parallel-tool-calls">Parallel tool calls<a class="headerlink" href="#parallel-tool-calls" title="Permanent link">#</a></h3>
+<p>ECA groups consecutive parallel-safe calls in a model response. Each other call runs alone. ECA runs these groups in the order the model requested, waiting for each group to finish before starting the next.</p>
+<p>Within a group, an automatically approved call can start while an earlier call waits for your approval. Either call can finish first.</p>
+<p>MCP tools run alone by default unless they declare <code>annotations.readOnlyHint: true</code>. Set <code>parallelSafe: true</code> to allow all tools on a server to run in parallel:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;mcpServers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;docs&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;docs-server&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;parallelSafe&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}}}</span>
+</code></pre></div>
 <h2 id="custom-tools">Custom Tools<a class="headerlink" href="#custom-tools" title="Permanent link">#</a></h2>
 <p>You can define your own command-line tools that the LLM can use. These are configured via the <code>customTools</code> key in your <code>config.json</code>.</p>
 <p>The <code>customTools</code> value is an object where each key is the name of your tool. Each tool definition has the following properties:</p>
 <ul>
 <li><code>description</code>: A clear description of what the tool does. This is crucial for the LLM to decide when to use it.</li>
 <li><code>command</code>: An string representing the command and its static arguments.</li>
+<li><code>parallelSafe</code>: Set to <code>true</code> only if a call of this tool can run at the same time as parallel-safe calls next to it in the same model response. Defaults to <code>false</code> (runs alone).</li>
 <li><code>schema</code>: An object that defines the parameters the LLM can provide.<ul>
 <li><code>properties</code>: An object where each key is an argument name.</li>
 <li><code>required</code>: An array of required argument names.</li>
@@ -2417,7 +2442,7 @@ interpolation (<code>${env:...}</code>, <code>${file:...}</code>, <code>${cmd:..
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 18, 2026 09:48:11 UTC">December 18, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 20, 2026 15:20:41 UTC">December 20, 2026</span>
   </span>
 
     
