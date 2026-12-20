@@ -16,6 +16,7 @@
    [eca.features.chat.recovery :as f.chat.recovery]
    [eca.features.chat.replay :as f.chat.replay]
    [eca.features.chat.steer :as f.chat.steer]
+   [eca.features.chat.tool-calls :as f.chat.tool-calls]
    [eca.features.chat.turn :as f.chat.turn]
    [eca.features.context :as f.context]
    [eca.features.prompt :as f.prompt]
@@ -410,9 +411,14 @@
                    (on-message-received {:type :text :text "Done"})
                    (on-message-received {:type :finish}))
         {:keys [chat-id]}
-        (with-redefs [m.hooks/run-hook-action! (fn [_ _ _ data & _]
-                                                 (swap! hooks* conj data)
-                                                 {:exit 0})]
+        (with-redefs [m.hooks/run-hook-action!
+                      (fn [_ _ _ {:keys [chat-id tool-call-id] :as data} db & _]
+                        (swap! hooks* conj data)
+                        (when (#{"ws" "custom"} tool-call-id)
+                          (is (match? [{:role "server_tool_use" :content {:id tool-call-id}}
+                                       {:role "server_tool_result" :content {:tool-use-id tool-call-id}}]
+                                      (take-last 2 (get-in db [:chats chat-id :messages])))))
+                        {:exit 0})]
           (prompt! {:message "Search and illustrate"}
                    {:all-tools-mock (constantly []) :api-mock api-mock}))
         events (group-by :id (map :content (:chat-content-received (h/messages))))
@@ -428,6 +434,71 @@
            (for [{:keys [role content]} (:messages chat) :when (= "server_tool_use" role)]
              (:name content))))
     (is (= :idle (:status chat)))))
+
+(deftest stop-during-provider-start-test
+  (doseq [callback [:on-server-web-search :on-server-image-generation]
+          at [:before-registration :first-notification]]
+    (testing (str callback " " at)
+      (h/reset-components!)
+      (let [stop! #(f.chat/prompt-stop (select-keys % [:chat-id]) (h/db*) (h/messenger) (h/config) (h/metrics))
+            api-mock (fn [{:keys [on-first-response-received] :as callbacks}]
+                       (on-first-response-received)
+                       (let [notify! f.chat.lifecycle/send-content!
+                             check! f.chat.lifecycle/assert-chat-not-stopped!
+                             provider! (callback callbacks)]
+                         (with-redefs [f.chat.lifecycle/assert-chat-not-stopped!
+                                       (fn [ctx]
+                                         (check! ctx)
+                                         (when (= :before-registration at) (stop! ctx)))
+                                       f.chat.lifecycle/send-content!
+                                       (fn [ctx role content]
+                                         (notify! ctx role content)
+                                         (when (and (= :first-notification at) (= :toolCallPrepare (:type content)))
+                                           (stop! ctx)))]
+                           (provider! {:status :started :id "tool"}))
+                         (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Chat prompt stopped"
+                                               (provider! {:status :finished :id "tool"})))))
+            {:keys [chat-id]} (prompt! {:message "Start"} {:all-tools-mock (constantly []) :api-mock api-mock})
+            contents (map :content (:chat-content-received (h/messages)))
+            events (filter #(= "tool" (:id %)) contents)]
+        (is (empty? (f.chat.tool-calls/get-active-tool-calls (h/db) chat-id)))
+        (is (nil? (get-in (h/db) [:chats chat-id :prompt-error])))
+        (is (= :finished (:state (last contents))))
+        (if (= :before-registration at)
+          (is (empty? events))
+          (is (match? [{:type :toolCallPrepare}
+                       {:type :toolCallRejected :reason :userPromptStop :origin :server :server :llm}]
+                      events)))))))
+
+(deftest stop-provider-tools-test
+  (let [hooks (atom [])
+        api-mock (fn [{:keys [on-first-response-received on-server-web-search on-server-image-generation]}]
+                   (on-first-response-received)
+                   (on-server-web-search {:status :started :id "ws"})
+                   (on-server-web-search {:status :input-ready :id "ws" :input {:query "ECA"}})
+                   (on-server-image-generation {:status :started :id "img"})
+                   ;; The search callback passed its Stop check, but hasn't accepted the result yet.
+                   (let [transition! f.chat.tool-calls/transition-tool-call!]
+                     (with-redefs [f.chat.tool-calls/transition-tool-call!
+                                   (fn [db* ctx id event & args]
+                                     (when (= :execution-end event)
+                                       (f.chat/prompt-stop (select-keys ctx [:chat-id]) db* (h/messenger) (h/config) (h/metrics)))
+                                     (apply transition! db* ctx id event args))]
+                       (on-server-web-search {:status :finished :id "ws"})))
+                   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Chat prompt stopped"
+                                         (on-server-image-generation {:status :finished :id "img"}))))
+        {:keys [chat-id]} (with-redefs [m.hooks/post-tool-call (fn [& args] (swap! hooks conj args) nil)]
+                             (prompt! {:message "Search and illustrate"}
+                                      {:all-tools-mock (constantly []) :api-mock api-mock}))
+        events (group-by :id (map :content (:chat-content-received (h/messages))))]
+    (is (nil? (get-in (h/db) [:chats chat-id :prompt-error])))
+    (is (empty? (f.chat.tool-calls/get-active-tool-calls (h/db) chat-id)))
+    (doseq [id ["ws" "img"]]
+      (is (= [:toolCallPrepare :toolCallRun :toolCallRunning :toolCallRejected] (mapv :type (events id))))
+      (is (= :userPromptStop (:reason (last (events id))))))
+    (is (empty? @hooks))
+    (is (not-any? #({"server_tool_use" "server_tool_result"} (:role %))
+                  (get-in (h/db) [:chats chat-id :messages])))))
 
 (deftest finished-progress-without-error-test
   (testing "a turn that succeeds finishes without an error"

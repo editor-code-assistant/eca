@@ -550,14 +550,18 @@
                 (throw (ex-info "Auth token renew failed" {})))}
    chat-ctx))
 
+(defn chat-stop-reason
+  "Why callbacks for this prompt should stop, or nil if they can continue."
+  [chat prompt-id]
+  (cond
+    (and prompt-id (not= prompt-id (:prompt-id chat))) :superseded
+    (or (= :stopping (:status chat)) (:prompt-finished? chat)) :stopped))
+
 (defn assert-chat-not-stopped! [{:keys [chat-id db* prompt-id] :as chat-ctx}]
-  (let [chat (get-in @db* [:chats chat-id])
-        superseded? (and prompt-id (not= prompt-id (:prompt-id chat)))
-        stopped? (or (identical? :stopping (:status chat))
-                     (:prompt-finished? chat)
-                     superseded?)]
-    (when stopped?
-      (finish-chat-prompt! :idle (strip-hook-callbacks chat-ctx))
-      (logger/info logger-tag "Chat prompt stopped:" chat-id (when superseded? "(superseded)"))
-      (throw (ex-info "Chat prompt stopped" {:silent? true
-                                             :chat-id chat-id})))))
+  (let [db @db*]
+    (when-let [reason (chat-stop-reason (get-in db [:chats chat-id]) prompt-id)]
+      (logger/with-chat-context chat-id (db/parent-chat-id db chat-id)
+        (finish-chat-prompt! :idle (strip-hook-callbacks chat-ctx))
+        (logger/info logger-tag "Chat prompt stopped:" chat-id (when (= :superseded reason) "(superseded)"))
+        (throw (ex-info "Chat prompt stopped" {:silent? true
+                                               :chat-id chat-id}))))))

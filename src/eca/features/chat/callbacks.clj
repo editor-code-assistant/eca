@@ -386,64 +386,38 @@
     nil))
 
 (defn ^:private server-tool-started!
-  "A tool the LLM provider runs itself (web search, image generation)
-   started: for clients, it goes through the tool call states as an
-   approved call."
-  [{:keys [chat-ctx server-tool-times*]} id {:keys [name arguments summary progress-text]}]
-  (let [{:keys [db*]} chat-ctx]
-    (swap! server-tool-times* assoc id (System/currentTimeMillis))
-    (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :tool-prepare
-                                             {:name name
-                                              :server :llm
-                                              :origin :server
-                                              :arguments-text ""
-                                              :summary summary})
-    (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :tool-run
-                                             {:approved?* (promise)
-                                              :name name
-                                              :server :llm
-                                              :origin :server
-                                              :arguments arguments
-                                              :manual-approval false
-                                              :summary summary})
-    (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :approval-allow
-                                             {:reason :server-tool})
-    (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :execution-start
-                                             {:delayed-future (delay nil)
-                                              :origin :server
-                                              :name name
-                                              :server :llm
-                                              :arguments arguments
-                                              :start-time (System/currentTimeMillis)
-                                              :summary summary
-                                              :progress-text progress-text})))
+  "The provider is already running the tool, without local approval or a worker."
+  [{:keys [chat-ctx]} id tool]
+  (f.chat.tool-calls/transition-tool-call!
+   (:db* chat-ctx) chat-ctx id :server-start
+   (assoc tool :server :llm
+               :origin :server
+               :arguments-text ""
+               :manual-approval false
+               :decision-reason {:code :server-tool :text "Tool run by the provider"}
+               :start-time (System/currentTimeMillis))))
 
-(defn ^:private server-tool-time-ms [{:keys [server-tool-times*]} id]
-  (if-let [start-time (get @server-tool-times* id)]
-    (- (System/currentTimeMillis) start-time)
-    0))
-
-(defn ^:private server-tool-name [{:keys [db* chat-id]} id]
-  (:name (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
+(defn ^:private server-tool-state [{:keys [db* chat-id]} id]
+  (f.chat.tool-calls/get-tool-call-state @db* chat-id id))
 
 (defn ^:private server-tool-finished!
   "A tool the LLM provider runs itself finished, see `server-tool-started!`."
-  [{:keys [chat-ctx]} id {:keys [outputs total-time-ms summary]}]
+  [{:keys [chat-ctx]} id {:keys [outputs summary record-history!]}]
   (let [{:keys [db*]} chat-ctx
-        tool-name (server-tool-name chat-ctx id)]
-    (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :execution-end
-                                             {:origin :server
-                                              :name tool-name
-                                              :full-name (str "llm__" tool-name)
-                                              :server :llm
-                                              :arguments {}
-                                              :error false
-                                              :outputs outputs
-                                              :total-time-ms total-time-ms
-                                              :progress-text "Generating"
-                                              :summary summary})
-    (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :cleanup-finished
-                                             {:name tool-name})))
+        {:keys [start-time] tool-name :name} (server-tool-state chat-ctx id)
+        result {:origin :server
+                :name tool-name
+                :full-name (str "llm__" tool-name)
+                :server :llm
+                :arguments {}
+                :error false
+                :outputs outputs
+                :total-time-ms (if start-time (- (System/currentTimeMillis) start-time) 0)
+                :progress-text "Generating"
+                :summary summary
+                :record-history! record-history!}]
+    (when (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :execution-end result)
+      (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :cleanup-finished {:name tool-name}))))
 
 (defn ^:private on-server-web-search
   [{:keys [chat-ctx pending-server-tool-uses* add-to-history!] :as turn}
@@ -462,23 +436,23 @@
       :input-ready (swap! pending-server-tool-uses* assoc id
                           {:role "server_tool_use"
                            :content {:id id
-                                     :name (server-tool-name chat-ctx id)
+                                     :name (:name (server-tool-state chat-ctx id))
                                      :input arguments}})
-      :finished (let [total-time-ms (server-tool-time-ms turn id)
-                      outputs (when (seq output)
+      :finished (let [outputs (when (seq output)
                                 (mapv (fn [{:keys [title url]}]
                                         {:type :text
                                          :text (format "%s: %s" title url)})
                                       output))]
-                  (when-let [pending-tool-use (get @pending-server-tool-uses* id)]
-                    (add-to-history! pending-tool-use)
-                    (swap! pending-server-tool-uses* dissoc id))
-                  (add-to-history! {:role "server_tool_result"
-                                    :content {:tool-use-id id
-                                              :raw-content raw-content}})
-                  (server-tool-finished! turn id {:outputs outputs
-                                                  :total-time-ms total-time-ms
-                                                  :summary summary}))
+                  (server-tool-finished!
+                   turn id {:outputs outputs
+                            :summary summary
+                            :record-history!
+                            (fn []
+                              (when-let [pending-tool-use (get @pending-server-tool-uses* id)]
+                                (add-to-history! pending-tool-use)
+                                (swap! pending-server-tool-uses* dissoc id))
+                              (add-to-history! {:role "server_tool_result"
+                                                :content {:tool-use-id id :raw-content raw-content}}))}))
       nil)))
 
 (defn ^:private on-server-image-generation
@@ -491,7 +465,6 @@
                                               :summary summary
                                               :progress-text "Generating image"})
       :finished (server-tool-finished! turn id {:outputs [{:type :text :text "Generated image (png)"}]
-                                                :total-time-ms (server-tool-time-ms turn id)
                                                 :summary summary})
       nil)))
 
