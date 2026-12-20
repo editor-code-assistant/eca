@@ -1,4 +1,5 @@
-{:linters
+{:lint-as {babashka.fs/with-temp-dir clojure.core/let}
+ :linters
  {;; plumcp generates `?transport` with its `defkey` macro, which
   ;; clj-kondo/clojure-lsp can't see through.
   :unresolved-var {:exclude [plumcp.core.client.client-support/?transport]}
