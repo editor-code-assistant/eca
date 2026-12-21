@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.183.0
+
 - Accept immediate tool approval replies, ignore late ones without saving permissions, and stop showing provider searches and image generation as running after Stop.
 - Git and file edits now run in the order the model requested. Only adjacent parallel-safe calls run together. MCP servers and custom tools can opt in with `parallelSafe: true`.
 - Return a shell command's output and exit code when the shell exits, even if a background process keeps stdout or stderr open.
