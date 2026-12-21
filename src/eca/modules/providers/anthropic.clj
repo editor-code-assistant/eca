@@ -716,9 +716,15 @@
                                                                                          :title (-> data :delta :citation :title)
                                                                                          :url (-> data :delta :citation :url)})
                                                           nil)
-                                      "thinking_delta" (on-reason {:status :thinking
-                                                                   :id @reason-id*
-                                                                   :text (-> data :delta :thinking)})
+                                      ;; Claude 5.6 models send their summarized thinking after
+                                      ;; reasoning, and an empty delta about once a second until
+                                      ;; then: it only keeps the stream alive (`base-request!`
+                                      ;; resets the idle timer on any event but pings).
+                                      "thinking_delta" (let [text (-> data :delta :thinking)]
+                                                         (when (seq text)
+                                                           (on-reason {:status :thinking
+                                                                       :id @reason-id*
+                                                                       :text text})))
                                       "signature_delta" (on-reason {:status :finished
                                                                     :external-id (-> data :delta :signature)
                                                                     :id @reason-id*})
@@ -1498,8 +1504,10 @@
     "claude-opus-4-8"
     "claude-opus-5"
     "claude-opus-5-5"
+    "claude-opus-5-6"
     "claude-sonnet-5"
     "claude-sonnet-5-5"
+    "claude-sonnet-5-6"
     "claude-fable-5"
     "claude-fable-5-1"
     "claude-fable-5-2"
@@ -1552,11 +1560,13 @@
                                               :models {"claude-sonnet-4-6" {}
                                                        "claude-sonnet-5" {}
                                                        "claude-sonnet-5-5" {}
+                                                       "claude-sonnet-5-6" {}
                                                        "claude-opus-4-6" {}
                                                        "claude-opus-4-7" {}
                                                        "claude-opus-4-8" {}
                                                        "claude-opus-5" {}
                                                        "claude-opus-5-5" {}
+                                                       "claude-opus-5-6" {}
                                                        "claude-fable-5" {}
                                                        "claude-fable-5-1" {}
                                                        "claude-mythos-5" {}

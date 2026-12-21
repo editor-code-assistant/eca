@@ -1427,6 +1427,89 @@
               (reset! closed?* true)
               (deref result 10000 nil))))))))
 
+(defn ^:private paced-stream
+  "Serves `chunks` one after the other, `pause-ms` before each but the
+   first: events spread over time, as a model sends them while it thinks.
+   Reads fail once closed, as a closed connection's do."
+  ^java.io.InputStream [chunks pause-ms]
+  (let [closed?* (atom false)
+        chunks* (atom (mapv #(java.io.ByteArrayInputStream. (.getBytes ^String % java.nio.charset.StandardCharsets/UTF_8))
+                            chunks))
+        current-chunk (fn []
+                        (loop []
+                          (when @closed?* (throw (java.io.IOException. "closed")))
+                          (when-let [^java.io.ByteArrayInputStream chunk (first @chunks*)]
+                            (if (pos? (.available chunk))
+                              chunk
+                              (do (swap! chunks* #(vec (rest %)))
+                                  (when (seq @chunks*)
+                                    (Thread/sleep (long pause-ms)))
+                                  (recur))))))]
+    (proxy [java.io.InputStream] []
+      (read
+        ([] (if-let [^java.io.ByteArrayInputStream chunk (current-chunk)]
+              (.read chunk)
+              -1))
+        ([buffer] (if-let [^java.io.ByteArrayInputStream chunk (current-chunk)]
+                    (.read chunk ^bytes buffer 0 (alength ^bytes buffer))
+                    -1))
+        ([buffer offset length] (if-let [^java.io.ByteArrayInputStream chunk (current-chunk)]
+                                  (.read chunk ^bytes buffer (int offset) (int length))
+                                  -1)))
+      (close [] (reset! closed?* true)))))
+
+(deftest chat!-stream-empty-thinking-deltas-test
+  (testing "the empty deltas a Claude 5.6 model sends while it thinks, before its summary, keep the stream alive but aren't forwarded"
+    (let [reasons* (atom [])
+          messages* (atom [])
+          errors* (atom [])
+          empty-delta (sse [["content_block_delta" {:type "content_block_delta" :index 0
+                                                    :delta {:type "thinking_delta" :thinking ""}}]])
+          chunks (concat
+                  [(sse [["message_start" {:type "message_start" :message {:usage {:input_tokens 10}}}]
+                         ["content_block_start" {:type "content_block_start" :index 0
+                                                 :content_block {:type "thinking" :thinking ""}}]])]
+                  ;; 2s of them, well past the 1s idle timeout
+                  (repeat 40 empty-delta)
+                  [(sse [["content_block_delta" {:type "content_block_delta" :index 0
+                                                 :delta {:type "thinking_delta" :thinking "The summary"}}]
+                         ["content_block_delta" {:type "content_block_delta" :index 0
+                                                 :delta {:type "signature_delta" :signature "sig-1"}}]
+                         ["content_block_stop" {:type "content_block_stop" :index 0}]
+                         ["content_block_start" {:type "content_block_start" :index 1
+                                                 :content_block {:type "text" :text ""}}]
+                         ["content_block_delta" {:type "content_block_delta" :index 1
+                                                 :delta {:type "text_delta" :text "Hello"}}]
+                         ["content_block_stop" {:type "content_block_stop" :index 1}]
+                         ["message_delta" {:type "message_delta"
+                                           :delta {:stop_reason "end_turn"}
+                                           :usage {:output_tokens 5}}]
+                         ["message_stop" {:type "message_stop"}]])])]
+      (with-redefs [http/post (fn [_url _opts]
+                                {:status 200 :body (paced-stream chunks 50)})]
+        (m.anthropic/chat!
+         {:model "claude-opus-5-6"
+          :api-url "http://localhost:1"
+          :api-key "fake-key"
+          :auth-type :auth/key
+          :instructions {:static "STATIC" :dynamic nil}
+          :user-messages [{:role "user" :content "hello"}]
+          :past-messages []
+          :stream-idle-timeout-seconds 1
+          :cancelled? (constantly false)}
+         {:on-message-received #(swap! messages* conj %)
+          :on-reason #(swap! reasons* conj %)
+          :on-error #(swap! errors* conj %)
+          :on-usage-updated identity}))
+      (is (empty? @errors*))
+      (is (match? [{:status :started}
+                   {:status :thinking :text "The summary"}
+                   {:status :finished :external-id "sig-1"}]
+                  @reasons*))
+      (is (match? [{:type :text :text "Hello"}
+                   {:type :finish :finish-reason "end_turn"}]
+                  @messages*)))))
+
 (deftest list-models-builds-no-effort-variants-test
   (testing "other APIs build no effort variants from the same metadata"
     (with-redefs [http/get (fn [_url _opts]

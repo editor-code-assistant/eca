@@ -7,6 +7,7 @@
 - Return a shell command's output and exit code when the shell exits, even if a background process keeps stdout or stderr open.
 - Stop now cancels streaming LLM requests even before response headers arrive. Limit this wait with `responseHeadersTimeoutSeconds` (default 900, `0` disables it).
 - Remove raw OpenAI web search citation markers (`citeturn0search1`) from answers and chat history.
+- Add Claude Opus 5.6 and Sonnet 5.6 support, with hosted web search, and skip the empty thinking deltas they stream while they think.
 
 ## 0.182.0
 

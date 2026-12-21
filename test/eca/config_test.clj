@@ -1031,7 +1031,7 @@
         (is (= anthropic-variants
                (config/effective-model-variants default-config "anthropic" "claude-sonnet-4-6" nil nil)))
         ;; adaptive thinking by default: these models reject `budget_tokens`
-        (doseq [model ["claude-opus-5-5" "claude-sonnet-5-5"]]
+        (doseq [model ["claude-opus-5-5" "claude-sonnet-5-5" "claude-opus-5-6" "claude-sonnet-5-6"]]
           (is (= {"default" {:thinking {:type "adaptive" :display "summarized"}}
                   "low" {:output_config {:effort "low"} :thinking {:type "adaptive" :display "summarized"}}
                   "medium" {:output_config {:effort "medium"} :thinking {:type "adaptive" :display "summarized"}}
@@ -1066,7 +1066,8 @@
                 "xhigh" {:verbosity "xhigh"}
                 "max" {:verbosity "max"}}
                (config/effective-model-variants default-config "openrouter" "anthropic/claude-mythos-5-1" nil nil)))
-        (doseq [model ["anthropic/claude-opus-5.5" "anthropic/claude-sonnet-5.5"]]
+        (doseq [model ["anthropic/claude-opus-5.5" "anthropic/claude-sonnet-5.5"
+                       "anthropic/claude-opus-5.6" "anthropic/claude-sonnet-5.6"]]
           (is (= {"low" {:verbosity "low"}
                   "medium" {:verbosity "medium"}
                   "high" {:verbosity "high"}
