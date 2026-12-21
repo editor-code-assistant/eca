@@ -414,6 +414,26 @@
                @messages*))
         (is (empty? @errors*))))))
 
+(deftest create-response-strips-citation-markers-test
+  (testing "the streamed text is the same wherever the deltas split it"
+    (let [text (str "Price is 89 EUR \uE200cite\uE202turn180912search12\uE202turn2shell0\uE201 today.\n"
+                    "Kept: \uE200entity\uE202Paris\uE201, \uE0A0, \uE200cite\uE201, \uE200 and \uE200cite")
+          expected (str "Price is 89 EUR  today.\n"
+                        "Kept: \uE200entity\uE202Paris\uE201, \uE0A0, \uE200cite\uE201, \uE200 and \uE200cite")]
+      (doseq [deltas (cons (map str text)
+                           (for [i (range (inc (count text)))]
+                             [(subs text 0 i) (subs text i)]))]
+        (let [texts* (atom [])]
+          (with-redefs [m.openai/base-responses-request!
+                        (fn [{:keys [on-stream]}]
+                          (doseq [delta deltas]
+                            (on-stream "response.output_text.delta" {:delta delta}))
+                          (on-stream "response.output_item.done" {:item {:type "message"}}))]
+            (m.openai/create-response!
+             {:model "gpt-test" :user-messages [] :past-messages [] :tools []}
+             {:on-message-received #(swap! texts* conj (:text %))}))
+          (is (= expected (apply str @texts*)) (pr-str deltas)))))))
+
 (deftest ->normalize-messages-test
   (testing "no previous history"
     (is (match?

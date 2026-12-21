@@ -38,7 +38,7 @@
   32 KB and does not buffer responses."
   ^HttpFiltersSource [handler-fn]
   (proxy [HttpFiltersSource] []
-    (filterRequest [original-request ctx]
+    (filterRequest [original-request _ctx]
       (proxy [HttpFiltersAdapter] [original-request]
         (proxyToServerRequest [http-obj]
           (let [{:keys [response ^String error]}
