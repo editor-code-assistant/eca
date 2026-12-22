@@ -5141,12 +5141,12 @@
               (on-reason {:status :finished :id "r1" :external-id "enc-1"})
               (on-reason {:status :started :id "r2"})
               (on-reason {:status :thinking :id "r2" :text "Planning"})
-              (on-reason {:status :finished :id "r2" :external-id "enc-2"})
+              (on-reason {:status :finished :id "r2" :item-id "r2-done" :external-id "enc-2"})
               (on-message-received {:type :text :text "Done"})
               (on-message-received {:type :finish}))})]
       (is (match? {:messages [{:role "user"}
                               {:role "reason" :content {:id "r1" :external-id "enc-1" :text nil}}
-                              {:role "reason" :content {:id "r2" :external-id "enc-2" :text "Planning"}}
+                              {:role "reason" :content {:id "r2" :item-id "r2-done" :external-id "enc-2" :text "Planning"}}
                               {:role "assistant" :content [{:type :text :text "Done"}]}]}
                   (get-in (h/db) [:chats chat-id])))
       (is (match? {:chat-content-received

@@ -90,8 +90,9 @@
               :delta " hello"})
   (sse-send! ch "response.output_item.done"
              {:type "response.output_item.done"
+              ;; Copilot ends an item with another id than it starts it with
               :item {:type "reasoning"
-                     :id "123"
+                     :id "123-done"
                      :encrypted_content "enc-123"}})
   (sse-send! ch "response.output_text.delta"
              {:type "response.output_text.delta" :delta "hello"})

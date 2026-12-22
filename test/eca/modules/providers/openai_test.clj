@@ -1565,6 +1565,34 @@
                     (first @tools-called*)))
         (is (= 2 (count @requests*)))))))
 
+(deftest create-response-mismatched-reasoning-ids-test
+  (testing "a reasoning whose events have different ids, as Copilot sends them, finishes under the id it started with and tells the one its content came with"
+    (let [reasons* (atom [])]
+      (with-redefs [m.openai/base-responses-request!
+                    (fn [{:keys [on-stream]}]
+                      (on-stream "response.output_item.added"
+                                 {:item {:type "reasoning" :id "encrypted-added-id"}})
+                      (on-stream "response.reasoning_summary_text.delta"
+                                 {:item_id "encrypted-delta-id" :delta "Plan"})
+                      (on-stream "response.output_item.done"
+                                 {:item {:type "reasoning"
+                                         :id "encrypted-done-id"
+                                         :encrypted_content "encrypted-reasoning"}})
+                      (on-stream "response.completed"
+                                 {:response {:output []
+                                             :usage {:input_tokens 10 :output_tokens 5}
+                                             :status "completed"}}))]
+        (m.openai/create-response!
+         (base-provider-params)
+         (assoc (base-callbacks {}) :on-reason #(swap! reasons* conj %)))
+        (is (match? [{:status :started :id "encrypted-added-id"}
+                     {:status :thinking :id "encrypted-added-id" :text "Plan"}
+                     {:status :finished
+                      :id "encrypted-added-id"
+                      :item-id "encrypted-done-id"
+                      :external-id "encrypted-reasoning"}]
+                    @reasons*))))))
+
 (deftest fetch-oauth-models-live-test
   (testing "resolves Codex /models limits and authorizes with the OAuth token"
     (let [request* (atom nil)]

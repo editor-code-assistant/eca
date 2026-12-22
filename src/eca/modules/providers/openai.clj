@@ -801,7 +801,8 @@
                                                                           (:base64 content))}]}])
                 "reason" (when-not foreign-api?
                            [{:type "reasoning"
-                             :id (:id content)
+                             ;; `encrypted_content` is only valid with the id it came with
+                             :id (or (:item-id content) (:id content))
                              :summary (if (string/blank? (:text content))
                                         []
                                         [{:type "summary_text"
@@ -928,11 +929,16 @@
                 "message" (let [[held] (reset-vals! held-citation-text* "")]
                             (when (seq held)
                               (on-message-received {:type :text :text held})))
-                "reasoning" (do (reset! reasoning-item-id* nil)
-                                (reset! summary-part-ended?* false)
-                                (on-reason {:status :finished
-                                            :id (-> data :item :id)
-                                            :external-id (-> data :item :encrypted_content)}))
+                ;; Copilot sends each event of an item with another encrypted
+                ;; id: the reasoning finishes under the id it started with, and
+                ;; goes back to the model with the one its content came with.
+                "reasoning" (let [[started-id] (reset-vals! reasoning-item-id* nil)
+                                  {:keys [id encrypted_content]} (:item data)]
+                              (reset! summary-part-ended?* false)
+                              (on-reason {:status :finished
+                                          :id (or started-id id)
+                                          :item-id id
+                                          :external-id encrypted_content}))
                 "function_call" (let [done-item-id (-> data :item :id)
                                       done-call-id (-> data :item :call_id)
                                       args (-> data :item :arguments)]
