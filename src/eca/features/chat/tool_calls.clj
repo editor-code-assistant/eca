@@ -373,7 +373,7 @@
                                         :reason (or (some-> event-data :reason :code csk/->camelCaseKeyword)
                                                     :user)}
                                        :details (:details event-data)
-                                       :summary (:summary event-data))))
+                                       :summary (or (:summary event-data) (:summary tool-call-state)))))
 
     :emit-tool-called
     (run-called-event! db* chat-ctx tool-call-id event-data)

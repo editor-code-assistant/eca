@@ -6,6 +6,7 @@
 - Keep a response's text, thoughts, images and web searches in the chat history in the order the model wrote them.
 - GitHub Copilot Responses: keep the model's reasoning in the chat history; it was dropped as Copilot ends it under another id than it starts it with.
 - Trim blank lines at the start and end of chat texts, notices and reasoning, live and on replay; clients add the gaps between blocks.
+- Show built-in tool calls that wait for earlier ones as waiting, with their real label, e.g. `Waiting: Git commit: fix typo` instead of `Preparing git operation`.
 
 ## 0.183.0
 

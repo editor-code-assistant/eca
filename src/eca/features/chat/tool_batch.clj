@@ -391,6 +391,21 @@
                      :group (if (true? (:parallel-safe? resolved-tool)) :parallel idx)
                      :ask? ask?
                      :stop-batch? (and tool-call-blocked-by-hook? stop-turn?)
+                     :show-waiting!
+                         (fn show-waiting! []
+                           (when-let [summary (when-not (= :deny decision)
+                                                (f.tools/tool-call-summary all-tools full-name arguments config @db*))]
+                             (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+                             ;; its label if Stop rejects it before its turn
+                             (swap! db* assoc-in [:chats chat-id :tool-calls id :summary] summary)
+                             (f.chat.lifecycle/send-content! chat-ctx :assistant
+                                                             {:type :toolCallPrepare
+                                                              :id id
+                                                              :name name
+                                                              :server server-name
+                                                              :origin origin
+                                                              :arguments-text ""
+                                                              :summary (str "Waiting: " summary)})))
                      :run!
                          (fn run-tool-call! []
                            ;; An earlier call may have changed the file or granted approval.
@@ -560,8 +575,12 @@
                                      (cond-> (conj acc prepared-call)
                                        (:stop-batch? prepared-call) reduced)))
                                  []
-                                 (map-indexed vector tool-calls))]
-            (doseq [group (partition-by :group prepared)]
+                                 (map-indexed vector tool-calls))
+                groups (partition-by :group prepared)]
+            (doseq [group (rest groups)
+                    {:keys [show-waiting!]} group]
+              (show-waiting!))
+            (doseq [group groups]
               (try
                 ;; Auto-decided calls start first so an approval prompt doesn't hold them back.
                 (doseq [{:keys [id run!]} (concat (remove :ask? group) (filter :ask? group))]

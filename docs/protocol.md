@@ -1186,6 +1186,7 @@ interface ChatTurnUsageContent {
  * Tool call that LLM is preparing to execute.
  * This will be sent multiple times for same tool id for each time LLM outputs 
  * a part of the arg, so clients should append the arguments to UI.
+ * An update may also change only the `summary`, with empty `argumentsText`.
  */
 interface ChatToolCallPrepareContent {
     type: 'toolCallPrepare';
