@@ -545,6 +545,38 @@
     (or (fetch-json (str base "/.well-known/oauth-authorization-server" path))
         (fetch-json (str base "/.well-known/openid-configuration")))))
 
+(defn ^:private ->scopes
+  "The OAuth scopes in a list or a space-separated string, nil when there are
+   none."
+  [scopes]
+  (seq (if (string? scopes)
+         (re-seq #"\S+" scopes)
+         scopes)))
+
+(defn ^:private configured-scopes
+  "The OAuth scopes set in the server's `:scopes`, nil when there are none."
+  [server-config]
+  (some->> (->scopes (:scopes server-config))
+           (mapv replace-env-vars)))
+
+(defn ^:private default-scopes
+  "The OAuth scopes to request when none are configured: the ones the MCP
+   server asks for, in its 401 challenge and its own metadata. The MCP spec
+   prefers the challenge's alone, but some servers name only part of what their
+   tools need there, and ECA doesn't request more on a 403.
+
+   The authorization server's list serves only when the MCP server asks for
+   none, as it isn't about the MCP server: GitHub's lacks every scope its tools
+   need, Cloudflare's has hundreds they don't. Its `offline_access` is kept, as
+   that gets a refresh token."
+  [www-authenticate resource-meta auth-server-meta]
+  (let [auth-server-scopes (->scopes (:scopes_supported auth-server-meta))]
+    (if-let [server-scopes (seq (concat (->scopes (:scope www-authenticate))
+                                        (->scopes (:scopes_supported resource-meta))))]
+      (distinct (concat server-scopes
+                        (filter #{"offline_access"} auth-server-scopes)))
+      auth-server-scopes)))
+
 (defn ^:private discover-oauth-info
   "Perform OAuth discovery for the given MCP server URL.
    The client follows the MCP spec priority: pre-registered `configured-client-id`,
@@ -558,7 +590,9 @@
    Optional `configured-oauth-port` uses a fixed port for the OAuth callback (required
    by providers like Slack that mandate pre-registered redirect URIs).
    Optional `configured-client-name` overrides the `client_name` sent during DCR
-   (some servers like Figma allowlist clients by name)."
+   (some servers like Figma allowlist clients by name).
+   Optional `scopes` are the OAuth scopes to request instead of `default-scopes`.
+   DCR registers them too, as servers may limit a client to the ones it registered."
   ([^String url] (discover-oauth-info url nil))
   ([^String url configured-client-id] (discover-oauth-info url configured-client-id nil))
   ([^String url configured-client-id configured-client-secret]
@@ -566,6 +600,8 @@
   ([^String url configured-client-id configured-client-secret configured-oauth-port]
    (discover-oauth-info url configured-client-id configured-client-secret configured-oauth-port nil))
   ([^String url configured-client-id configured-client-secret configured-oauth-port configured-client-name]
+   (discover-oauth-info url configured-client-id configured-client-secret configured-oauth-port configured-client-name nil))
+  ([^String url configured-client-id configured-client-secret configured-oauth-port configured-client-name scopes]
    (let [base-url (url->base-url url)
          auth-response (probe-auth url)]
      (when-let [headers (:headers auth-response)]
@@ -612,14 +648,15 @@
                                                  :throw-exceptions? false
                                                  :headers {"Content-Type" "application/json"}
                                                  :body (json/generate-string
-                                                        {:redirect_uris [redirect-uri]
-                                                         :token_endpoint_auth_method auth-method
-                                                         :grant_types ["authorization_code" "refresh_token"]
-                                                         :response_types ["code"]
-                                                         :client_name client-name
-                                                         :client_uri "http://github.com/editor-code-assistant/eca"
-                                                         :client_id eca-client-id
-                                                         :client_id_issued_at (.getEpochSecond (java.time.Instant/now))})})]
+                                                        (cond-> {:redirect_uris [redirect-uri]
+                                                                 :token_endpoint_auth_method auth-method
+                                                                 :grant_types ["authorization_code" "refresh_token"]
+                                                                 :response_types ["code"]
+                                                                 :client_name client-name
+                                                                 :client_uri "http://github.com/editor-code-assistant/eca"
+                                                                 :client_id eca-client-id
+                                                                 :client_id_issued_at (.getEpochSecond (java.time.Instant/now))}
+                                                          scopes (assoc :scope (string/join " " scopes))))})]
                                        (if (<= 200 (:status res) 299)
                                          (let [body (:body res)
                                                cid (:client_id body)
@@ -641,10 +678,8 @@
                                (:client-id new-client-info)
                                eca-client-id)
                  client-secret (or configured-client-secret (:client-secret new-client-info))
-                 scope (when-let [scopes (:scopes_supported meta)]
-                         (if (coll? scopes)
-                           (string/join " " scopes)
-                           scopes))
+                 requested-scopes (or scopes
+                                      (default-scopes www-authenticate first-meta auth-server-meta))
                  query-params (ring.util/form-encode
                                (cond-> {:response_type "code"
                                         :client_id client-id
@@ -653,7 +688,7 @@
                                         :state verifier
                                         :redirect_uri redirect-uri
                                         :resource url}
-                                 scope (assoc :scope scope)))]
+                                 requested-scopes (assoc :scope (string/join " " requested-scopes))))]
              (cond-> {:callback-port callback-port
                       :token-endpoint (or (:token_endpoint meta)
                                           (str auth-server "/access_token"))
@@ -663,7 +698,8 @@
                       :resource url
                       :authorization-endpoint (str base-auth-endpoint "?" query-params)}
                ssl? (assoc :ssl? true)
-               client-secret (assoc :client-secret client-secret)))))))))
+               client-secret (assoc :client-secret client-secret)
+               scopes (assoc :scopes scopes)))))))))
 
 (comment
   (discover-oauth-info "https://mcp.atlassian.com/v1/sse")
@@ -842,10 +878,14 @@
             url (:url server-config)
             ;; Skip OAuth entirely if Authorization header is configured
             has-static-auth? (some-> server-config :headers :Authorization some?)
+            scopes (configured-scopes server-config)
             mcp-auth (get-in @db* [:mcp-auth (mcp-auth-key name server-config @db*)])
             ;; Invalidate cached credentials when base URL changed (ignore query params)
-            mcp-auth (when (= (url-without-query url)
-                              (url-without-query (:url mcp-auth))) mcp-auth)
+            ;; or when they were obtained with other configured scopes
+            mcp-auth (when (and (= (url-without-query url)
+                                   (url-without-query (:url mcp-auth)))
+                                (= (set scopes) (set (:scopes mcp-auth))))
+                       mcp-auth)
             has-token? (some? (:access-token mcp-auth))
             token-expired? (token-expired? (:expires-at mcp-auth))
             ;; Try to refresh if token exists but is expired
@@ -860,7 +900,8 @@
                                               (some-> (:clientId server-config) replace-env-vars)
                                               (some-> (:clientSecret server-config) replace-env-vars)
                                               (:oauthPort server-config)
-                                              (some-> (:clientName server-config) replace-env-vars)))]
+                                              (some-> (:clientName server-config) replace-env-vars)
+                                              scopes))]
         (if oauth-info
           (initialize-mcp-oauth oauth-info
                                 name
@@ -1070,7 +1111,10 @@
                                                                             :expires-at expires-at
                                                                             :client-id (:client-id oauth-info)}
                                                                      (:client-secret oauth-info)
-                                                                     (assoc :client-secret (:client-secret oauth-info)))))
+                                                                     (assoc :client-secret (:client-secret oauth-info))
+                                                                     ;; changing them needs a new sign in
+                                                                     (:scopes oauth-info)
+                                                                     (assoc :scopes (:scopes oauth-info)))))
                         (oauth/stop-oauth-server! callback-port)
                         (db.global-cache/update-global-cache! @db* metrics)
                         (initialize-server! name db* config metrics on-server-updated))
@@ -1307,7 +1351,7 @@
 
    `server-config` is the wire-shape entry map. Accepted fields:
      stdio:  :command, :args, :env, :disabled
-     HTTP:   :url, :headers, :clientId, :clientSecret, :oauthPort, :disabled
+     HTTP:   :url, :headers, :clientId, :clientSecret, :oauthPort, :scopes, :disabled
 
    `opts`:
      :scope         :global (default) or :workspace
@@ -1993,7 +2037,7 @@
    Params:
      :name           (required) server identifier.
      :command :args :env           for stdio servers.
-     :url :headers :clientId :clientSecret :oauthPort  for HTTP servers.
+     :url :headers :clientId :clientSecret :oauthPort :scopes  for HTTP servers.
      :disabled       optional boolean.
      :scope          \"global\" (default) or \"workspace\".
      :workspaceUri   required when :scope = \"workspace\".
@@ -2012,6 +2056,7 @@
                           (:clientId params)      (assoc :clientId (:clientId params))
                           (:clientSecret params)  (assoc :clientSecret (:clientSecret params))
                           (:oauthPort params)     (assoc :oauthPort (:oauthPort params))
+                          (:scopes params)        (assoc :scopes (:scopes params))
                           (contains? params :disabled) (assoc :disabled (boolean (:disabled params))))
           opts {:scope (->scope-keyword (or (:scope params) (:workspaceScope params)))
                 :workspace-uri (or (:workspaceUri params) (:workspace-uri params))}]

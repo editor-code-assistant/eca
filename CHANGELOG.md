@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- MCP OAuth: request the scopes the MCP server asks for, not its authorization server's, which broke most GitHub tools. Log out of the server and connect again to get them. #767
+- MCP: `scopes` in `mcpServers` sets the OAuth scopes to request, e.g. for fewer permissions or ones the server doesn't announce. #767
+
 ## 0.184.1
 
 - Show built-in tool calls that wait for earlier ones with their usual label, without `Waiting:`, and file changes with the file name, e.g. `Editing foo.clj`.

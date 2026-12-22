@@ -3805,6 +3805,12 @@ interface MCPAddServerParams {
     oauthPort?: number;
 
     /**
+     * OAuth scopes to request, instead of the ones the server asks for
+     * (Streamable HTTP transport).
+     */
+    scopes?: string[];
+
+    /**
      * Controls how the OAuth token is shared across projects (Streamable HTTP
      * transport). "global" (default) shares one token everywhere; "workspace"
      * keeps a separate token per workspace folder set; any other value defines

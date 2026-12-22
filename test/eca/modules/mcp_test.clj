@@ -10,6 +10,7 @@
    [eca.logger :as logger]
    [eca.modules.mcp :as m.mcp]
    [eca.network :as network]
+   [eca.oauth :as oauth]
    [hato.client :as http]
    [matcher-combinators.matchers :as m]
    [matcher-combinators.test :refer [match?]]
@@ -1320,6 +1321,126 @@
           (is (= expected-client-id
                  (:client-id (apply #'m.mcp/discover-oauth-info "https://example.com/mcp" args)))
               setting))))))
+
+(defn ^:private with-scoped-server
+  "Stubs an MCP server asking for the scopes `challenge` in its 401 and
+   `server` in its metadata, whose authorization server lists `auth-server`.
+   Calls `f` with an atom of the client registrations it gets."
+  [{:keys [challenge server auth-server]} f]
+  (let [registrations* (atom [])
+        auth-server-url "https://auth.example.com"]
+    (with-redefs [http/head (fn [_ _]
+                              (make-auth-response (cond-> "Bearer realm=\"test\""
+                                                    challenge (str ", scope=\"" challenge "\""))))
+                  http/get (fn [url _]
+                             (condp = url
+                               "https://example.com/.well-known/oauth-protected-resource"
+                               (make-json-response 200 {:authorization_servers [auth-server-url]
+                                                        :scopes_supported server})
+
+                               (str auth-server-url "/.well-known/oauth-authorization-server")
+                               (make-json-response 200 {:authorization_endpoint (str auth-server-url "/authorize")
+                                                        :token_endpoint (str auth-server-url "/token")
+                                                        :registration_endpoint (str auth-server-url "/register")
+                                                        :scopes_supported auth-server})
+                               {:status 404}))
+                  http/post (fn [url {:keys [body]}]
+                              (condp = url
+                                (str auth-server-url "/register")
+                                (do (swap! registrations* conj (json/parse-string body true))
+                                    (make-json-response 200 {:client_id "dcr-client"}))
+
+                                (str auth-server-url "/token")
+                                {:status 200
+                                 :body (java.io.StringReader. (json/generate-string {:access_token "new"}))}))]
+      (f registrations*))))
+
+(defn ^:private requested-scope
+  "The `scope` ECA requests from the server of `with-scoped-server`."
+  [{:keys [configured] :as server}]
+  (with-scoped-server server
+    (fn [_]
+      (-> (#'m.mcp/discover-oauth-info "https://example.com/mcp" nil nil nil nil configured)
+          auth-url-params
+          (get "scope")))))
+
+(deftest oauth-info-default-scopes-test
+  (testing "requests the scopes the MCP server asks for, not all its authorization server has"
+    (is (= "mcp" (requested-scope {:server ["mcp"] :auth-server ["mcp" "billing:write" "data:delete"]}))))
+
+  (testing "with offline_access when the authorization server has it, to get a refresh token (GitHub)"
+    (is (= "repo read:org offline_access"
+           (requested-scope {:server ["repo" "read:org"] :auth-server ["offline_access"]})))
+    (is (= "mcp offline_access"
+           (requested-scope {:server ["mcp" "offline_access"] :auth-server ["openid" "offline_access"]}))
+        "once"))
+
+  (testing "all the MCP server asks for when its challenge has only some (looot)"
+    (is (= "runs.read catalog.read"
+           (requested-scope {:challenge "runs.read" :server ["catalog.read" "runs.read"]}))))
+
+  (testing "the challenge's when its metadata has none"
+    (is (= "mcp" (requested-scope {:challenge "mcp" :auth-server ["api" "mcp"]}))))
+
+  (testing "the authorization server's when the MCP server asks for none (Neon)"
+    (is (= "read write" (requested-scope {:auth-server ["read" "write"]})))
+    (is (= "read write" (requested-scope {:server [] :auth-server ["read" "write"]}))))
+
+  (testing "no scope when there are none"
+    (is (nil? (requested-scope {})))
+    (is (nil? (requested-scope {:server [] :auth-server []})))))
+
+(deftest oauth-info-configured-scopes-test
+  (let [server {:challenge "mcp" :server ["repo" "gist"] :auth-server ["offline_access"]}]
+    (testing "requests exactly the configured scopes"
+      (is (= "repo workflow" (requested-scope (assoc server :configured ["repo" "workflow"])))))
+
+    (testing "and registers them, as a server may limit a client to the ones it registered"
+      (doseq [[configured registered] [[["repo" "workflow"] "repo workflow"]
+                                       [nil nil]]]
+        (with-scoped-server server
+          (fn [registrations*]
+            (#'m.mcp/discover-oauth-info "https://example.com/mcp" nil nil nil nil configured)
+            (is (= [registered] (map :scope @registrations*)))))))))
+
+(deftest configured-scopes-sign-in-test
+  (let [url "https://example.com/mcp"
+        db* (atom {:workspace-folders []
+                   ;; a login made before `scopes` was configured
+                   :mcp-auth {"s" {:type :auth/oauth :url url :access-token "old"}}})
+        config (fn [scopes]
+                 {:mcpServers {"s" (cond-> {:url url} scopes (assoc :scopes scopes))}
+                  :mcpTimeoutSeconds 5})
+        status #(get-in @db* [:mcp-clients "s" :status])
+        start-with (fn [scopes]
+                     (swap! db* dissoc :mcp-clients)
+                     (#'m.mcp/initialize-server! "s" db* (config scopes) nil (constantly nil))
+                     (status))]
+    (with-scoped-server {:server ["repo" "gist"]}
+      (fn [_]
+        (with-redefs [m.mcp/->transport (constantly {:transport :transport})
+                      m.mcp/->client (constantly :client)
+                      pmc/get-initialize-result (constantly {:capabilities {}})
+                      m.mcp/open-browser! (constantly nil)
+                      ;; the user accepts right away
+                      oauth/start-oauth-server! (fn [{:keys [on-success]}] (on-success {:code "code"}))
+                      oauth/stop-oauth-server! (constantly nil)
+                      db.global-cache/update-global-cache! (constantly nil)]
+          (testing "without configured scopes, logins from before are kept"
+            (is (= :running (start-with nil))))
+
+          (testing "configuring scopes needs a new sign in, which starts the server"
+            (is (= :requires-auth (start-with ["repo" "workflow"])))
+            (m.mcp/connect-server! "s" db* (config ["repo" "workflow"]) nil {:on-server-updated (constantly nil)})
+            (is (= :running (status)))
+            (is (= "new" (get-in @db* [:mcp-auth "s" :access-token]))))
+
+          (testing "it's kept while they stay the same, in any order"
+            (is (= :running (start-with ["workflow" "repo"]))))
+
+          (testing "changing or removing them needs another one"
+            (is (= :requires-auth (start-with ["repo"])))
+            (is (= :requires-auth (start-with nil)))))))))
 
 (deftest published-client-metadata-document-test
   (testing "docs/oauth/client-metadata.json (served at the CIMD URL) matches ECA's OAuth client"

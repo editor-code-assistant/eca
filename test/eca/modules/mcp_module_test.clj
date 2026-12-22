@@ -128,7 +128,20 @@
                                            :url "https://x"})]
       (is (match? {:error {:code "invalid_request"
                            :message #"must not specify both"}}
-                  result)))))
+                  result))))
+
+  (testing "an HTTP server is added with its OAuth settings"
+    (h/reset-components!)
+    (h/config! {:mcpServers {}})
+    (let [added* (atom nil)
+          server {:url "https://x"
+                  :clientId "id"
+                  :clientSecret "secret"
+                  :oauthPort 19284
+                  :scopes ["repo" "read:org"]}]
+      (with-redefs [m.mcp/add-server! (fn [_server-name server-config & _] (reset! added* server-config))]
+        (m.mcp/add-server-method (h/components) (assoc server :name "s"))
+        (is (= server @added*))))))
 
 (deftest remove-server-method-test
   (testing "unknown server returns :error"

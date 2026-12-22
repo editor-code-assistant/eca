@@ -95,6 +95,30 @@ For MCP servers configuration, use the `mcpServers` config, examples:
     }
     ```
 
+=== "OAuth scopes (e.g. GitHub)"
+
+    ECA requests the OAuth scopes the server asks for. Set `scopes` to request
+    others instead: fewer permissions, or ones the server doesn't announce, like
+    GitHub's `workflow` to change workflow files.
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "mcpServers": {
+        "github": {
+          "url": "https://api.githubcopilot.com/mcp/",
+          "clientId": "<your-github-oauth-app-client-id>",
+          "clientSecret": "<your-github-oauth-app-client-secret>",
+          "oauthPort": 19284,
+          "scopes": ["repo", "read:org", "workflow", "offline_access"]
+        }
+      }
+    }
+    ```
+
+    They're requested exactly as listed, so include `offline_access` if the
+    provider needs it to issue refresh tokens. After you change `scopes`, ECA
+    asks you to sign in to the server again.
+
 === "Static auth header"
 
     For servers that accept a static token (e.g. a personal access token),
