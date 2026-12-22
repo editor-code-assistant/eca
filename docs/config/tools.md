@@ -270,6 +270,25 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
     Signs in via OAuth; for headless setups add an `Authorization: Bearer ${env:LOOOT_API_KEY}` header. Paid per call, keep approval prompts on. [Docs](https://docs.looot.ai).
 
+=== "Magic Hour"
+
+    [Magic Hour](https://magichour.ai): image, video and voice generation, for example a product image or a short demo clip for the page you're building.
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "mcpServers": {
+        "magic-hour": {
+          "url": "https://mcp.magichour.ai/?profile=core",
+          "headers": {
+            "Authorization": "Bearer ${env:MAGIC_HOUR_API_KEY}"
+          }
+        }
+      }
+    }
+    ```
+
+    Get a key at [magichour.ai/developer](https://magichour.ai/developer). Without one the tools are listed, but calls fail with 401. Each generation uses credits, keep approval prompts on. `?profile=core` loads 18 tools; remove it for the full set. [Docs](https://docs.magichour.ai/integration/model-context-protocol).
+
 === "Mobilebox"
 
     [Mobilebox](https://mobilebox.dev): cloud Android phones and iOS simulators your agent drives through the screen (read it as numbered elements, tap, type, install an APK), for checking the app it just built.
