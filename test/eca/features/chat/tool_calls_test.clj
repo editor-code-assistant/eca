@@ -771,7 +771,7 @@
              :messenger (h/messenger) :metrics (h/metrics) :config (h/config)}
         tools (mapv #(cond-> {:name % :full-name (str "eca__" %) :origin :native :server {:name "eca"}}
                        (parallel %) (assoc :parallel-safe? true)) ids)
-        calls (mapv #(assoc (select-keys % [:full-name]) :id (:name %) :arguments {}) tools)
+        calls (mapv #(assoc (select-keys % [:full-name]) :id (:name %) :arguments {"arg" (:name %)}) tools)
         history! #(swap! db* update-in [:chats "chat" :messages] conj %)
         waiting (promise)
         status #(get-in @db* [:chats "chat" :tool-calls % :status])]
@@ -823,6 +823,68 @@
           (is (= (mapcat (fn [id] [[:start id] [:end id]]) (drop (count first-group) ids))
                  (drop (* 2 (count first-group)) @events)))
           (is (every? #(= :completed (status %)) ids)))))))
+
+(defn ^:private sent-contents [id]
+  (filterv #(= id (:id %)) (map :content (:chat-content-received (h/messages)))))
+
+(deftest waiting-calls-label-test
+  (with-redefs [f.tools/tool-call-summary (fn [_ _ arguments & _] (str "Label of " (get arguments "arg")))]
+    (testing "only calls behind another group are shown as waiting, and each call still runs once"
+      (let [release (promise)
+            started (promise)]
+        (with-batch ["first" "alone" "ask"] #{"first"} #{"ask"}
+          (fn [id]
+            (when (= "first" id)
+              (deliver started true)
+              (deref release 10000 nil))
+            {:contents []})
+          (fn [{:keys [waiting answer! batch]}]
+            (is (true? (deref started 3000 false)))
+            (doseq [id ["alone" "ask"]]
+              (is (match? [{:type :toolCallPrepare
+                            :name id
+                            :arguments-text ""
+                            :summary (str "Waiting: Label of " id)}]
+                          (sent-contents id))))
+            (deliver release true)
+            (is (= "ask" (deref waiting 3000 :timeout)))
+            (answer! "ask" :user-approve)
+            (is (= :done (deref batch 3000 :timeout)))
+            ;; counted, as an instant tool can end before it's sent as running
+            (is (= {:toolCallRun 1 :toolCallRunning 1 :toolCalled 1}
+                   (frequencies (map :type (sent-contents "first")))))
+            (doseq [id ["alone" "ask"]]
+              (is (= {[:toolCallPrepare (str "Waiting: Label of " id)] 1
+                      [:toolCallRun (str "Label of " id)] 1
+                      [:toolCallRunning (str "Label of " id)] 1
+                      [:toolCalled (str "Label of " id)] 1}
+                     (frequencies (map (juxt :type :summary) (sent-contents id))))))))))
+
+    (testing "a call stopped while it waits is rejected with its own label"
+      (let [started (promise)]
+        (with-batch ["first" "alone"] #{"first"} #{}
+          (fn [_]
+            (deliver started true)
+            (try (deref (promise) 10000 nil) (catch InterruptedException _))
+            {:contents []})
+          (fn [{:keys [batch]}]
+            (is (true? (deref started 3000 false)))
+            (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics))
+            (is (= :stopped (deref batch 3000 :timeout)))
+            (is (match? [{:type :toolCallPrepare}
+                         {:type :toolCallRejected :summary "Label of alone"}]
+                        (sent-contents "alone"))))))))
+
+  (testing "a call stopped just before is not shown as waiting"
+    (with-redefs [f.tools/tool-call-summary
+                  (fn [& _]
+                    (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics))
+                    "Label")]
+      (with-batch ["first" "alone"] #{"first"} #{}
+        (constantly {:contents []})
+        (fn [{:keys [batch]}]
+          (is (= :stopped (deref batch 3000 :timeout)))
+          (is (= [:toolCallRejected] (map :type (sent-contents "alone")))))))))
 
 (deftest alone-approval-test
   (doseq [answer [:user-approve :user-reject]]
@@ -1195,7 +1257,9 @@
       (is (match? [{:new-messages some?}] results))
       (is (= [{"path" "/tmp/a"}] called-arguments))
       (is (= :completed (get-in (h/db) [:chats "test-chat" :tool-calls "call-1" :status])))
-      (is (= :rejected (get-in (h/db) [:chats "test-chat" :tool-calls "call-2" :status])))))
+      (is (= :rejected (get-in (h/db) [:chats "test-chat" :tool-calls "call-2" :status])))
+      (is (= [:toolCallRun :toolCallRejected] (map :type (sent-contents "call-2")))
+          "a call that won't run is not shown as waiting")))
 
   (testing "a rejection of another call in the same response still asks the user what to do"
     (let [{:keys [results]}
