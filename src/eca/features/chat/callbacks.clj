@@ -140,7 +140,7 @@
     (when (and (:output-limit? msg) (not stopping?))
       (f.chat.lifecycle/send-content! chat-ctx :system
                                       {:type :text
-                                       :text "\n\nResponse cut off: the model reached its output or context limit.\n\n"}))
+                                       :text "Response cut off: the model reached its output or context limit."}))
     (cond
       (and compaction-retry-prompt
            ;; without done?, ECA can't tell the result is in
@@ -293,7 +293,7 @@
           ;; steered before this compaction started: nested, it would abandon it
           (do (f.chat.lifecycle/send-content! chat-ctx :system
                                               {:type :text
-                                               :text "`/compact` can't run while the chat is working; run it after the current turn finishes.\n"})
+                                               :text "`/compact` can't run while the chat is working; run it after the current turn finishes."})
               (continue-round))
           (f.chat.compaction/trigger-compact! (assoc chat-ctx :user-content-id content-id)
                                               tc-all-tools
@@ -347,7 +347,7 @@
         (do
           (f.chat.lifecycle/send-content! chat-ctx :system
                                           {:type :text
-                                           :text "\n\nModel got stuck in a thinking loop. Discarded its thinking and asked it to continue.\n\n"})
+                                           :text "Model got stuck in a thinking loop. Discarded its thinking and asked it to continue."})
           (f.chat.recovery/continue-turn! chat-ctx
                                           [(f.chat.recovery/user-message retry-text)]
                                           :thinking-loop
@@ -357,7 +357,7 @@
         (let [message "Model got stuck in a thinking loop. Stopped."]
           (swap! db* assoc-in [:chats chat-id :prompt-error] {:message message
                                                               :error-type :thinking-loop})
-          (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text (str "\n\n" message)})
+          (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text message})
           (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)))
       ;; The old stream must be closed, or the server keeps generating. A
       ;; `:silent?` exception aborts it like `assert-chat-not-stopped!` does:

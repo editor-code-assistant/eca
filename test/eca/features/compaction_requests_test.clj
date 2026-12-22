@@ -163,7 +163,7 @@
       (is (= 1 (count @events*)) "not asked again for the retry")
       (is (match? [[:llm/request-failed {:error {:message "Bad request" :status 400} :request {:model "openai/gpt-5.2"}}]]
                   @events*))
-      (is (some #{"\nRetrying the request, as a module asked...\n"} (system-texts)))))
+      (is (some #{"Retrying the request, as a module asked..."} (system-texts)))))
   (testing "or to compact the chat, then the task resumes"
     (setup-chat!)
     (with-module! {:llm/request-failed (constantly {:compact {:instructions "Keep it short."}})

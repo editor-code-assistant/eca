@@ -69,7 +69,7 @@
         (add-to-history! user-message)
         (f.chat.lifecycle/send-content! chat-ctx :user {:type :text
                                                         :content-id content-id
-                                                        :text (str steer-msg "\n")})))))
+                                                        :text steer-msg})))))
 
 (defn ^:private take-steered-command!
   "Parses the pending steer message as a command and, when `pred` accepts the
@@ -108,7 +108,7 @@
       (logger/info logger-tag "Steered /compact consumed" {:chat-id chat-id})
       (f.chat.lifecycle/send-content! chat-ctx :user {:type :text
                                                       :content-id content-id
-                                                      :text (str steer-msg "\n")})
+                                                      :text steer-msg})
       {:custom-instructions (string/join " " args)
        :content-id content-id})))
 
@@ -153,7 +153,7 @@
     (logger/info logger-tag "Steered command consumed at turn boundary" {:chat-id chat-id :command command})
     (f.chat.lifecycle/send-content! chat-ctx :user {:type :text
                                                     :content-id (f.chat.lifecycle/new-content-id)
-                                                    :text (str steer-msg "\n")})
+                                                    :text steer-msg})
     (try
       (let [{:keys [type] :as result} (f.commands/handle-command! command args chat-ctx)]
         (if (= :chat-messages type)

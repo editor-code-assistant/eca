@@ -96,7 +96,7 @@
             :status "prompting"}
            resp))
 
-      (match-content chat-id "user" {:type "text" :text "/prompt-show\n"})
+      (match-content chat-id "user" {:type "text" :text "/prompt-show"})
       (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
       (match-content chat-id "system" {:type "text" :text (m/pred #(and (string/includes? % "# Instructions (System prompt)")
                                                                         (string/includes? % "You are ECA")
@@ -158,7 +158,7 @@
                                 {:model "anthropic/claude-sonnet-4-6"
                                  :message "Tell me a joke!"}))
             chat-id (reset! chat-id* (:chatId resp))]
-        (match-content chat-id "user" {:type "text" :text "Tell me a joke!\n"})
+        (match-content chat-id "user" {:type "text" :text "Tell me a joke!"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
@@ -183,7 +183,7 @@
                     resp))
 
         ;; User message
-        (match-content chat-id "user" {:type "text" :text "/compact\n"})
+        (match-content chat-id "user" {:type "text" :text "/compact"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         ;; Progress
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
@@ -256,7 +256,7 @@
                                 {:model "openai/gpt-5.2"
                                  :message "Tell me a joke!"}))
             chat-id (reset! chat-id* (:chatId resp))]
-        (match-content chat-id "user" {:type "text" :text "Tell me a joke!\n"})
+        (match-content chat-id "user" {:type "text" :text "Tell me a joke!"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
@@ -285,18 +285,18 @@
         (is (not= chat-id btw-chat-id))
 
         ;; Origin chat shows the command and the fork notice only.
-        (match-content chat-id "user" {:type "text" :text "/btw Who's there?\n"})
+        (match-content chat-id "user" {:type "text" :text "/btw Who's there?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "text" :text "Side question forked to: btw: Who's there?"})
         ;; Forked chat replays the copied history and gets its title.
-        (match-content btw-chat-id "user" {:type "text" :text "\nTell me a joke!"})
-        (match-content btw-chat-id "assistant" {:type "text" :text "\nKnock knock!"})
+        (match-content btw-chat-id "user" {:type "text" :text "Tell me a joke!"})
+        (match-content btw-chat-id "assistant" {:type "text" :text "Knock knock!"})
         ;; with what the copied turn used
         (match-content btw-chat-id "system" {:type "turnUsage" :inputTokens 10 :outputTokens 20})
         (match-content btw-chat-id "system" {:type "metadata" :title "btw: Who's there?"})
         ;; Origin chat turn finishes while the fork answers the question.
         (match-content chat-id "system" {:type "progress" :state "finished"})
-        (match-content btw-chat-id "user" {:type "text" :text "Who's there?\n"})
+        (match-content btw-chat-id "user" {:type "text" :text "Who's there?"})
         (match-content btw-chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
         (match-content btw-chat-id "system" {:type "progress" :state "running" :text "Generating"})
         (match-content btw-chat-id "assistant" {:type "text" :text "Foo"})
@@ -319,14 +319,13 @@
                                  :message "What foo?"}))
             chat-id @chat-id*]
         (is (match? {:chatId chat-id :status "prompting"} resp))
-        (match-content chat-id "user" {:type "text" :text "What foo?\n"})
+        (match-content chat-id "user" {:type "text" :text "What foo?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
         (match-content chat-id "assistant" {:type "text" :text "Foo"})
         (match-content chat-id "assistant" {:type "text" :text " bar!"})
-        (match-content chat-id "assistant" {:type "text" :text "\n\n"})
-        (match-content chat-id "assistant" {:type "text" :text "Ha!"})
+        (match-content chat-id "assistant" {:type "text" :text "\n\nHa!"})
         (match-content chat-id "system" {:type "usage"})
         (match-content chat-id "system" {:type "turnUsage"})
         (match-content chat-id "system" {:type "progress" :state "finished"})

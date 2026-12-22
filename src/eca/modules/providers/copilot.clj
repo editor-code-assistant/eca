@@ -201,22 +201,22 @@
       (case result
         :enabled
         {:retry? true
-         :notice (format "\nModel '%s' enabled for your account, retrying...\n" model)
+         :notice (format "Model '%s' enabled for your account, retrying..." model)
          :retry-user-message "The model was just enabled for this account. Continue with the original request."}
 
         (:declined :cancelled)
-        {:retry? false :notice (format "\nModel '%s' was not enabled." model)}
+        {:retry? false :notice (format "Model '%s' was not enabled." model)}
 
         :enable-rejected
         {:retry? false
-         :notice (format (str "\nGitHub accepted the request but did not enable model '%s':"
+         :notice (format (str "GitHub accepted the request but did not enable model '%s':"
                               " it is likely not included in your Copilot plan."
                               " Select another model.")
                          model)}
 
         :enable-failed
         {:retry? false
-         :notice (format "\nFailed to enable model '%s': %s"
+         :notice (format "Failed to enable model '%s': %s"
                          model
                          (pr-str (select-keys outcome [:status :body :error])))}
 
@@ -427,7 +427,7 @@
     (swap! db* update-in [:auth provider] merge (assoc token-data :step :login/done))
     (login-done!)
     (let [github-url (github-base-url (get-in config [:providers provider]))]
-      (send-msg! (format "\nMake sure to enable the models you want to use at: [%s/settings/copilot/features](%s/settings/copilot/features)"
+      (send-msg! (format "Make sure to enable the models you want to use at: [%s/settings/copilot/features](%s/settings/copilot/features)"
                          github-url
                          github-url)))))
 

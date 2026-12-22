@@ -5,11 +5,18 @@
    [camel-snake-kebab.core :as csk]
    [clojure.string :as string]
    [eca.features.chat.history :as f.chat.history]
+   [eca.features.chat.lifecycle :as f.chat.lifecycle]
    [eca.message-sanitize :as message-sanitize]
    [eca.messenger :as messenger]
    [eca.shared :as shared :refer [assoc-some]]))
 
 (set! *warn-on-reflection* true)
+
+(defn compact-marker-text
+  "The text the chat shows for a compact marker, live and replayed."
+  [{:keys [label auto?]}]
+  (or (not-empty (f.chat.lifecycle/trim-blank-lines label))
+      (if auto? "Auto-compacted chat" "Compacted chat")))
 
 (defn ^:private message-content->chat-content
   "What clients get for a message of the history, when a chat is opened
@@ -18,15 +25,9 @@
   (case role
     ("user"
      "system"
-     "assistant") (let [text-content (reduce
-                                      (fn [m content]
-                                        (case (:type content)
-                                          :text (assoc m
-                                                       :type :text
-                                                       :text (str (:text m) "\n" (:text content)))
-                                          m))
-                                      (assoc-some {} :content-id content-id)
-                                      (remove message-sanitize/module-context? message-content))
+     "assistant") (let [texts (keep #(when (= :text (:type %)) (:text %))
+                                    (remove message-sanitize/module-context? message-content))
+                        text (f.chat.lifecycle/trim-blank-lines (string/join "\n" texts))
                         image-entries (keep
                                        (fn [content]
                                          (when (= :image (:type content))
@@ -35,11 +36,12 @@
                                                       :media-type (:media-type content)
                                                       :base64 (:base64 content)}}))
                                        message-content)
-                       ;; Drop the text entry when there's no actual text and no image-only content
-                       ;; would have produced an empty `{}` content map.
-                        text-entries (if (:type text-content)
-                                       [{:role role :content text-content}]
-                                       [])]
+                        ;; a blank text shows only to keep its content id, e.g.
+                        ;; of an empty prompt with an image
+                        text-entries (when (or (seq text) (and content-id (seq texts)))
+                                       [{:role role
+                                         :content (assoc-some {:type :text :text text}
+                                                              :content-id content-id)}])]
                     (vec (concat text-entries image-entries)))
     "tool_call" [{:role :assistant
                   :content {:type :toolCallPrepare
@@ -148,28 +150,23 @@
                                        :name "web_search"
                                        :arguments {}
                                        :error false}}])
-    "reason" (cond-> [{:role :assistant
-                       :content {:type :reasonStarted
-                                 :id (:id message-content)}}]
-               (:text message-content)
-               (conj {:role :assistant
-                      :content {:type :reasonText
-                                :id (:id message-content)
-                                :text (:text message-content)}})
-               true
-               (conj {:role :assistant
-                      :content {:type :reasonFinished
-                                :id (:id message-content)
-                                :total-time-ms (:total-time-ms message-content)}}))
+    "reason" (let [text (not-empty (f.chat.lifecycle/trim-blank-lines (:text message-content)))]
+               (cond-> [{:role :assistant
+                         :content {:type :reasonStarted
+                                   :id (:id message-content)}}]
+                 text
+                 (conj {:role :assistant
+                        :content {:type :reasonText
+                                  :id (:id message-content)
+                                  :text text}})
+                 true
+                 (conj {:role :assistant
+                        :content {:type :reasonFinished
+                                  :id (:id message-content)
+                                  :total-time-ms (:total-time-ms message-content)}})))
     "compact_marker" [{:role :system
                        :content {:type :text
-                                 :text (cond
-                                         ;; a module's checkpoint (eca.api/checkpoint!)
-                                         (shared/not-blank (:label message-content))
-                                         (str "── " (:label message-content) " ──")
-
-                                         (:auto? message-content) "── Chat auto-compacted ──"
-                                         :else "── Chat compacted ──")}}]
+                                 :text (compact-marker-text message-content)}}]
     "flag" [{:role :system
              :content {:type :flag
                        :text (:text message-content)
@@ -187,7 +184,8 @@
                     [(assoc-some (assoc first-message
                                         :content {:id (get-in first-message [:content :id])
                                                   :text (some->> run
-                                                                 (keep #(shared/not-blank (get-in % [:content :text])))
+                                                                 (keep #(not-empty (f.chat.lifecycle/trim-blank-lines
+                                                                                    (get-in % [:content :text]))))
                                                                  seq
                                                                  (string/join "\n\n"))
                                                   :total-time-ms (some->> run

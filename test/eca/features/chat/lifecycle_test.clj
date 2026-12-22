@@ -360,6 +360,100 @@
              (contents)))
       (is (= {} (:chats (h/db)))))))
 
+(defn ^:private splits
+  "Every way to cut `s` into up to three non-empty parts."
+  [s]
+  (let [n (count s)]
+    (distinct (for [i (range (inc n)) j (range i (inc n))]
+                (remove empty? [(subs s 0 i) (subs s i j) (subs s j)])))))
+
+(deftest send-content!-trims-text-edges-test
+  (let [contents #(mapv :content (:chat-content-received (h/messages)))
+        setup! (fn []
+                 (h/reset-components!)
+                 (swap! (h/db*) assoc-in [:chats chat-id] {:id chat-id :status :running})
+                 {:chat-id chat-id :db* (h/db*) :messenger (h/messenger)})
+        send! (fn [ctx role content] (f.chat.lifecycle/send-content! ctx role content))]
+    (testing "a run of assistant texts shows the same however the provider splits it"
+      (doseq [[whole shown] [["\n \t\n    code\n\n" "    code"]
+                             ["Hello World" "Hello World"]
+                             ["Hello \n\n" "Hello "]
+                             ["a  \r\n\r\nb\r\n" "a  \r\n\r\nb"]
+                             ["\n```clj\n(f\n\n  1)\n```\n\n" "```clj\n(f\n\n  1)\n```"]
+                             ["\n  \n" ""]]
+              parts (splits whole)]
+        (let [ctx (setup!)]
+          (doseq [part parts]
+            (send! ctx :assistant {:type :text :text part}))
+          (send! ctx :assistant {:type :toolCallPrepare :id "t1"})
+          (let [texts (keep :text (butlast (contents)))]
+            (is (= shown (apply str texts)) (pr-str parts))
+            (is (not-any? empty? texts) (pr-str parts))))))
+
+    (testing "thousands of blank lines starting a text are dropped too"
+      (let [ctx (setup!)
+            blank-lines (apply str (repeat 5000 " \n"))]
+        (send! ctx :assistant {:type :text :text (str blank-lines "Hi")})
+        (send! ctx :system {:type :text :text (str blank-lines "Notice")})
+        (is (= ["Hi" "Notice"] (keep :text (contents))))))
+
+    (testing "citations, progress and updates of shown blocks don't end the run, other blocks do"
+      (let [ctx (setup!)]
+        (send! ctx :assistant {:type :text :text "See\n\n"})
+        (send! ctx :assistant {:type :url :title "Docs" :url "https://example.com"})
+        (send! ctx :system {:type :progress :state :running :text "Generating"})
+        (send! ctx :assistant {:type :toolCalled :id "t0"})
+        (send! ctx :assistant {:type :text :text "this.\n"})
+        (send! ctx :system {:type :text :text "\n\nA notice\n"})
+        (send! ctx :assistant {:type :text :text "\n\nAfter\n\n"})
+        (send! ctx :assistant {:type :toolCallPrepare :id "t1"})
+        (is (= [{:type :text :text "See"}
+                {:type :url :title "Docs" :url "https://example.com"}
+                {:type :progress :state :running :text "Generating"}
+                {:type :toolCalled :id "t0"}
+                {:type :text :text "\n\nthis."}
+                {:type :text :text "A notice"}
+                {:type :text :text "After"}
+                {:type :toolCallPrepare :id "t1"}]
+               (contents)))
+        (is (nil? (get-in (h/db) [:chats chat-id :text-run])))))
+
+    (testing "each chat has its own run, a subagent's too"
+      (let [ctx (setup!)
+            sub-ctx {:chat-id "sub" :parent-chat-id chat-id :db* (h/db*) :messenger (h/messenger)}]
+        (swap! (h/db*) assoc-in [:chats "sub"] {:id "sub" :parent-chat-id chat-id})
+        (send! ctx :assistant {:type :text :text "Parent\n\n"})
+        (send! sub-ctx :assistant {:type :text :text "Child\n\n"})
+        (send! sub-ctx :assistant {:type :toolCallPrepare :id "t1"})
+        (send! ctx :assistant {:type :text :text "goes on"})
+        (is (= ["Parent" "Child" "\n\ngoes on"] (keep :text (contents))))))
+
+    (testing "a whitespace-only run sends nothing and leaves the reasoning group open"
+      (let [ctx (setup!)]
+        (send! ctx :assistant {:type :reasonText :id "r1" :text "\n\nPlan\n"})
+        (send! ctx :assistant {:type :reasonText :id "r2" :text " \n"})
+        (send! ctx :assistant {:type :text :text "\n \n"})
+        (send! ctx :assistant {:type :reasonText :id "r3" :text "\nAct"})
+        (send! ctx :assistant {:type :reasonText :id "r3" :text "\n\n"})
+        (send! ctx :assistant {:type :text :text "Done"})
+        (is (match? [{:type :reasonStarted :id "r1"}
+                     {:type :reasonText :id "r1" :text "Plan"}
+                     {:type :reasonText :id "r1" :text "\n\nAct"}
+                     {:type :reasonFinished :id "r1"}
+                     {:type :text :text "Done"}]
+                    (contents)))))
+
+    (testing "a system or user text shows without blank edges; a blank one only with a content id"
+      (let [ctx (setup!)]
+        (send! ctx :system {:type :text :text "\n \n"})
+        (send! ctx :system {:type :text :text "\n\n  Indented\n\nnotice\n\n"})
+        (send! ctx :user {:type :text :text "" :content-id "u1"})
+        (send! {:chat-id "unknown" :messenger (h/messenger)} :system {:type :text :text "\nNo chat\n"})
+        (is (= [{:type :text :text "  Indented\n\nnotice"}
+                {:type :text :text "" :content-id "u1"}
+                {:type :text :text "No chat"}]
+               (contents)))))))
+
 (deftest finish-chat-prompt!-closes-open-reason-group-test
   (h/reset-components!)
   (let [db* (h/db*)

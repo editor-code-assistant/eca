@@ -387,12 +387,9 @@
 ;;; What a hook shows in the chat
 
 (defn ^:private hook-system-text
-  "User-facing standalone message attributed to a hook by name.
-   Ends with a blank line so the message renders as its own paragraph and never
-   visually glues to a following assistant stream (e.g. a preRequest systemMessage
-   emitted right before the model's reply)."
+  "User-facing standalone message attributed to a hook by name."
   [hook-name text]
-  (str "Hook '" hook-name "': " text "\n\n"))
+  (str "Hook '" hook-name "': " (f.chat.lifecycle/trim-blank-lines text)))
 
 (defn ^:private format-hook-output
   "Format the hook execution block's text: 'Hook executed' (or raw plain-text

@@ -71,7 +71,7 @@
   (f.chat.lifecycle/send-content!
    chat-ctx :system
    {:type :text
-    :text (str "\nSystem prompt changed"
+    :text (str "System prompt changed"
                (when (seq categories)
                  (str " (" (string/join ", " categories) ")"))
                suffix)}))
@@ -87,17 +87,17 @@
         tools-only? (= ["tools"] categories)]
     (cond
       tools-only?
-      "Tools changed and already apply to this chat, keeping current chat system prompt text.\n"
+      "Tools changed and already apply to this chat, keeping current chat system prompt text."
 
       tools-changed?
       (str "System prompt changed (" (string/join ", " categories)
-           "), keeping current chat system prompt, changes will apply to new chats (tools already apply). Use /sync-system-prompt to apply now.\n")
+           "), keeping current chat system prompt, changes will apply to new chats (tools already apply). Use /sync-system-prompt to apply now.")
 
       :else
       (str "System prompt changed"
            (when (seq categories)
              (str " (" (string/join ", " categories) ")"))
-           ", keeping current chat system prompt, changes will apply to new chats. Use /sync-system-prompt to apply now.\n"))))
+           ", keeping current chat system prompt, changes will apply to new chats. Use /sync-system-prompt to apply now."))))
 
 (defn chat-instructions
   "The chat's system prompt for a prompt: the static part the chat cached,
@@ -155,7 +155,7 @@
           (send-system-prompt-changed-notice!
            chat-ctx
            (changed-system-prompt-categories prompt-cache static-signature agent full-model)
-           ", prompt cache invalidated.\n"))
+           ", prompt cache invalidated."))
         (swap! db* assoc-in [:chats chat-id :prompt-cache]
                {:static (:static result)
                 :static-signature static-signature

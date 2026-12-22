@@ -216,7 +216,7 @@
          messenger
          {:role "system"
           :content {:type :text
-                    :text (format "\nFailed to parse '%s' config, check stderr logs, double check your config and restart\n"
+                    :text (format "Failed to parse '%s' config, check stderr logs, double check your config and restart"
                                   error)}}))
       (config/listen-for-changes! db* messenger))
     (future

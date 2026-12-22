@@ -121,15 +121,17 @@
                ;; A cleared chat is a fresh conversation: drop the prompt cache
                ;; so the next prompt rebuilds the system prompt silently instead
                ;; of warning about an invalidated cache that no longer exists
-               ;; (#530), the "approve & remember" approvals too (#639), and
-               ;; what modules keep for the chat: their chat state, contexts for
-               ;; the next request and a compaction they asked for.
+               ;; (#530), the "approve & remember" approvals too (#639), what
+               ;; modules keep for the chat: their chat state, contexts for
+               ;; the next request and a compaction they asked for, and the
+               ;; display state of blocks the client no longer shows.
                messages (-> (assoc :messages [])
                             (dissoc :tool-calls :last-api :usage :task
                                     :prompt-cache :last-editor-state
                                     :sent-attached-contexts
                                     :remembered-approvals
-                                    :modules :module-contexts :compaction-request)))))
+                                    :modules :module-contexts :compaction-request
+                                    :text-run :reason-group)))))
     (messenger/chat-cleared messenger {:chat-id chat-id :messages messages})
     (db.chats/save-chat! @db* chat-id metrics)))
 
@@ -350,7 +352,7 @@
         (f.chat.lifecycle/send-content! {:messenger messenger :chat-id new-id}
                                         :system
                                         (assoc-some {:type :metadata} :title new-title))
-        (f.chat.lifecycle/send-content! {:messenger messenger :chat-id chat-id}
+        (f.chat.lifecycle/send-content! {:messenger messenger :chat-id chat-id :db* db*}
                                         :system
                                         {:type :text :text (str "Chat forked to: " new-title)})
         (assoc-some {:chat-id new-id} :meta meta)))))

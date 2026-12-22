@@ -765,6 +765,17 @@ type ChatContent =
  * Simple text message from the LLM.
  * The text may contain markdown (e.g. links like `[title](url)` in login flows),
  * clients are encouraged to render it as markdown.
+ *
+ * Spacing: a block never starts with blank lines nor ends with a line break,
+ * live or replayed. Clients add the gaps between blocks (e.g. a blank line
+ * before and after a system text).
+ * - A `system` or `user` text is a whole block. A blank one is sent only if
+ *   it has a `contentId`.
+ * - `assistant` texts are parts of one block. Concatenate them as they are:
+ *   whitespace at the edges of a part matters (`"Hello "`, then `"World"`).
+ * - Reasoning, a tool call, a hook, an image, a system or user text, or the
+ *   end of the turn ends the block. `url`, `progress`, `usage`, `metadata`
+ *   and updates of a tool call or hook already shown don't.
  */
 interface ChatTextContent {
     type: 'text';
@@ -823,6 +834,9 @@ interface ChatProgressContent {
  * are merged by the server into a single reason: one id, texts joined by a
  * blank line and a single `reasonFinished` with the summed time, sent right
  * before the next visible content or when the prompt finishes.
+ *
+ * `reasonText` parts follow the spacing of assistant texts, see
+ * `ChatTextContent`. An empty reason sends no `reasonText`.
  */
 interface ChatReasonStartedContent {
     type: 'reasonStarted';

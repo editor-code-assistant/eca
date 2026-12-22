@@ -20,7 +20,7 @@
 (def ^:private model "google/gemini-2.5-pro")
 
 (def ^:private first-loop-notice
-  "\n\nModel got stuck in a thinking loop. Discarded its thinking and asked it to continue.\n\n")
+  "Model got stuck in a thinking loop. Discarded its thinking and asked it to continue.")
 
 (def ^:private nudge-text
   "Your previous response got stuck in a loop while thinking and was discarded. Avoid repeating yourself and continue.")
