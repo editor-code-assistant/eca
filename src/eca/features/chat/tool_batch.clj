@@ -394,7 +394,7 @@
                      :show-waiting!
                          (fn show-waiting! []
                            (when-let [summary (when-not (= :deny decision)
-                                                (f.tools/tool-call-summary all-tools full-name arguments config @db*))]
+                                                (f.tools/tool-call-summary all-tools full-name arguments config @db* true))]
                              (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
                              ;; its label if Stop rejects it before its turn
                              (swap! db* assoc-in [:chats chat-id :tool-calls id :summary] summary)
@@ -405,7 +405,7 @@
                                                               :server server-name
                                                               :origin origin
                                                               :arguments-text ""
-                                                              :summary (str "Waiting: " summary)})))
+                                                              :summary summary})))
                      :run!
                          (fn run-tool-call! []
                            ;; An earlier call may have changed the file or granted approval.

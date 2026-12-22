@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show built-in tool calls that wait for earlier ones with their usual label, without `Waiting:`, and file changes with the file name, e.g. `Editing foo.clj`.
+
 ## 0.184.0
 
 - OpenAI Responses: separate the parts of a reasoning summary with a blank line instead of one line break.

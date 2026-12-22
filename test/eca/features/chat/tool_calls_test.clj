@@ -828,7 +828,8 @@
   (filterv #(= id (:id %)) (map :content (:chat-content-received (h/messages)))))
 
 (deftest waiting-calls-label-test
-  (with-redefs [f.tools/tool-call-summary (fn [_ _ arguments & _] (str "Label of " (get arguments "arg")))]
+  (with-redefs [f.tools/tool-call-summary (fn [_ _ arguments _ _ & [waiting?]]
+                                            (str "Label of " (get arguments "arg") (when waiting? " waiting")))]
     (testing "only calls behind another group are shown as waiting, and each call still runs once"
       (let [release (promise)
             started (promise)]
@@ -844,7 +845,7 @@
               (is (match? [{:type :toolCallPrepare
                             :name id
                             :arguments-text ""
-                            :summary (str "Waiting: Label of " id)}]
+                            :summary (str "Label of " id " waiting")}]
                           (sent-contents id))))
             (deliver release true)
             (is (= "ask" (deref waiting 3000 :timeout)))
@@ -854,7 +855,7 @@
             (is (= {:toolCallRun 1 :toolCallRunning 1 :toolCalled 1}
                    (frequencies (map :type (sent-contents "first")))))
             (doseq [id ["alone" "ask"]]
-              (is (= {[:toolCallPrepare (str "Waiting: Label of " id)] 1
+              (is (= {[:toolCallPrepare (str "Label of " id " waiting")] 1
                       [:toolCallRun (str "Label of " id)] 1
                       [:toolCallRunning (str "Label of " id)] 1
                       [:toolCalled (str "Label of " id)] 1}
@@ -872,7 +873,7 @@
             (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics))
             (is (= :stopped (deref batch 3000 :timeout)))
             (is (match? [{:type :toolCallPrepare}
-                         {:type :toolCallRejected :summary "Label of alone"}]
+                         {:type :toolCallRejected :summary "Label of alone waiting"}]
                         (sent-contents "alone")))))))))
 
 (deftest alone-approval-test

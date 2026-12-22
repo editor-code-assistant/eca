@@ -594,15 +594,20 @@
       (messenger/tool-server-removed messenger {:name gone}))
     (swap! db* assoc :module-tool-servers server-names)))
 
-(defn tool-call-summary [all-tools full-name args config db]
-  (when-let [summary-fn (:summary-fn (resolve-tool full-name all-tools))]
-    (try
-      (summary-fn {:args args
-                   :config config
-                   :db db})
-      (catch Exception e
-        (logger/error logger-tag "Error summarizing tool call" full-name (.getName (class e)))
-        nil))))
+(defn tool-call-summary
+  "The label of a call, `waiting?` when it waits for earlier ones."
+  ([all-tools full-name args config db]
+   (tool-call-summary all-tools full-name args config db false))
+  ([all-tools full-name args config db waiting?]
+   (when-let [summary-fn (:summary-fn (resolve-tool full-name all-tools))]
+     (try
+       (summary-fn {:args args
+                    :config config
+                    :db db
+                    :waiting? waiting?})
+       (catch Exception e
+         (logger/error logger-tag "Error summarizing tool call" full-name (.getName (class e)))
+         nil)))))
 
 (defn ^:private tool-fn
   "Tool `tool`'s `k` function: its own, else, for a tool of another server,
