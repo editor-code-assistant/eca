@@ -3,6 +3,7 @@
 ## Unreleased
 
 - OpenAI Responses: separate the parts of a reasoning summary with a blank line instead of one line break.
+- Keep a response's text, thoughts, images and web searches in the chat history in the order the model wrote them.
 
 ## 0.183.0
 

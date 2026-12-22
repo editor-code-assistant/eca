@@ -197,6 +197,58 @@
               :instructions (m/pred string?)}
              (llm.mocks/get-req-body :reasoning-1)))))))
 
+(deftest reasoning-between-messages
+  (eca/start-process!)
+
+  (eca/request! (fixture/initialize-request))
+  (eca/notify! (fixture/initialized-notification))
+  (let [chat-id* (atom nil)]
+    (testing "The model writes, thinks, then writes again"
+      (llm.mocks/set-case! :reasoning-between-0)
+      (let [resp (eca/request! (fixture/chat-prompt-request
+                                {:model "openai/gpt-5-mini"
+                                 :message "hi"}))
+            chat-id (reset! chat-id* (:chatId resp))]
+        (match-content chat-id "user" {:type "text" :text "hi\n"})
+        (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
+        (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
+        (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
+        (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
+        (match-content chat-id "assistant" {:type "text" :text "Let me think."})
+        (match-content chat-id "assistant" {:type "reasonStarted" :id "345"})
+        (match-content chat-id "assistant" {:type "reasonText" :id "345" :text "Hello is enough"})
+        (match-content chat-id "assistant" {:type "reasonFinished" :id "345" :totalTimeMs (m/pred number?)})
+        (match-content chat-id "assistant" {:type "text" :text "Hello!"})
+        (match-content chat-id "system" {:type "usage"})
+        (match-content chat-id "system" {:type "turnUsage"})
+        (match-content chat-id "system" {:type "progress" :state "finished"})))
+
+    (testing "The next request sends them in that order"
+      (llm.mocks/set-case! :reasoning-between-1)
+      (let [chat-id @chat-id*]
+        (eca/request! (fixture/chat-prompt-request
+                       {:chat-id chat-id
+                        :model "openai/gpt-5-mini"
+                        :message "and you?"}))
+        (match-content chat-id "user" {:type "text" :text "and you?\n"})
+        (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
+        (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
+        (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
+        (match-content chat-id "assistant" {:type "text" :text "Fine."})
+        (match-content chat-id "system" {:type "usage"})
+        (match-content chat-id "system" {:type "turnUsage"})
+        (match-content chat-id "system" {:type "progress" :state "finished"})
+        (is (match?
+             {:input [{:role "user" :content (m/embeds [{:type "input_text" :text "hi"}])}
+                      {:role "assistant" :content [{:type "output_text" :text "Let me think."}]}
+                      {:type "reasoning"
+                       :id "345"
+                       :summary [{:type "summary_text" :text "Hello is enough"}]
+                       :encrypted_content "enc-345"}
+                      {:role "assistant" :content [{:type "output_text" :text "Hello!"}]}
+                      {:role "user" :content (m/embeds [{:type "input_text" :text "and you?"}])}]}
+             (llm.mocks/get-req-body :reasoning-between-1)))))))
+
 (deftest tool-calling
   (eca/start-process!)
 

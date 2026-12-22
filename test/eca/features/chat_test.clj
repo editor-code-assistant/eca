@@ -5161,6 +5161,135 @@
                   (h/messages)))
       (is (nil? (get-in (h/db) [:chats chat-id :reason-group]))))))
 
+(deftest prompt-saves-history-in-response-order-test
+  (testing "text the model wrote before a thought, an image or a web search is saved before it"
+    (h/reset-components!)
+    (let [requests* (atom [])
+          api-mock (fn [{:keys [past-messages on-first-response-received on-message-received
+                                on-reason on-server-web-search]}]
+                     (on-first-response-received {:type :text})
+                     (if (= 1 (count (swap! requests* conj past-messages)))
+                       (do (on-message-received {:type :text :text "Let me check."})
+                           (on-reason {:status :started :id "r1"})
+                           (on-reason {:status :thinking :id "r1" :text "Hmm."})
+                           (on-reason {:status :finished :id "r1" :external-id "enc-1"})
+                           (on-message-received {:type :text :text "Here is a sketch."})
+                           (on-message-received {:type :image :media-type "image/png" :base64 "AAA"})
+                           (on-message-received {:type :text :text "Searching more."})
+                           (on-server-web-search {:status :started :id "ws"})
+                           (on-server-web-search {:status :input-ready :id "ws" :input {:query "eca"}})
+                           (on-server-web-search {:status :finished :id "ws"})
+                           (on-message-received {:type :text :text "Done."}))
+                       (on-message-received {:type :text :text "Ok."}))
+                     (on-message-received {:type :finish}))
+          {:keys [chat-id]} (prompt! {:message "Go"} {:all-tools-mock (constantly []) :api-mock api-mock})
+          in-order [{:role "user" :content (m/embeds [{:type :text :text "Go"}])}
+                    {:role "assistant" :content [{:type :text :text "Let me check."}]}
+                    {:role "reason" :content {:id "r1" :text "Hmm." :external-id "enc-1"}}
+                    {:role "assistant" :content [{:type :text :text "Here is a sketch."}]}
+                    {:role "image_generation_call" :content {:base64 "AAA"}}
+                    {:role "assistant" :content [{:type :text :text "Searching more."}]}
+                    {:role "server_tool_use" :content {:id "ws"}}
+                    {:role "server_tool_result" :content {:tool-use-id "ws"}}
+                    {:role "assistant" :content [{:type :text :text "Done."}]}]]
+      (is (match? in-order (get-in (h/db) [:chats chat-id :messages])))
+      (testing ", which the next request sends"
+        (prompt! {:message "Next" :chat-id chat-id} {:all-tools-mock (constantly []) :api-mock api-mock})
+        (is (match? in-order (second @requests*))))))
+
+  (testing "blank text before a thought stays with the text after it, as the model sent it"
+    (h/reset-components!)
+    (let [{:keys [chat-id]}
+          (prompt! {:message "Go"}
+                   {:all-tools-mock (constantly [])
+                    :api-mock (fn [{:keys [on-first-response-received on-message-received on-reason]}]
+                                (on-first-response-received {:type :reason})
+                                (on-reason {:status :started :id "r1"})
+                                (on-reason {:status :finished :id "r1"})
+                                (on-message-received {:type :text :text "\n"})
+                                (on-reason {:status :started :id "r2"})
+                                (on-reason {:status :finished :id "r2"})
+                                (on-message-received {:type :text :text "Done."})
+                                (on-message-received {:type :finish}))})]
+      (is (match? [{:role "user"}
+                   {:role "reason" :content {:id "r1"}}
+                   {:role "reason" :content {:id "r2"}}
+                   {:role "assistant" :content [{:type :text :text "\nDone."}]}]
+                  (get-in (h/db) [:chats chat-id :messages])))))
+
+  (testing "blank text before tools is dropped, not glued to the answer after them"
+    (h/reset-components!)
+    (let [{:keys [chat-id]}
+          (prompt! {:message "Go"}
+                   {:all-tools-mock (constantly [{:name "list_allowed_directories"
+                                                  :full-name "eca__list_allowed_directories"
+                                                  :server {:name "eca"}}])
+                    :call-tool-mock (constantly {:error false :contents [{:type :text :text "ok"}]})
+                    ;; Like a provider, sends the request after the tools in the same call.
+                    :api-mock (fn [{:keys [on-first-response-received on-message-received on-reason
+                                           on-prepare-tool-call on-tools-called]}]
+                                (on-first-response-received {:type :text})
+                                (on-message-received {:type :text :text "Let me look."})
+                                (on-reason {:status :started :id "r1"})
+                                (on-reason {:status :finished :id "r1"})
+                                (on-message-received {:type :text :text "    "})
+                                (on-prepare-tool-call {:id "call-1" :full-name "eca__list_allowed_directories"
+                                                       :arguments-text ""})
+                                (on-tools-called [{:id "call-1" :full-name "eca__list_allowed_directories"
+                                                   :arguments {}}])
+                                (on-message-received {:type :text :text "All good."})
+                                (on-message-received {:type :finish}))})]
+      (is (match? [{:role "user"}
+                   {:role "assistant" :content [{:type :text :text "Let me look."}]}
+                   {:role "reason" :content {:id "r1"}}
+                   {:role "tool_call"}
+                   {:role "tool_call_output"}
+                   {:role "assistant" :content [{:type :text :text "All good."}]}]
+                  (get-in (h/db) [:chats chat-id :messages]))))))
+
+(deftest prompt-response-is-whole-answer-test
+  (testing "the response modules get after the request is all its text since the tools ran, thoughts or not"
+    (h/reset-components!)
+    (let [responses* (atom [])
+          requests* (atom 0)]
+      (modules/add-external! "/tmp/acme-responses.clj"
+                             {:id :acme/responses
+                              :event-handlers {:chat/after-request
+                                               (fn [_ {:keys [response]}]
+                                                 (swap! responses* conj response)
+                                                 nil)}})
+      (let [{:keys [chat-id]}
+            (prompt! {:message "Check it"}
+                     {:all-tools-mock (constantly [{:name "list_allowed_directories"
+                                                    :full-name "eca__list_allowed_directories"
+                                                    :server {:name "eca"}}])
+                      :call-tool-mock (constantly {:error false :contents [{:type :text :text "ok"}]})
+                      ;; Like a provider, sends the request after the tools in the same call.
+                      :api-mock (fn [{:keys [on-first-response-received on-message-received on-reason
+                                             on-prepare-tool-call on-tools-called]}]
+                                  (swap! requests* inc)
+                                  (on-first-response-received {:type :text})
+                                  (on-message-received {:type :text :text "Let me look."})
+                                  (on-prepare-tool-call {:id "call-1" :full-name "eca__list_allowed_directories"
+                                                         :arguments-text ""})
+                                  (on-tools-called [{:id "call-1" :full-name "eca__list_allowed_directories"
+                                                     :arguments {}}])
+                                  (on-message-received {:type :text :text "```clojure\n(ok)\n"})
+                                  (on-reason {:status :started :id "r1"})
+                                  (on-reason {:status :finished :id "r1"})
+                                  (on-message-received {:type :text :text "```\nAll good."})
+                                  (on-message-received {:type :finish}))})]
+        (is (= 1 @requests*) "no unclosed code fence: the answer is not continued")
+        (is (= ["```clojure\n(ok)\n```\nAll good."] @responses*))
+        (is (match? [{:role "user"}
+                     {:role "assistant" :content [{:type :text :text "Let me look."}]}
+                     {:role "tool_call"}
+                     {:role "tool_call_output"}
+                     {:role "assistant" :content [{:type :text :text "```clojure\n(ok)\n"}]}
+                     {:role "reason" :content {:id "r1"}}
+                     {:role "assistant" :content [{:type :text :text "```\nAll good."}]}]
+                    (get-in (h/db) [:chats chat-id :messages])))))))
+
 (def ^:private looped-block
   "100 chars a model stuck in its thinking repeats."
   (let [s "OK.\n\nLet me write the tool call.\n\nNow.\n\nWriting...\n\n"]

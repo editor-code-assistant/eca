@@ -112,19 +112,30 @@
                                                       :state :running
                                                       :text "Generating"})))
 
+(defn ^:private save-received-text!
+  "Saves the answer text not in the history yet, unless it is blank.
+   Called before what follows it in the response, like a thought, is saved,
+   so the history keeps the order the model wrote them in."
+  [{:keys [received-msgs* add-to-history!]}]
+  (let [text @received-msgs*]
+    ;; blank text waits for the text after it, as the model sent it
+    (when-not (string/blank? text)
+      (add-to-history! {:role "assistant"
+                        :content [{:type :text :text text}]})
+      (reset! received-msgs* ""))))
+
 (defn ^:private finish-response!
   "The response ended: its text goes to the history and the request
    finishes, or, when the response looks cut (premature, or an unclosed code
    fence), the model is asked to go on (auto-continue). A compaction's
    request that isn't done gets its module's retry prompt first, once."
-  [{:keys [chat-ctx received-msgs* auto-continue-count* auto-continue-limit add-to-history!]} msg]
+  [{:keys [chat-ctx response-text* auto-continue-count* auto-continue-limit] :as turn} msg]
   (let [{:keys [db* chat-id compaction-retry-prompt] done? :compaction-done? :as chat-ctx}
         (assoc chat-ctx :auto-continue-count @auto-continue-count*)
-        response-text @received-msgs*
+        ;; all the text of the response, also the parts saved before a thought
+        response-text @response-text*
         stopping? (identical? :stopping (get-in @db* [:chats chat-id :status]))]
-    (when-not (string/blank? response-text)
-      (add-to-history! {:role "assistant"
-                        :content [{:type :text :text response-text}]}))
+    (save-received-text! turn)
     ;; the provider tells when the model hit its output or context limit
     (when (and (:output-limit? msg) (not stopping?))
       (f.chat.lifecycle/send-content! chat-ctx :system
@@ -176,11 +187,12 @@
        (assoc-some chat-ctx :response (some-> response-text string/trim not-empty))))))
 
 (defn ^:private on-message-received
-  [{:keys [chat-ctx received-msgs* add-to-history!] :as turn} {:keys [type] :as msg}]
+  [{:keys [chat-ctx received-msgs* response-text* add-to-history!] :as turn} {:keys [type] :as msg}]
   (let [{:keys [db* chat-id]} chat-ctx]
     (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
     (case type
       :text (do (swap! received-msgs* str (:text msg))
+                (swap! response-text* str (:text msg))
                 (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :text :text (:text msg)}))
       :url (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :url :title (:title msg) :url (:url msg)})
       :image (let [client-content {:type :image
@@ -190,6 +202,7 @@
                                     {:media-type (:media-type msg)
                                      :base64 (:base64 msg)}
                                     :id (:id msg))]
+               (save-received-text! turn)
                ;; Provider normalize-messages converts this role back to a user-role image for replay.
                (add-to-history! {:role "image_generation_call"
                                  :content history-content})
@@ -306,7 +319,7 @@
    (`f.chat.loop-guard`): the looped reasoning is dropped, never reaching
    the history, and the request ends. The model is asked to continue in a
    new request once per turn, or once per compaction; then the turn stops."
-  [{:keys [chat-ctx reasonings* received-msgs* add-to-history!]} id period]
+  [{:keys [chat-ctx reasonings*] :as turn} id period]
   (let [{:keys [db* chat-id]} chat-ctx
         chat (get-in @db* [:chats chat-id])
         compacting? (boolean (or (:compacting? chat) (:auto-compacting? chat)))
@@ -326,11 +339,7 @@
                                          :id id
                                          :total-time-ms (if start-time (- (System/currentTimeMillis) start-time) 0)}))
       (swap! reasonings* dissoc id)
-      (let [partial-text @received-msgs*]
-        (when-not (string/blank? partial-text)
-          (add-to-history! {:role "assistant"
-                            :content [{:type :text :text partial-text}]})
-          (reset! received-msgs* "")))
+      (save-received-text! turn)
       (f.chat.recovery/reject-active-tool-calls!
        db* chat-ctx {:code :interrupted
                      :text "Tool call interrupted because the model got stuck in a thinking loop"})
@@ -361,7 +370,8 @@
   [{:keys [chat-ctx reasonings* add-to-history!] :as turn} {:keys [status id text external-id delta-reasoning? redacted? data]}]
   (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
   (case status
-    :started  (do (swap! reasonings* assoc-in [id :start-time] (System/currentTimeMillis))
+    :started  (do (save-received-text! turn)
+                  (swap! reasonings* assoc-in [id :start-time] (System/currentTimeMillis))
                   (when redacted?
                     (swap! reasonings* assoc-in [id :redacted?] true)
                     (swap! reasonings* assoc-in [id :data] data))
@@ -448,6 +458,7 @@
                             :summary summary
                             :record-history!
                             (fn []
+                              (save-received-text! turn)
                               (when-let [pending-tool-use (get @pending-server-tool-uses* id)]
                                 (add-to-history! pending-tool-use)
                                 (swap! pending-server-tool-uses* dissoc id))
@@ -470,7 +481,7 @@
 
 (defn callbacks
   "The callbacks of the request of `turn`."
-  [{:keys [chat-ctx user-messages received-msgs* add-to-history!] :as turn}]
+  [{:keys [chat-ctx user-messages received-msgs* response-text* add-to-history!] :as turn}]
   {:on-retry (partial f.chat.recovery/on-retry turn)
    :on-history-sanitized (partial on-history-sanitized turn)
    :on-first-response-received (partial on-first-response-received turn)
@@ -478,9 +489,14 @@
    :on-response-headers (partial on-response-headers turn)
    :on-message-received (partial on-message-received turn)
    :on-prepare-tool-call (partial on-prepare-tool-call turn)
-   :on-tools-called (f.chat.tool-batch/on-tools-called!
-                     (assoc chat-ctx :continue-fn (partial next-tool-round turn))
-                     received-msgs* add-to-history! user-messages)
+   :on-tools-called (let [run-tools! (f.chat.tool-batch/on-tools-called!
+                                      (assoc chat-ctx :continue-fn (partial next-tool-round turn))
+                                      received-msgs* add-to-history! user-messages)]
+                      (fn [tool-calls]
+                        ;; a new response starts: its cut-off check and
+                        ;; `:response` see only its own text
+                        (reset! response-text* "")
+                        (run-tools! tool-calls)))
    :on-reason (partial on-reason turn)
    :on-server-web-search (partial on-server-web-search turn)
    :on-server-image-generation (partial on-server-image-generation turn)

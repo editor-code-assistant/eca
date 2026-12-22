@@ -1168,6 +1168,27 @@
              {:role "user" :content [{:type :text :text "More?"}]}
              {:role "assistant" :content [{:type :text :text "Final answer"}]}]))))
 
+  (testing "joins the text of the last response, split around its thoughts and searches"
+    (is (= "Let me check.\nFound it.\nDone."
+           (#'m.subagents/extract-final-assistant-text
+            [{:role "user" :content [{:type :text :text "Find it"}]}
+             {:role "assistant" :content [{:type :text :text "Reading."}]}
+             {:role "tool_call" :content {:id "call-1"}}
+             {:role "tool_call_output" :content {:id "call-1"}}
+             {:role "assistant" :content [{:type :text :text "Let me check."}]}
+             {:role "reason" :content {:id "r1" :text "Hmm."}}
+             {:role "assistant" :content [{:type :text :text "Found it."}]}
+             {:role "server_tool_use" :content {:id "ws"}}
+             {:role "server_tool_result" :content {:tool-use-id "ws"}}
+             {:role "assistant" :content [{:type :text :text "Done."}]}]))))
+
+  (testing "uses the last assistant message when the last response has no text"
+    (is (= "Reading."
+           (#'m.subagents/extract-final-assistant-text
+            [{:role "assistant" :content [{:type :text :text "Reading."}]}
+             {:role "tool_call" :content {:id "call-1"}}
+             {:role "tool_call_output" :content {:id "call-1"}}]))))
+
   (testing "joins multiple text blocks with newline"
     (is (= "Part 1\nPart 2"
            (#'m.subagents/extract-final-assistant-text
