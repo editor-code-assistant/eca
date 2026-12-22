@@ -3429,6 +3429,17 @@ all behave like any other chat.</p>
 <span class="cm"> * Simple text message from the LLM.</span>
 <span class="cm"> * The text may contain markdown (e.g. links like `[title](url)` in login flows),</span>
 <span class="cm"> * clients are encouraged to render it as markdown.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Spacing: a block never starts with blank lines nor ends with a line break,</span>
+<span class="cm"> * live or replayed. Clients add the gaps between blocks (e.g. a blank line</span>
+<span class="cm"> * before and after a system text).</span>
+<span class="cm"> * - A `system` or `user` text is a whole block. A blank one is sent only if</span>
+<span class="cm"> *   it has a `contentId`.</span>
+<span class="cm"> * - `assistant` texts are parts of one block. Concatenate them as they are:</span>
+<span class="cm"> *   whitespace at the edges of a part matters (`&quot;Hello &quot;`, then `&quot;World&quot;`).</span>
+<span class="cm"> * - Reasoning, a tool call, a hook, an image, a system or user text, or the</span>
+<span class="cm"> *   end of the turn ends the block. `url`, `progress`, `usage`, `metadata`</span>
+<span class="cm"> *   and updates of a tool call or hook already shown don&#39;t.</span>
 <span class="cm"> */</span>
 <span class="kd">interface</span><span class="w"> </span><span class="nx">ChatTextContent</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kr">type</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;text&#39;</span><span class="p">;</span>
@@ -3487,6 +3498,9 @@ all behave like any other chat.</p>
 <span class="cm"> * are merged by the server into a single reason: one id, texts joined by a</span>
 <span class="cm"> * blank line and a single `reasonFinished` with the summed time, sent right</span>
 <span class="cm"> * before the next visible content or when the prompt finishes.</span>
+<span class="cm"> *</span>
+<span class="cm"> * `reasonText` parts follow the spacing of assistant texts, see</span>
+<span class="cm"> * `ChatTextContent`. An empty reason sends no `reasonText`.</span>
 <span class="cm"> */</span>
 <span class="kd">interface</span><span class="w"> </span><span class="nx">ChatReasonStartedContent</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kr">type</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;reasonStarted&#39;</span><span class="p">;</span>
@@ -6661,7 +6675,7 @@ Clients can track all tasks to derive aggregate initialization progress.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 10:45:44 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 11:07:17 UTC">December 22, 2026</span>
   </span>
 
     
