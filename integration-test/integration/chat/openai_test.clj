@@ -189,7 +189,7 @@
         (is (match?
              {:input [{:role "user" :content [{:type "input_text" :text "hello!"}]}
                       {:type "reasoning"
-                       :id "123"
+                       :id "123-done"
                        :summary [{:type "summary_text" :text "I should say hello"}]
                        :encrypted_content "enc-123"}
                       {:role "assistant" :content [{:type "output_text" :text "hello there!"}]}

@@ -4,6 +4,7 @@
 
 - OpenAI Responses: separate the parts of a reasoning summary with a blank line instead of one line break.
 - Keep a response's text, thoughts, images and web searches in the chat history in the order the model wrote them.
+- GitHub Copilot Responses: keep the model's reasoning in the chat history; it was dropped as Copilot ends it under another id than it starts it with.
 
 ## 0.183.0
 

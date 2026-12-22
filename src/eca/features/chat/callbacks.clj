@@ -367,7 +367,7 @@
                       {:silent? true :chat-id chat-id})))))
 
 (defn ^:private on-reason
-  [{:keys [chat-ctx reasonings* add-to-history!] :as turn} {:keys [status id text external-id delta-reasoning? redacted? data]}]
+  [{:keys [chat-ctx reasonings* add-to-history!] :as turn} {:keys [status id item-id text external-id delta-reasoning? redacted? data]}]
   (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
   (case status
     :started  (do (save-received-text! turn)
@@ -389,6 +389,8 @@
                                                       :delta-reasoning? delta-reasoning?
                                                       :total-time-ms total-time-ms
                                                       :text (:text reasoning)}
+                                               item-id
+                                               (assoc :item-id item-id)
                                                (:redacted? reasoning)
                                                (assoc :redacted? true
                                                       :data (:data reasoning)))})
