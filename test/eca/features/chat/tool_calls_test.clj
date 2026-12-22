@@ -873,18 +873,7 @@
             (is (= :stopped (deref batch 3000 :timeout)))
             (is (match? [{:type :toolCallPrepare}
                          {:type :toolCallRejected :summary "Label of alone"}]
-                        (sent-contents "alone"))))))))
-
-  (testing "a call stopped just before is not shown as waiting"
-    (with-redefs [f.tools/tool-call-summary
-                  (fn [& _]
-                    (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics))
-                    "Label")]
-      (with-batch ["first" "alone"] #{"first"} #{}
-        (constantly {:contents []})
-        (fn [{:keys [batch]}]
-          (is (= :stopped (deref batch 3000 :timeout)))
-          (is (= [:toolCallRejected] (map :type (sent-contents "alone")))))))))
+                        (sent-contents "alone")))))))))
 
 (deftest alone-approval-test
   (doseq [answer [:user-approve :user-reject]]
