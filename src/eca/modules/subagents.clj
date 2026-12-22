@@ -70,17 +70,22 @@
   (first (filter #(= agent-name (:name %)) (all-agents config parent-agent-name))))
 
 (defn ^:private extract-final-assistant-text
-  "Extracts text from the final assistant message, or nil when none exists."
+  "Extracts the text of the last response, else of the last assistant message,
+   or nil when none exists. A response's text can be split around its thoughts."
   [messages]
-  (some->> messages
-           (filter #(= "assistant" (:role %)))
-           (map :content)
-           (filter seq)
-           last
-           (filter #(= :text (:type %)))
-           (map :text)
-           (str/join "\n")
-           not-empty))
+  (let [text (fn [entries]
+               (->> entries
+                    (filter #(= "assistant" (:role %)))
+                    (mapcat :content)
+                    (filter #(= :text (:type %)))
+                    (map :text)
+                    (str/join "\n")
+                    not-empty))
+        last-response (->> (reverse messages)
+                           (take-while #(not (#{"user" "tool_call" "tool_call_output"} (:role %))))
+                           reverse)]
+    (or (text last-response)
+        (text (take-last 1 (filter #(and (= "assistant" (:role %)) (seq (:content %))) messages))))))
 
 (defn ^:private failure-guidance
   "Actionable next-step hint for the parent agent based on the error type."

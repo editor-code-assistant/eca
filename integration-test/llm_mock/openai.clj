@@ -134,6 +134,33 @@
                          :status "completed"}})
   (hk/close ch))
 
+(defn ^:private reasoning-between-0
+  "A message, a reasoning item, then another message, in one response."
+  [ch]
+  (sse-send! ch "response.output_text.delta"
+             {:type "response.output_text.delta" :delta "Let me think."})
+  (sse-send! ch "response.output_item.added"
+             {:type "response.output_item.added"
+              :item {:type "reasoning" :id "345"}})
+  (sse-send! ch "response.reasoning_summary_text.delta"
+             {:type "response.reasoning_summary_text.delta"
+              :item_id "345"
+              :delta "Hello is enough"})
+  (sse-send! ch "response.output_item.done"
+             {:type "response.output_item.done"
+              :item {:type "reasoning"
+                     :id "345"
+                     :encrypted_content "enc-345"}})
+  (sse-send! ch "response.output_text.delta"
+             {:type "response.output_text.delta" :delta "Hello!"})
+  (sse-send! ch "response.completed"
+             {:type "response.completed"
+              :response {:output []
+                         :usage {:input_tokens 5
+                                 :output_tokens 10}
+                         :status "completed"}})
+  (hk/close ch))
+
 (defn ^:private tool-calling-0 [ch body]
   (let [second-stage? (some #(= "function_call_output" (:type %)) (:input body))]
     (if-not second-stage?
@@ -340,6 +367,8 @@
                        :simple-text-2 (simple-text-2 ch)
                        :reasoning-0 (reasoning-0 ch)
                        :reasoning-1 (reasoning-1 ch)
+                       :reasoning-between-0 (reasoning-between-0 ch)
+                       :reasoning-between-1 (send-text-response! ch "Fine.")
                        :tool-calling-0 (tool-calling-0 ch body)
                        :editor-lsp-0 (editor-lsp-0 ch body)
                        :editor-lsp-1 (editor-lsp-1 ch body)

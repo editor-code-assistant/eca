@@ -320,6 +320,11 @@
           max-steps-reached? (and (not summary-requested?)
                                   (check-subagent-max-steps! db* chat-id))]
       (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+      (when-not (string/blank? @received-msgs*)
+        (add-to-history! {:role "assistant" :content [{:type :text :text @received-msgs*}]}))
+      ;; also blank text, left after a thought saved the text before it:
+      ;; it must not start the answer after the tools
+      (reset! received-msgs* "")
       ;; Subagent reached max steps or was asked for its final summary,
       ;; finish without executing more tools
       (if (or summary-requested? max-steps-reached?)
@@ -329,14 +334,9 @@
             (do
               (logger/info logger-tag "Subagent reached max steps, finishing" {:chat-id chat-id})
               (swap! db* assoc-in [:chats chat-id :max-steps-reached?] true)))
-          (when-not (string/blank? @received-msgs*)
-            (add-to-history! {:role "assistant" :content [{:type :text :text @received-msgs*}]}))
           (f.chat.lifecycle/finish-chat-prompt! :idle chat-ctx)
           nil)
         (do
-          (when-not (string/blank? @received-msgs*)
-            (add-to-history! {:role "assistant" :content [{:type :text :text @received-msgs*}]})
-            (reset! received-msgs* ""))
           (if (some :arguments-error tool-calls)
             (swap! invalid-arguments-rounds* inc)
             (reset! invalid-arguments-rounds* 0))

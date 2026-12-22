@@ -261,7 +261,9 @@
    `:provider-auth`, `:all-tools`, `:auto-continue-limit` and the request's
    state: `:auto-continue-count*` (consecutive recoveries; reset when a
    response completes and its tools run), `:received-msgs*` (the streamed
-   text), `:reasonings*`, `:pending-server-tool-uses*` and `:add-to-history!`."
+   answer text not in the history yet), `:response-text*` (all the answer
+   text since the last tools ran, saved or not), `:reasonings*`,
+   `:pending-server-tool-uses*` and `:add-to-history!`."
   [{:keys [db* config chat-id provider model full-model agent] :as chat-ctx} user-messages]
   (let [db @db*
         model-capabilities (get-in db [:models full-model])
@@ -270,6 +272,7 @@
         auto-continue-limit (f.chat.recovery/provider-max-auto-continues config provider)
         auto-continue-count* (atom (:auto-continue-count chat-ctx 0))
         received-msgs* (atom "")
+        response-text* (atom "")
         reasonings* (atom {})
         pending-server-tool-uses* (atom {})
         current-api (:api (llm-api/provider->api-handler provider model model-capabilities config))]
@@ -282,6 +285,7 @@
      :auto-continue-limit auto-continue-limit
      :auto-continue-count* auto-continue-count*
      :received-msgs* received-msgs*
+     :response-text* response-text*
      :reasonings* reasonings*
      :pending-server-tool-uses* pending-server-tool-uses*
      :add-to-history! (partial add-to-history! chat-ctx current-api)}))
