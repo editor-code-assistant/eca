@@ -17,8 +17,7 @@ on:
       - 'test/**'
 
 jobs:
-  release-dev-build:
-    name: Release dev build
+  build-jar:
     if: github.repository == 'editor-code-assistant/eca'
     runs-on: ubuntu-22.04
     outputs:
@@ -35,26 +34,6 @@ jobs:
           VERSION=$RELEASE_VERSION-$(date -u +"%Y.%m.%d-%H.%M.%S")
           echo "tag=$VERSION-nightly" >> "$GITHUB_OUTPUT"
 
-      - id: commit-hash
-        uses: pr-mpt/actions-commit-hash@v4
-
-      - name: Create dev release
-        id: create_dev_release
-        uses: softprops/action-gh-release@v2
-        with:
-          token: ${{ secrets.ECA_TOKEN }}
-          tag_name: ${{ steps.dev-tag.outputs.tag}}
-          prerelease: false
-          repository: editor-code-assistant/eca-dev-builds
-          body: https://github.com/editor-code-assistant/eca/commit/${{ steps.commit-hash.outputs.hash }}
-
-  build-jar:
-    needs: release-dev-build
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - name: Prepare java
         uses: actions/setup-java@v4
         with:
@@ -69,7 +48,7 @@ jobs:
 
       - name: Update nightly version
         run: |
-          echo ${{ needs.release-dev-build.outputs.tag}} > resources/ECA_VERSION
+          echo ${{ steps.dev-tag.outputs.tag}} > resources/ECA_VERSION
 
       - name: Generate jar for native
         run: bb prod-jar
@@ -80,31 +59,8 @@ jobs:
           path: eca.jar
           name: eca.jar
 
-      - name: Upload to dev release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca.jar
-          asset_name: eca.jar
-          tag: ${{ needs.release-dev-build.outputs.tag}}
-
-      - name: Generate sha256
-        run: sha256sum eca.jar | awk '{print $1}' > eca.jar.sha256
-
-      - name: Upload sha256 to dev release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca.jar.sha256
-          asset_name: eca.jar.sha256
-          tag: ${{ needs.release-dev-build.outputs.tag}}
-
   linux-amd64:
-    needs: [build-jar, release-dev-build]
+    needs: build-jar
     continue-on-error: true
     runs-on: ubuntu-22.04
     strategy:
@@ -137,31 +93,14 @@ jobs:
       - name: Zip binary
         run: zip eca-native-linux-amd64.zip eca
 
-      - name: Upload to dev release
-        uses: svenstaro/upload-release-action@v2
+      - name: Upload
+        uses: actions/upload-artifact@v4
         with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-linux-amd64.zip
-          asset_name: eca-native-linux-amd64.zip
-          tag: ${{ needs.release-dev-build.outputs.tag}}
-
-      - name: Generate sha256
-        run: sha256sum eca-native-linux-amd64.zip | awk '{print $1}' > eca-native-linux-amd64.zip.sha256
-
-      - name: Upload sha256 to dev release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-linux-amd64.zip.sha256
-          asset_name: eca-native-linux-amd64.zip.sha256
-          tag: ${{ needs.release-dev-build.outputs.tag}}
+          path: eca-native-linux-amd64.zip
+          name: eca-native-linux-amd64.zip
 
   linux-amd64-static:
-    needs: [build-jar, release-dev-build]
+    needs: build-jar
     continue-on-error: true
     runs-on: ubuntu-22.04
     strategy:
@@ -197,31 +136,14 @@ jobs:
       - name: Zip binary
         run: zip eca-native-static-linux-amd64.zip eca
 
-      - name: Upload to dev release
-        uses: svenstaro/upload-release-action@v2
+      - name: Upload
+        uses: actions/upload-artifact@v4
         with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-static-linux-amd64.zip
-          asset_name: eca-native-static-linux-amd64.zip
-          tag: ${{ needs.release-dev-build.outputs.tag}}
-
-      - name: Generate sha256
-        run: sha256sum eca-native-static-linux-amd64.zip | awk '{print $1}' > eca-native-static-linux-amd64.zip.sha256
-
-      - name: Upload sha256 to dev release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-static-linux-amd64.zip.sha256
-          asset_name: eca-native-static-linux-amd64.zip.sha256
-          tag: ${{ needs.release-dev-build.outputs.tag}}
+          path: eca-native-static-linux-amd64.zip
+          name: eca-native-static-linux-amd64.zip
 
   macos-amd64:
-    needs: [build-jar, release-dev-build]
+    needs: build-jar
     continue-on-error: true
     runs-on: macos-15-intel
     strategy:
@@ -254,31 +176,14 @@ jobs:
       - name: Zip binary
         run: zip eca-native-macos-amd64.zip eca
 
-      - name: Upload to dev release
-        uses: svenstaro/upload-release-action@v2
+      - name: Upload
+        uses: actions/upload-artifact@v4
         with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-macos-amd64.zip
-          asset_name: eca-native-macos-amd64.zip
-          tag: ${{ needs.release-dev-build.outputs.tag}}
-
-      - name: Generate sha256
-        run: sha256sum eca-native-macos-amd64.zip | awk '{print $1}' > eca-native-macos-amd64.zip.sha256
-
-      - name: Upload sha256 to dev release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-macos-amd64.zip.sha256
-          asset_name: eca-native-macos-amd64.zip.sha256
-          tag: ${{ needs.release-dev-build.outputs.tag}}
+          path: eca-native-macos-amd64.zip
+          name: eca-native-macos-amd64.zip
 
   macos-aarch64:
-    needs: [build-jar, release-dev-build]
+    needs: build-jar
     continue-on-error: true
     runs-on: macos-15
     strategy:
@@ -311,31 +216,14 @@ jobs:
       - name: Zip binary
         run: zip eca-native-macos-aarch64.zip eca
 
-      - name: Upload to dev release
-        uses: svenstaro/upload-release-action@v2
+      - name: Upload
+        uses: actions/upload-artifact@v4
         with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-macos-aarch64.zip
-          asset_name: eca-native-macos-aarch64.zip
-          tag: ${{ needs.release-dev-build.outputs.tag}}
-
-      - name: Generate sha256
-        run: sha256sum eca-native-macos-aarch64.zip | awk '{print $1}' > eca-native-macos-aarch64.zip.sha256
-
-      - name: Upload sha256 to dev release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-macos-aarch64.zip.sha256
-          asset_name: eca-native-macos-aarch64.zip.sha256
-          tag: ${{ needs.release-dev-build.outputs.tag}}
+          path: eca-native-macos-aarch64.zip
+          name: eca-native-macos-aarch64.zip
 
   windows:
-    needs: [build-jar, release-dev-build]
+    needs: build-jar
     continue-on-error: true
     runs-on: windows-latest
     strategy:
@@ -385,25 +273,52 @@ jobs:
         run: |
           jar -cMf eca-native-windows-amd64.zip eca.exe
 
-      - name: Upload to dev release
-        uses: svenstaro/upload-release-action@v2
+      - name: Upload
+        uses: actions/upload-artifact@v4
         with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-windows-amd64.zip
-          asset_name: eca-native-windows-amd64.zip
-          tag: ${{ needs.release-dev-build.outputs.tag}}
+          path: eca-native-windows-amd64.zip
+          name: eca-native-windows-amd64.zip
+
+  release-dev-build:
+    name: Release dev build
+    needs: [build-jar, linux-amd64, linux-amd64-static, macos-amd64, macos-aarch64, windows]
+    # A platform that failed to build doesn't hold back the others.
+    if: ${{ !cancelled() && needs.build-jar.result == 'success' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      id-token: write # sign the attestation
+      attestations: write
+    env:
+      TAG: ${{ needs.build-jar.outputs.tag }}
+      DEV_REPO: editor-code-assistant/eca-dev-builds
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
 
       - name: Generate sha256
-        run: sha256sum eca-native-windows-amd64.zip | awk '{print $1}' > eca-native-windows-amd64.zip.sha256
+        working-directory: assets
+        run: |
+          for asset in *; do
+            sha256sum "$asset" | awk '{print $1}' > "$asset.sha256"
+          done
 
-      - name: Upload sha256 to dev release
-        uses: svenstaro/upload-release-action@v2
+      - name: Attest build provenance
+        uses: actions/attest@v4
         with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          prerelease: false
-          repo_name: editor-code-assistant/eca-dev-builds
-          file: eca-native-windows-amd64.zip.sha256
-          asset_name: eca-native-windows-amd64.zip.sha256
-          tag: ${{ needs.release-dev-build.outputs.tag}}
+          subject-path: |
+            assets/eca.jar
+            assets/*.zip
+
+      # gh uploads the assets to a draft and publishes it after the last one,
+      # as an immutable release doesn't accept new assets.
+      - name: Create dev release
+        env:
+          GH_TOKEN: ${{ secrets.ECA_TOKEN }}
+        run: |
+          # Builds can finish out of order: only a newer one becomes the latest.
+          latest=$(gh release view --repo "$DEV_REPO" --json tagName --jq .tagName)
+          if [[ "${TAG#*-}" > "${latest#*-}" ]]; then is_latest=true; else is_latest=false; fi
+          gh release create "$TAG" assets/* --repo "$DEV_REPO" --latest="$is_latest" \
+            --title "$TAG" --notes "https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"

@@ -1661,6 +1661,26 @@ eca --version</pre>
               directly, although this way it's easy to end up with an outdated ECA &mdash;
               the install script or a package manager are recommended instead.
             </p>
+            <p>
+              Releases after 0.184.1 can't be changed once published. Check a download with the
+              <a href="https://cli.github.com" target="_blank" rel="noopener">GitHub CLI</a>:
+            </p>
+            <div class="eca-code">
+              <div class="eca-code__bar">
+                <span class="eca-code__dot eca-code__dot--red"></span>
+                <span class="eca-code__dot eca-code__dot--yellow"></span>
+                <span class="eca-code__dot eca-code__dot--green"></span>
+                <span class="eca-code__title">shell</span>
+              </div>
+<pre><span class="hl-comm"># Is it the file of the latest release?</span>
+gh release verify-asset eca-native-linux-amd64.zip \
+  <span class="hl-flag">-R</span> editor-code-assistant/eca
+
+<span class="hl-comm"># Was it built by ECA's GitHub workflows?</span>
+gh attestation verify eca-native-linux-amd64.zip \
+  <span class="hl-flag">-R</span> editor-code-assistant/eca</pre>
+            </div>
+            <p class="eca-install-note">For a file of an older release, add its version before the file name in the first command.</p>
           </div>
         </div>
           </div>

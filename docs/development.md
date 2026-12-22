@@ -189,3 +189,14 @@ uvx --python 3.11 \
 The `--with` list mirrors `plugins:` in `mkdocs.yml`. If you add a plugin there, add it here too. The revision-date plugin reads git history, so run this from a git checkout.
 
 `mkdocs-material` is pinned to 9.6 because the CI image is built on `squidfunk/mkdocs-material:9.6`. Without the pin, `uvx` installs the newest release, which can render differently from the published site. `--python 3.11` matches the Python in that image. Without it, `uvx` uses whichever interpreter it finds first, which can resolve older plugin versions. When the image moves to a new Material or Python version, change both to match.
+
+## Releasing
+
+Maintainers release with `bb tag major|minor|patch` on `master`. It bumps `resources/ECA_VERSION` and `CHANGELOG.md` and pushes a tag, which starts the `Release` workflow (`.github/workflows/release.yml`). The workflow builds the jar and the native binaries, checks them against their checksums, [attests](https://docs.github.com/en/actions/concepts/security/artifact-attestations) that it built them, and publishes the release with all of them.
+
+Every push to `master` also publishes a nightly to [eca-dev-builds](https://github.com/editor-code-assistant/eca-dev-builds) (`.github/workflows/nightly.yml`), without the platforms that failed to build.
+
+Published releases are [immutable](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases): GitHub rejects changes to their tag and assets. The "Enable release immutability" setting of both repositories enforces it, which is why the workflows upload every asset before publishing. In practice:
+
+- If the workflow fails before publishing, nothing was released, so its failed jobs can run again.
+- If a published release is broken, release a new version. Its assets can't be replaced, and its tag can't be reused, even after deleting the release.

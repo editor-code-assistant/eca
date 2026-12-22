@@ -25,10 +25,6 @@ jobs:
           cli: '1.12.0.1530'
           bb: '1.12.200'
 
-      - name: Get latest tag
-        id: latest-tag
-        uses: WyriHaximus/github-action-get-previous-tag@v1
-
       - name: Generate jar
         run: bb prod-jar
 
@@ -469,154 +465,47 @@ jobs:
     environment: prod-release
     needs: [build-jar, linux-amd64, linux-amd64-static, linux-aarch64, macos-amd64, macos-aarch64, windows-amd64]
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the attestation
+      attestations: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Get latest tag
-        id: latest-tag
-        uses: WyriHaximus/github-action-get-previous-tag@v1
 
       - name: Install Babashka
-        run: curl -s https://raw.githubusercontent.com/borkdude/babashka/master/install | sudo bash
+        uses: DeLaGuardo/setup-clojure@13.6.1
+        with:
+          bb: '1.12.200'
 
       - name: Retrieve last changelog entry
-        id: changelog
-        run: |
-          echo 'CHANGELOG_BODY<<EOF' >> $GITHUB_ENV
-          bb get-last-changelog-entry ${{ steps.latest-tag.outputs.tag}} >> $GITHUB_ENV
-          echo 'EOF' >> $GITHUB_ENV
-
-      - name: Create Release
-        id: create_release
-        uses: softprops/action-gh-release@v2
-        with:
-          token: ${{ secrets.ECA_TOKEN }}
-          tag_name: ${{ steps.latest-tag.outputs.tag}}
-          body: ${{ env.CHANGELOG_BODY }}
-
-  upload-to-release:
-    name: Upload artifacts to release
-    needs: [release]
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Get latest tag
-        id: latest-tag
-        uses: WyriHaximus/github-action-get-previous-tag@v1
+        run: bb get-last-changelog-entry "$GITHUB_REF_NAME" > release-notes.md
 
       - uses: actions/download-artifact@v4
-
-      - name: Upload jar
-        uses: svenstaro/upload-release-action@v2
         with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca.jar/eca.jar
-          asset_name: eca.jar
-          tag: ${{ steps.latest-tag.outputs.tag}}
+          path: assets
+          merge-multiple: true
 
-      - name: Upload jar sha256
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca.jar.sha256/eca.jar.sha256
-          asset_name: eca.jar.sha256
-          tag: ${{ steps.latest-tag.outputs.tag}}
+      # Published releases are immutable, so a missing or broken asset would
+      # need a new version.
+      - name: Check assets
+        working-directory: assets
+        run: |
+          for asset in eca.jar eca-native-{linux-amd64,static-linux-amd64,linux-aarch64,macos-amd64,macos-aarch64,windows-amd64}.zip; do
+            echo "$(cat "$asset.sha256")  $asset" | sha256sum --check --strict
+          done
 
-      - name: Upload Linux amd64 native binary
-        uses: svenstaro/upload-release-action@v2
+      - name: Attest build provenance
+        uses: actions/attest@v4
         with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-linux-amd64.zip/eca-native-linux-amd64.zip
-          asset_name: eca-native-linux-amd64.zip
-          tag: ${{ steps.latest-tag.outputs.tag }}
+          subject-path: |
+            assets/eca.jar
+            assets/*.zip
 
-      - name: Upload Linux amd64 native sha256
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-linux-amd64.zip.sha256/eca-native-linux-amd64.zip.sha256
-          asset_name: eca-native-linux-amd64.zip.sha256
-          tag: ${{ steps.latest-tag.outputs.tag}}
-
-      - name: Upload static Linux amd64 native binary
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-static-linux-amd64.zip/eca-native-static-linux-amd64.zip
-          asset_name: eca-native-static-linux-amd64.zip
-          tag: ${{ steps.latest-tag.outputs.tag }}
-
-      - name: Upload static Linux amd64 native sha256
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-static-linux-amd64.zip.sha256/eca-native-static-linux-amd64.zip.sha256
-          asset_name: eca-native-static-linux-amd64.zip.sha256
-          tag: ${{ steps.latest-tag.outputs.tag}}
-
-      - name: Upload Linux aarch64 native binary
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-linux-aarch64.zip/eca-native-linux-aarch64.zip
-          asset_name: eca-native-linux-aarch64.zip
-          tag: ${{ steps.latest-tag.outputs.tag }}
-
-      - name: Upload Linux aarch64 native sha256
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-linux-aarch64.zip.sha256/eca-native-linux-aarch64.zip.sha256
-          asset_name: eca-native-linux-aarch64.zip.sha256
-          tag: ${{ steps.latest-tag.outputs.tag}}
-
-      - name: Upload MacOS amd64 native binary
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-macos-amd64.zip/eca-native-macos-amd64.zip
-          asset_name: eca-native-macos-amd64.zip
-          tag: ${{ steps.latest-tag.outputs.tag}}
-
-      - name: Upload MacOS amd64 native sha256
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-macos-amd64.zip.sha256/eca-native-macos-amd64.zip.sha256
-          asset_name: eca-native-macos-amd64.zip.sha256
-          tag: ${{ steps.latest-tag.outputs.tag}}
-
-      - name: Upload MacOS aarch64 native binary
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-macos-aarch64.zip/eca-native-macos-aarch64.zip
-          asset_name: eca-native-macos-aarch64.zip
-          tag: ${{ steps.latest-tag.outputs.tag}}
-
-      - name: Upload MacOS aarch64 native sha256
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-macos-aarch64.zip.sha256/eca-native-macos-aarch64.zip.sha256
-          asset_name: eca-native-macos-aarch64.zip.sha256
-          tag: ${{ steps.latest-tag.outputs.tag}}
-
-      - name: Upload Windows native binary
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-windows-amd64.zip/eca-native-windows-amd64.zip
-          asset_name: eca-native-windows-amd64.zip
-          tag: ${{ steps.latest-tag.outputs.tag}}
-
-      - name: Upload Windows native sha256
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.ECA_TOKEN }}
-          file: eca-native-windows-amd64.zip.sha256/eca-native-windows-amd64.zip.sha256
-          asset_name: eca-native-windows-amd64.zip.sha256
-          tag: ${{ steps.latest-tag.outputs.tag}}
+      # gh uploads the assets to a draft and publishes it after the last one,
+      # as an immutable release doesn't accept new assets.
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/* --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file release-notes.md

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Releases are now immutable, attested and only published with all their binaries. Check a download with `gh attestation verify <file> -R editor-code-assistant/eca`. #770
 - MCP OAuth: request the scopes the MCP server asks for, not its authorization server's, which broke most GitHub tools. Log out of the server and connect again to get them. #767
 - MCP: `scopes` in `mcpServers` sets the OAuth scopes to request, e.g. for fewer permissions or ones the server doesn't announce. #767
 
