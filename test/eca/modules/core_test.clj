@@ -120,13 +120,17 @@
                                                             :config-spec {:sampleToken {:type :string :secret? true}}}))]
     (let [shown (fn [config]
                   (get-in (#'m.core/config-command {:chat-id "c1" :config config} [])
-                          [:chats "c1" :messages 0 :content 0 :text]))]
+                          [:chats "c1" :messages 0 :content 0 :text]))
+          code-block (fn [config]
+                       (str "```clojure\n" (with-out-str (pprint/pprint config)) "```"))]
       (testing "the values of keys a module declares secret are masked"
-        (is (= (with-out-str (pprint/pprint {:sampleUrl "http://x" :sampleToken "****"}))
+        (is (= (code-block {:sampleUrl "http://x" :sampleToken "****"})
                (shown {:sampleUrl "http://x" :sampleToken "s3cret"}))))
       (testing "the rest shows as it is"
-        (is (= (with-out-str (pprint/pprint {:sampleUrl "http://x"}))
-               (shown {:sampleUrl "http://x"})))))))
+        (is (= (code-block {:sampleUrl "http://x"})
+               (shown {:sampleUrl "http://x"}))))
+      (testing "a code block in a prompt doesn't end the one of the config"
+        (is (= 2 (count (re-seq #"(?m)^\s*```" (shown {:prompts {:chat "Run:\n```bash\nls\n```\n"}})))))))))
 
 (deftest command-sources-text-test
   (reset! config/initialization-config* {:pureConfig true})

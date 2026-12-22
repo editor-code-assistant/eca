@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Show built-in tool calls that wait for earlier ones with their usual label, without `Waiting:`, and file changes with the file name, e.g. `Editing foo.clj`.
+- Show `/config` in a code block: as markdown, it lost characters like the `*` of regexes, and hung Emacs. editor-code-assistant/eca-emacs#357
 
 ## 0.184.0
 

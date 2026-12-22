@@ -656,11 +656,14 @@
      :chats {chat-id {:messages [{:role "system" :content [{:type :text :text text}]}]}}}))
 
 (defn ^:private config-command
-  "Shows the config, with the values of the keys modules declare `:secret?` masked."
+  "Shows the config, with the values of the keys modules declare `:secret?` masked.
+   In a code block, as clients render text as markdown: the `*`, `_` and backticks of
+   its regexes and prompts would be taken as markup, and all of it as one paragraph."
   [{:keys [chat-id config]} _args]
-  (let [shown (config-spec/masked (modules/declared-keys config) config)]
+  (let [shown (config-spec/masked (modules/declared-keys config) config)
+        text (str "```clojure\n" (with-out-str (pprint/pprint shown)) "```")]
     {:type :chat-messages
-     :chats {chat-id {:messages [{:role "system" :content [{:type :text :text (with-out-str (pprint/pprint shown))}]}]}}}))
+     :chats {chat-id {:messages [{:role "system" :content [{:type :text :text text}]}]}}}))
 
 (defn ^:private doctor-command
   [{:keys [db* chat-id config]} _args]
