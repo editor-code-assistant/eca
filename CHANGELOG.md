@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- OpenAI Responses: separate the parts of a reasoning summary with a blank line instead of one line break.
+
 ## 0.183.0
 
 - Accept immediate tool approval replies, ignore late ones without saving permissions, and stop showing provider searches and image generation as running after Stop.
