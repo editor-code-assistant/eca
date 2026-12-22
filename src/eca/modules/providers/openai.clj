@@ -899,6 +899,8 @@
         record-call (fn [calls item-id call]
                       (assoc calls item-id (assoc call :stream-order (get-in calls [item-id :stream-order] (count calls)))))
         reasoning-item-id* (atom nil)
+        ;; a summary part ended: a blank line goes before the item's next one
+        summary-part-ended?* (atom false)
         held-citation-text* (atom "")
         sync-result* (when-not callbacks (atom nil))
         on-stream-fn
@@ -927,6 +929,7 @@
                             (when (seq held)
                               (on-message-received {:type :text :text held})))
                 "reasoning" (do (reset! reasoning-item-id* nil)
+                                (reset! summary-part-ended?* false)
                                 (on-reason {:status :finished
                                             :id (-> data :item :id)
                                             :external-id (-> data :item :encrypted_content)}))
@@ -968,14 +971,13 @@
 
               ;; reasoning / tools
               "response.reasoning_summary_text.delta"
-              (on-reason {:status :thinking
-                          :id (or @reasoning-item-id* (:item_id data))
-                          :text (:delta data)})
+              (let [[part-ended?] (reset-vals! summary-part-ended?* false)]
+                (on-reason {:status :thinking
+                            :id (or @reasoning-item-id* (:item_id data))
+                            :text (str (when part-ended? "\n\n") (:delta data))}))
 
               "response.reasoning_summary_text.done"
-              (on-reason {:status :thinking
-                          :id (or @reasoning-item-id* (:item_id data))
-                          :text "\n"})
+              (reset! summary-part-ended?* true)
 
               "response.output_item.added"
               (case (-> data :item :type)

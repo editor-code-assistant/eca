@@ -623,6 +623,26 @@
                     (first @tools-called*)))
         (is (= 2 (count @requests*)))))))
 
+(deftest create-response-separates-reasoning-summary-parts-test
+  (testing "a blank line goes between the summary parts of a reasoning item, not before its first or after its last"
+    (let [reasons* (atom [])]
+      (with-redefs [m.openai/base-responses-request!
+                    (fn [{:keys [on-stream]}]
+                      (doseq [[id & parts] [["rs_1" ["**Reading" " the config**"] ["**Planning the fix**"]]
+                                            ["rs_2" ["Other item."]]]]
+                        (on-stream "response.output_item.added" {:item {:type "reasoning" :id id}})
+                        (doseq [deltas parts]
+                          (doseq [delta deltas]
+                            (on-stream "response.reasoning_summary_text.delta" {:item_id id :delta delta}))
+                          (on-stream "response.reasoning_summary_text.done" {:item_id id :text (apply str deltas)}))
+                        (on-stream "response.output_item.done" {:item {:type "reasoning" :id id}})))]
+        (m.openai/create-response!
+         (base-provider-params)
+         (assoc (base-callbacks {}) :on-reason #(swap! reasons* conj %))))
+      (is (= {"rs_1" "**Reading the config**\n\n**Planning the fix**"
+              "rs_2" "Other item."}
+             (update-vals (group-by :id @reasons*) #(apply str (map :text %))))))))
+
 (deftest create-response-invalid-tool-arguments-test
   (testing "a tool call with invalid JSON arguments reaches the chat marked with :arguments-error instead of failing the response"
     (doseq [[label output] [["in response.completed output" [{:type "function_call"
