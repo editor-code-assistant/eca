@@ -91,7 +91,31 @@
            [["content_block_start" {:type "content_block_start" :index 0}]
             ["content_block_delta" {:type "content_block_delta" :index 0}]
             ["message_delta" {:type "message_delta"}]]
-           (llm-util/event-data-seq r))))))
+           (llm-util/event-data-seq r)))))
+  (testing "a JSON array over several lines without data:, as Google ends a stream that failed"
+    (let [event "data: {\"type\": \"foo.bar\"}\n\n"
+          error-array (str "[{\n"
+                           "  \"error\": {\n"
+                           "    \"code\": 504,\n"
+                           "    \"message\": \"Deadline expired [1] before {operation} could complete.\",\n"
+                           "    \"status\": \"DEADLINE_EXCEEDED\"\n"
+                           "  }\n"
+                           "}\n"
+                           "]")
+          events (fn [^String s]
+                   (with-open [r (java.io.BufferedReader. (java.io.StringReader. s))]
+                     (vec (llm-util/event-data-seq r))))
+          expected [["foo.bar" {:type "foo.bar"}]
+                    ["data" [{:error {:code 504
+                                      :message "Deadline expired [1] before {operation} could complete."
+                                      :status "DEADLINE_EXCEEDED"}}]]]]
+      (is (= expected (events (str event error-array))))
+      (testing "events after it are still read"
+        (is (= (conj expected ["foo.baz" {:type "foo.baz"}])
+               (events (str event error-array "\n\ndata: {\"type\": \"foo.baz\"}\n\n")))))
+      (testing "one cut before its end gives no event"
+        (is (= [["foo.bar" {:type "foo.bar"}]]
+               (events (str event "[{\n  \"error\": {\n    \"code\": 504,\n"))))))))
 
 (deftest event-data-seq-stop-on-done-test
   (let [sse (str "data: {\"type\":\"before\"}\n\n"

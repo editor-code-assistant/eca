@@ -89,6 +89,15 @@
           chat-id (:chatId resp)]
       (await-content chat-id "system" {:type "text"
                                        :text #(string/includes? % "LLM response error (400): Unhandled generated data mime type: image/jpeg")})
+      (await-content chat-id "system" {:type "progress" :state "finished"})))
+  (testing "so is Google's, sent after the last chunk without data:, instead of asking the model again"
+    (llm.mocks/set-case! :stream-error-1)
+    (let [resp (eca/request! (fixture/chat-prompt-request
+                              {:model model
+                               :message "Draw an earth icon"}))
+          chat-id (:chatId resp)]
+      (await-content chat-id "system" {:type "text"
+                                       :text #(string/includes? % "LLM response error (400 INVALID_ARGUMENT): Unhandled generated data mime type: image/jpeg")})
       (await-content chat-id "system" {:type "progress" :state "finished"}))))
 
 (deftest premature-stop

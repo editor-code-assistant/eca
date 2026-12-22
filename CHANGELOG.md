@@ -4,6 +4,8 @@
 
 - Show built-in tool calls that wait for earlier ones with their usual label, without `Waiting:`, and file changes with the file name, e.g. `Editing foo.clj`.
 - Show `/config` in a code block: as markdown, it lost characters like the `*` of regexes, and hung Emacs. editor-code-assistant/eca-emacs#357
+- Stop sending an output token limit to `openai-chat` models that output images: Gemini's don't support one, and Nano Banana 3 failed with a 400. #690
+- Google: show the error of a response that fails midway. ECA missed it, took the stream for a cut one and kept asking the model to continue. #690
 
 ## 0.184.0
 

@@ -316,6 +316,24 @@
                  :choices [{:delta {:content ""} :finish_reason "error"}]})
   (hk/close ch))
 
+(defn ^:private stream-error-1
+  "A failure after the 200 status, as Google's OpenAI-compatible endpoint
+   reports one: its HTTP error body, over several lines and without `data:`,
+   after the thoughts streamed so far."
+  [ch]
+  (send-sse! ch {:choices [{:delta {:content "<think>A round, blue icon</think>"}}]})
+  (hk/send! ch
+            (str "[{\n"
+                 "  \"error\": {\n"
+                 "    \"code\": 400,\n"
+                 "    \"message\": \"Unhandled generated data mime type: image/jpeg\",\n"
+                 "    \"status\": \"INVALID_ARGUMENT\"\n"
+                 "  }\n"
+                 "}\n"
+                 "]")
+            false)
+  (hk/close ch))
+
 (defn ^:private continuation-request?
   "Whether the last user message is ECA's request to go on with a response
    that was cut."
@@ -376,6 +394,7 @@
                              :image-output-0 (image-output-0 ch)
                              :image-output-1 (send-text-response! ch "Done")
                              :stream-error-0 (stream-error-0 ch)
+                             :stream-error-1 (stream-error-1 ch)
                              :premature-stop-0 (premature-stop-0 ch messages)
                              ;; default fallback
                              (do

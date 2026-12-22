@@ -75,10 +75,17 @@
                        :max-output-tokens 512}]
         (m.openai-chat/chat-completion! base-opts nil)
         (m.openai-chat/chat-completion!
-         (assoc base-opts :extra-payload {:max_completion_tokens 99}) nil)))
+         (assoc base-opts :extra-payload {:max_completion_tokens 99}) nil)
+        (m.openai-chat/chat-completion! (assoc base-opts :image-output? true) nil)
+        (m.openai-chat/chat-completion!
+         (assoc base-opts :image-output? true :extra-payload {:max_completion_tokens 99}) nil)))
     (is (= 512 (get-in @requests* [0 :body :max_completion_tokens])))
     (is (= 99 (get-in @requests* [1 :body :max_completion_tokens]))
-        "Configured extraPayload must remain the final override")))
+        "Configured extraPayload must remain the final override")
+    (testing "models that output images get no limit, which Gemini's reject #690"
+      (is (not (contains? (get-in @requests* [2 :body]) :max_completion_tokens)))
+      (is (= 99 (get-in @requests* [3 :body :max_completion_tokens]))
+          "unless extraPayload sets one"))))
 
 (deftest chat-completion-stream-cancelled-test
   (testing "watchdog aborts a hung stream when cancelled, surfacing a silent error"
@@ -589,11 +596,16 @@
             {:status 502
              :message "LLM response error (502): Provider disconnected"
              :body (json/generate-string {:code 502 :message "Provider disconnected"})}]
-           ["Google: an array of errors"
-            (sse [{:choices [{:index 0 :delta {:content "Partial answ"}}]}
-                  [{:error {:code 400
-                            :message "Unhandled generated data mime type: image/jpeg"
-                            :status "INVALID_ARGUMENT"}}]])
+           ["Google: an array of errors over several lines, without data: nor [DONE]"
+            (str (sse [{:choices [{:index 0 :delta {:content "Partial answ"}}]}])
+                 "[{\n"
+                 "  \"error\": {\n"
+                 "    \"code\": 400,\n"
+                 "    \"message\": \"Unhandled generated data mime type: image/jpeg\",\n"
+                 "    \"status\": \"INVALID_ARGUMENT\"\n"
+                 "  }\n"
+                 "}\n"
+                 "]")
             {:status 400
              :message "LLM response error (400 INVALID_ARGUMENT): Unhandled generated data mime type: image/jpeg"}]
            ["a string code that isn't an HTTP status"

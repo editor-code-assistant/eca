@@ -29,6 +29,18 @@
   ;; Returns the index of the last :role "user" message, or nil if none.
   (find-last-msg-idx #(= "user" (:role %)) messages))
 
+(defn ^:private read-json-array
+  "The JSON array that starts with `line` and may go on in the next lines of
+   `rdr`. Nil when the stream ends before the array does."
+  [^BufferedReader rdr line]
+  (loop [text line]
+    (or (try
+          ;; strict: a lazily parsed array only fails once it's read
+          (json/parse-string-strict text true)
+          (catch Exception _ nil))
+        (when-let [next-line (.readLine rdr)]
+          (recur (str text "\n" next-line))))))
+
 (defn event-data-seq
   "Read stream events. With :stop-on-done? true, stop at [DONE] without another read."
   [^BufferedReader rdr & {:keys [stop-on-done?]}]
@@ -66,6 +78,13 @@
                   (string/starts-with? line "{")
                   (cons ["data" (json/parse-string line true)]
                         (lazy-seq (next-group)))
+
+                  ;; Google reports a failure after the 200 status as its HTTP
+                  ;; error body: `[{"error": ...}]` over several lines, without `data:`
+                  (string/starts-with? line "[{")
+                  (when-let [data (read-json-array rdr line)]
+                    (cons ["data" data]
+                          (lazy-seq (next-group))))
 
                   :else
                   (recur event-line)))))]

@@ -771,8 +771,10 @@
               (assoc-some
                {:model model
                 :messages messages
-                :stream stream?
-                :max_completion_tokens (or max-output-tokens 32000)}
+                :stream stream?}
+               ;; Gemini's image models don't support an output limit (Nano
+               ;; Banana 3 rejects it); extraPayload can still set one.
+               :max_completion_tokens (when-not image-output? (or max-output-tokens 32000))
                :temperature temperature
                :tools (when (seq tools) (->tools tools))
                ;; Models that output images only do when asked to (OpenRouter,
