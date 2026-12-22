@@ -1108,8 +1108,8 @@
         },
         "imageOutput": {
           "type": "boolean",
-          "description": "Whether this model outputs images itself (e.g. Gemini image models): openai-chat providers are asked for them (modalities) and the chat shows them. Useful for models models.dev doesn't know about.",
-          "markdownDescription": "Whether this model outputs images itself (e.g. Gemini image models): `openai-chat` providers are asked for them (`modalities`) and the chat shows them. Useful for models models.dev doesn't know about.",
+          "description": "Whether this model outputs images itself (e.g. Gemini image models): openai-chat providers are asked for them (modalities), without an output token limit, and the chat shows them. Useful for models models.dev doesn't know about.",
+          "markdownDescription": "Whether this model outputs images itself (e.g. Gemini image models): `openai-chat` providers are asked for them (`modalities`), without an output token limit, and the chat shows them. Useful for models models.dev doesn't know about.",
           "default": false
         },
         "limit": {
