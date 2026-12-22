@@ -256,6 +256,7 @@
     (try
       (testing "A new file shows all lines as added"
         (is (= "Creating" (summary-fn {:args args})))
+        (is (= "Creating example.txt" (summary-fn {:args args :waiting? true})))
         (is (match? {:linesAdded 2 :linesRemoved 0 :diff #"\+keep\r?\n\+new"}
                     (details-before-fn {} args))))
       (testing "An overwrite shows only the changes to the existing file"

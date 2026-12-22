@@ -295,14 +295,19 @@
                      :rollback-changes [{:path path
                                          :content old-content}])))))))
 
-(defn ^:private write-file-summary [{:keys [args]}]
+;; Clients add the file name from the details, which a waiting call doesn't have yet.
+(defn ^:private file-change-summary [action path waiting?]
+  (cond-> action
+    waiting? (str " " (fs/file-name (fs/file path)))))
+
+(defn ^:private write-file-summary [{:keys [args waiting?]}]
   (if-let [path (get args "path")]
-    (if (fs/regular-file? path) "Overwriting" "Creating")
+    (file-change-summary (if (fs/regular-file? path) "Overwriting" "Creating") path waiting?)
     "Creating file"))
 
-(defn ^:private edit-file-summary [{:keys [args]}]
-  (if (get args "path")
-    "Editing"
+(defn ^:private edit-file-summary [{:keys [args waiting?]}]
+  (if-let [path (get args "path")]
+    (file-change-summary "Editing" path waiting?)
     "Editing file"))
 
 (defn ^:private directory-tree-summary [{:keys [args db]}]
