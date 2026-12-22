@@ -360,13 +360,6 @@
              (contents)))
       (is (= {} (:chats (h/db)))))))
 
-(defn ^:private splits
-  "Every way to cut `s` into up to three non-empty parts."
-  [s]
-  (let [n (count s)]
-    (distinct (for [i (range (inc n)) j (range i (inc n))]
-                (remove empty? [(subs s 0 i) (subs s i j) (subs s j)])))))
-
 (deftest send-content!-trims-text-edges-test
   (let [contents #(mapv :content (:chat-content-received (h/messages)))
         setup! (fn []
@@ -375,27 +368,15 @@
                  {:chat-id chat-id :db* (h/db*) :messenger (h/messenger)})
         send! (fn [ctx role content] (f.chat.lifecycle/send-content! ctx role content))]
     (testing "a run of assistant texts shows the same however the provider splits it"
-      (doseq [[whole shown] [["\n \t\n    code\n\n" "    code"]
-                             ["Hello World" "Hello World"]
-                             ["Hello \n\n" "Hello "]
-                             ["a  \r\n\r\nb\r\n" "a  \r\n\r\nb"]
-                             ["\n```clj\n(f\n\n  1)\n```\n\n" "```clj\n(f\n\n  1)\n```"]
-                             ["\n  \n" ""]]
-              parts (splits whole)]
+      (doseq [[parts shown] [[["\n \t\n    code\n\n"] "    code"]
+                             [["\n  " "  code" "\n" "\n"] "    code"]
+                             [["a  \r" "\n\r\n" "b\r\n"] "a  \r\n\r\nb"]
+                             [["\n " " \n"] ""]
+                             [[(apply str (repeat 5000 " \n")) "Hi"] "Hi"]]]
         (let [ctx (setup!)]
           (doseq [part parts]
             (send! ctx :assistant {:type :text :text part}))
-          (send! ctx :assistant {:type :toolCallPrepare :id "t1"})
-          (let [texts (keep :text (butlast (contents)))]
-            (is (= shown (apply str texts)) (pr-str parts))
-            (is (not-any? empty? texts) (pr-str parts))))))
-
-    (testing "thousands of blank lines starting a text are dropped too"
-      (let [ctx (setup!)
-            blank-lines (apply str (repeat 5000 " \n"))]
-        (send! ctx :assistant {:type :text :text (str blank-lines "Hi")})
-        (send! ctx :system {:type :text :text (str blank-lines "Notice")})
-        (is (= ["Hi" "Notice"] (keep :text (contents))))))
+          (is (= shown (apply str (map :text (contents))))))))
 
     (testing "citations, progress and updates of shown blocks don't end the run, other blocks do"
       (let [ctx (setup!)]

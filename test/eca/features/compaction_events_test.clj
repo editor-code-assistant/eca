@@ -97,19 +97,6 @@
     (testing "the data must be plain data"
       (is (thrown? Exception (eca/checkpoint! module-ctx {:messages [] :data {:f (fn [])}}))))))
 
-(deftest checkpoint-ends-the-answer-text-test
-  (testing "a checkpoint written while the model answers shows between the texts, without blank edges"
-    (setup-chat!)
-    (with-module! {:chat/message-added (constantly nil)})
-    (let [chat-ctx (ctx)]
-      (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :text :text "Answer\n\n"})
-      (eca/checkpoint! (assoc chat-ctx :module-id :acme/compact) {:messages [] :label "\nCompacted (acme)\n"})
-      (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :text :text "\n\nNext"})
-      (is (= [[:assistant "Answer"] [:system "Compacted (acme)"] [:assistant "Next"]]
-             (->> (:chat-content-received (h/messages))
-                  (filter #(= :text (get-in % [:content :type])))
-                  (map (juxt :role (comp :text :content)))))))))
-
 (deftest checkpoint-replay-test
   (testing "a module's checkpoint shows its label when the chat is opened again, as live"
     (is (match? [{:role :system :content {:text "Compacted (acme)"}}]

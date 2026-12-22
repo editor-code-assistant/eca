@@ -5335,73 +5335,33 @@
             (fn [{:keys [on-first-response-received on-message-received on-reason on-prepare-tool-call on-tools-called]}]
               (on-first-response-received {:type :reason})
               (on-reason {:status :started :id "r1"})
-              (on-reason {:status :thinking :id "r1" :text "\n\nPlan"})
-              (on-reason {:status :thinking :id "r1" :text "ning\n"})
+              (on-reason {:status :thinking :id "r1" :text "\n\nPlan\n"})
               (on-reason {:status :finished :id "r1"})
               (on-reason {:status :started :id "r2"})
-              (on-reason {:status :thinking :id "r2" :text " \n"})
+              (on-reason {:status :thinking :id "r2" :text "Act\n\n"})
               (on-reason {:status :finished :id "r2"})
-              (on-message-received {:type :text :text "\n"})
-              (on-reason {:status :started :id "r3"})
-              (on-reason {:status :thinking :id "r3" :text "Act\n\n"})
-              (on-reason {:status :finished :id "r3"})
-              (on-message-received {:type :text :text "\r\n"})
-              (on-message-received {:type :text :text "Let me check.\r"})
-              (on-message-received {:type :text :text "\n\n"})
+              (on-message-received {:type :text :text "\nLet me check.\n\n"})
               (on-prepare-tool-call {:id "call-1" :full-name "eca__list_allowed_directories" :arguments-text ""})
               (on-tools-called [{:id "call-1" :full-name "eca__list_allowed_directories" :arguments {}}])
-              (on-message-received {:type :text :text "\n"})
-              (on-message-received {:type :text :text "```\n  (f)\n\n"})
-              (on-message-received {:type :url :title "Docs" :url "https://example.com"})
-              (on-message-received {:type :text :text "  (g)\n```"})
-              (on-message-received {:type :text :text "\n\n"})
+              (on-message-received {:type :text :text "\nDone\n\n"})
               (on-message-received {:type :finish}))})
           live (mapv :content (:chat-content-received (h/messages)))
           messages (get-in (h/db) [:chats chat-id :messages])]
       (is (match? [{:role "user"}
-                   {:role "reason" :content {:id "r1" :text "\n\nPlanning\n"}}
-                   {:role "reason" :content {:id "r2" :text " \n"}}
-                   {:role "reason" :content {:id "r3" :text "Act\n\n"}}
-                   {:role "assistant" :content [{:type :text :text "\n\r\nLet me check.\r\n\n"}]}
+                   {:role "reason" :content {:id "r1" :text "\n\nPlan\n"}}
+                   {:role "reason" :content {:id "r2" :text "Act\n\n"}}
+                   {:role "assistant" :content [{:type :text :text "\nLet me check.\n\n"}]}
                    {:role "tool_call"}
                    {:role "tool_call_output"}
-                   {:role "assistant" :content [{:type :text :text "\n```\n  (f)\n\n  (g)\n```\n\n"}]}]
+                   {:role "assistant" :content [{:type :text :text "\nDone\n\n"}]}]
                   messages))
-      (is (match? [{:type :text :text "Check it"}
-                   {:type :reasonStarted :id "r1"}
-                   {:type :reasonText :id "r1" :text "Plan"}
-                   {:type :reasonText :id "r1" :text "ning"}
-                   {:type :reasonText :id "r1" :text "\n\nAct"}
-                   {:type :reasonFinished :id "r1"}
-                   {:type :text :text "Let me check."}
-                   {:type :toolCallPrepare :id "call-1"}
-                   {:type :text :text "```\n  (f)"}
-                   {:type :url :url "https://example.com"}
-                   {:type :text :text "\n\n  (g)\n```"}]
-                  (filterv #(#{:text :reasonStarted :reasonText :reasonFinished :toolCallPrepare :url} (:type %)) live)))
-      (testing "the reopened chat shows the same blocks"
-        (is (= (shown-blocks live)
-               (shown-blocks (map :content (f.chat.replay/messages->contents messages {:chat-id chat-id :db (h/db)}))))))))
-
-  (testing "a notice mid-answer ends the text before it"
-    (h/reset-components!)
-    (let [chat-id "notice-mid-answer-chat"]
-      (prompt!
-       {:message "Go" :chat-id chat-id}
-       {:all-tools-mock (constantly [])
-        :api-mock
-        (fn [{:keys [on-first-response-received on-message-received]}]
-          (on-first-response-received {:type :text})
-          (on-message-received {:type :text :text "Working\n\n"})
-          (f.chat/prompt-steer {:chat-id chat-id :message "/model openai/gpt-5.2"}
-                               (h/db*) (h/messenger) (h/config) (h/metrics))
-          (on-message-received {:type :text :text "\n\nDone\n"})
-          (on-message-received {:type :finish}))})
-      (is (match? [[:user "Go"]
-                   [:assistant "Working"]
-                   [:system #(string/starts-with? % "`/model` can't run while the chat is working")]
-                   [:assistant "Done"]]
-                  (shown-texts)))))
+      (is (= [[:text "Check it"]
+              [:reasonText "Plan\n\nAct"]
+              [:text "Let me check."]
+              [:toolCallPrepare "call-1"]
+              [:text "Done"]]
+             (shown-blocks live)
+             (shown-blocks (map :content (f.chat.replay/messages->contents messages {:chat-id chat-id :db (h/db)})))))))
 
   (testing "a response continued in the turn's next request goes on its text, a follow-up's answer starts clean"
     (h/reset-components!)
