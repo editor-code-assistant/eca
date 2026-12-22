@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show `/config` in a code block: as markdown, it lost characters like the `*` of regexes, and hung Emacs. editor-code-assistant/eca-emacs#357
+
 ## 0.184.0
 
 - OpenAI Responses: separate the parts of a reasoning summary with a blank line instead of one line break.
