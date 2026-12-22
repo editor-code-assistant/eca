@@ -1326,6 +1326,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#releasing" class="md-nav__link">
+    <span class="md-ellipsis">
+      Releasing
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1599,6 +1608,14 @@
 </code></pre></div>
 <p>The <code>--with</code> list mirrors <code>plugins:</code> in <code>mkdocs.yml</code>. If you add a plugin there, add it here too. The revision-date plugin reads git history, so run this from a git checkout.</p>
 <p><code>mkdocs-material</code> is pinned to 9.6 because the CI image is built on <code>squidfunk/mkdocs-material:9.6</code>. Without the pin, <code>uvx</code> installs the newest release, which can render differently from the published site. <code>--python 3.11</code> matches the Python in that image. Without it, <code>uvx</code> uses whichever interpreter it finds first, which can resolve older plugin versions. When the image moves to a new Material or Python version, change both to match.</p>
+<h2 id="releasing">Releasing<a class="headerlink" href="#releasing" title="Permanent link">#</a></h2>
+<p>Maintainers release with <code>bb tag major|minor|patch</code> on <code>master</code>. It bumps <code>resources/ECA_VERSION</code> and <code>CHANGELOG.md</code> and pushes a tag, which starts the <code>Release</code> workflow (<code>.github/workflows/release.yml</code>). The workflow builds the jar and the native binaries, checks them against their checksums, <a href="https://docs.github.com/en/actions/concepts/security/artifact-attestations">attests</a> that it built them, and publishes the release with all of them.</p>
+<p>Every push to <code>master</code> also publishes a nightly to <a href="https://github.com/editor-code-assistant/eca-dev-builds">eca-dev-builds</a> (<code>.github/workflows/nightly.yml</code>), without the platforms that failed to build.</p>
+<p>Published releases are <a href="https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases">immutable</a>: GitHub rejects changes to their tag and assets. The "Enable release immutability" setting of both repositories enforces it, which is why the workflows upload every asset before publishing. In practice:</p>
+<ul>
+<li>If the workflow fails before publishing, nothing was released, so its failed jobs can run again.</li>
+<li>If a published release is broken, release a new version. Its assets can't be replaced, and its tag can't be reused, even after deleting the release.</li>
+</ul>
 
 
 
@@ -1619,7 +1636,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 20:04:13 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 20:04:50 UTC">December 22, 2026</span>
   </span>
 
     
