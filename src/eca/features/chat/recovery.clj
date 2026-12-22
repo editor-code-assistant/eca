@@ -191,7 +191,7 @@
     (when (and (map? (:retry module-answer)) (seq (:retry module-answer)))
       (logger/warn logger-tag "Retrying the failed request as is: request changes aren't supported yet"
                    {:chat-id chat-id :changes (:retry module-answer)}))
-    (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text "\nRetrying the request, as a module asked...\n"})
+    (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text "Retrying the request, as a module asked..."})
     (continue-turn! chat-ctx retry-messages :module-retry (assoc chat-ctx :module-recovery-attempted? true))))
 
 (defn ^:private retry-without-images!
@@ -252,9 +252,9 @@
           (do
             (f.chat.lifecycle/send-content! chat-ctx :system
                                             {:type :text
-                                             :text (or notice "\nRecovered from provider error, retrying...\n")})
+                                             :text (or notice "Recovered from provider error, retrying...")})
             (continue-turn! chat-ctx retry-messages :error-recovery-retry (assoc chat-ctx :error-recovery-attempted? true)))))
-      (let [text (or notice (str "\n" (:message error-data)))]
+      (let [text (or notice (:message error-data))]
         (swap! db* assoc-in [:chats chat-id :prompt-error]
                (prompt-error-data error-data error-type))
         (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text text})
@@ -265,10 +265,10 @@
   "What the user reads when the request failed for good."
   [{:keys [message exception] :as error-data} error-type recovery-blocked-reason auto-continue-count auto-continue-limit]
   (if (= :context-overflow error-type)
-    (str "\n\nContext window exceeded: this request is larger than the model's context window"
+    (str "Context window exceeded: this request is larger than the model's context window"
          " (system prompt, MCP server instructions and messages combined)."
          " Try a model with a larger context window, or reduce enabled MCP servers/context.")
-    (str "\n\n" (or message (str "Error: " (or (ex-message exception) (.getName (class exception)))))
+    (str (or message (str "Error: " (or (ex-message exception) (.getName (class exception)))))
          (case recovery-blocked-reason
            :disabled "\nAutomatic recovery is disabled for this provider (retry.maxAutoContinues: 0)."
            :limit-reached (format "\nAutomatic recovery limit reached (%d/%d in a row). Send a new message to continue."
@@ -446,7 +446,7 @@
       (when-not (string/blank? @received-msgs*)
         (add-to-history! {:role "assistant"
                           :content [{:type :text :text @received-msgs*}]}))
-      (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text (str "\n\n" "Error: " (or (ex-message e) (.getName (class e))))})
+      (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text (str "Error: " (or (ex-message e) (.getName (class e))))})
       ;; Belt-and-suspenders: persist before finish-chat-prompt!,
       ;; which may short-circuit. See note in `auto-continue-or-fail!`.
       (db.chats/save-chat! @db* chat-id metrics)

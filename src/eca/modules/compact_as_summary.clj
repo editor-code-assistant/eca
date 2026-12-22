@@ -11,10 +11,10 @@
    [eca.api :as eca]
    [eca.db :as db]
    [eca.features.chat.lifecycle :as f.chat.lifecycle]
+   [eca.features.chat.replay :as f.chat.replay]
    [eca.features.prompt :as f.prompt]
    [eca.features.tools.util :as tools.util]
    [eca.logger :as logger]
-   [eca.messenger :as messenger]
    [eca.shared :as shared]))
 
 (set! *warn-on-reflection* true)
@@ -174,7 +174,7 @@
 (defn ^:private write-summary!
   "Appends a compact_marker tombstone and the summary to the history, zeros
    the chat's token usage, and tells the user."
-  [{:keys [chat-id full-model db* messenger] :as chat-ctx} auto-compact?]
+  [{:keys [chat-id full-model db*] :as chat-ctx} auto-compact?]
   ;; Append compact marker tombstone + summary to preserve full history
   (swap! db* (fn [db]
                (let [summary (get-in db [:chats chat-id :last-summary])
@@ -196,21 +196,11 @@
   ;; attached contexts are re-sent next turn, since the pre-marker history
   ;; holding them is no longer in context. #683
   (swap! db* update-in [:chats chat-id] dissoc :usage :validated-path-rules :last-editor-state :sent-attached-contexts)
-  (messenger/chat-content-received
-   messenger
-   {:chat-id chat-id
-    :role :system
-    :content {:type :text
-              :text (if auto-compact?
-                      "Auto-compacted chat"
-                      "Compacted chat")}})
+  (f.chat.lifecycle/send-content! chat-ctx :system
+                                  {:type :text
+                                   :text (f.chat.replay/compact-marker-text {:auto? auto-compact?})})
   (when-let [usage (shared/usage-sumary chat-id full-model @db* (select-keys chat-ctx [:subscription?]))]
-    (messenger/chat-content-received
-     messenger
-     {:chat-id chat-id
-      :role :system
-      :content (merge {:type :usage}
-                      usage)})))
+    (f.chat.lifecycle/send-content! chat-ctx :system (merge {:type :usage} usage))))
 
 (defn ^:private summary-written?
   "Whether the model wrote the summary with `compact_chat`."
@@ -280,7 +270,7 @@
         (drop-failed-summary-request! chat-ctx)
         (f.chat.lifecycle/send-content! chat-ctx :system
                                         {:type :text
-                                         :text "\n\nCompaction failed: the model did not submit a summary with `compact_chat`. The conversation was not compacted."})
+                                         :text "Compaction failed: the model did not submit a summary with `compact_chat`. The conversation was not compacted."})
         nil))))
 
 (defn ^:private summarize

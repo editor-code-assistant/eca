@@ -594,7 +594,7 @@
                          :error nil}}
               ;; systemMessage is surfaced standalone, prefixed with the hook name
               {:role :system
-               :content {:type :text :text "Hook 'my-hook': Hook done\n\n"}}]
+               :content {:type :text :text "Hook 'my-hook': Hook done"}}]
              @sent*))))
 
   (testing "tool hooks carry tool-call-id for correlation (no Tool line in the body)"
@@ -769,7 +769,7 @@
           :visible? false :exit 0
           :parsed {"systemMessage" "Heads up" "additionalContext" "ctx"}
           :raw-output nil :raw-error nil}))
-      (is (= [{:role :system :content {:type :text :text "Hook 'quiet': Heads up\n\n"}}]
+      (is (= [{:role :system :content {:type :text :text "Hook 'quiet': Heads up"}}]
              @sent*)
           "only the deliberate systemMessage is surfaced (prefixed), not additionalContext/diagnostics")))
 
@@ -795,7 +795,7 @@
           :visible? false :exit 0
           :parsed {"systemMessage" "Heads up" "suppressOutput" true}
           :raw-output nil :raw-error nil}))
-      (is (= [{:role :system :content {:type :text :text "Hook 'quiet': Heads up\n\n"}}]
+      (is (= [{:role :system :content {:type :text :text "Hook 'quiet': Heads up"}}]
              @sent*))))
 
   (testing "visible hook with suppressOutput still surfaces systemMessage (block hidden, message kept)"
@@ -816,7 +816,7 @@
                          :id "a1"
                          :name "loud"
                          :status 0}}
-              {:role :system :content {:type :text :text "Hook 'loud': Heads up\n\n"}}]
+              {:role :system :content {:type :text :text "Hook 'loud': Heads up"}}]
              @sent*)
           "suppressOutput drops the block body but keeps the finished event; systemMessage survives")))
 
@@ -2330,9 +2330,9 @@
     :postToolCall nil nil nil))
 
 (deftest hook-system-text-test
-  (testing "prefixes the hook name and ends with a blank line so it never glues to a following stream"
-    (is (= "Hook 'my-hook': all good\n\n"
-           (#'m.hooks/hook-system-text "my-hook" "all good")))))
+  (testing "prefixes the hook name to the message, without the message's blank edges"
+    (is (= "Hook 'my-hook': all good\n\n  details"
+           (#'m.hooks/hook-system-text "my-hook" "\n \nall good\n\n  details\n\n")))))
 
 (deftest process-pre-compact-hook-result-test
   (testing "exit 2 blocks compaction and remembers the first blocking hook name (no stderr reason)"

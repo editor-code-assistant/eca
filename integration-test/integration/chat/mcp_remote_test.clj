@@ -90,7 +90,7 @@
                   resp))
 
       ;; User message
-      (match-content chat-id "user" {:type "text" :text "Call the echo tool\n"})
+      (match-content chat-id "user" {:type "text" :text "Call the echo tool"})
       (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
 
       ;; Title notification
@@ -259,7 +259,7 @@
                   resp))
 
       ;; User message
-      (match-content chat-id "user" {:type "text" :text "Add the multiply tool\n"})
+      (match-content chat-id "user" {:type "text" :text "Add the multiply tool"})
       (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
 
       ;; Title + progress

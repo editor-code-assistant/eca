@@ -51,7 +51,7 @@
             :title "inline: Tell me a joke!"}
            (eca/client-awaits-server-notification :chat/opened)))
 
-      (match-content "inline-1" "user" {:type "text" :text "Tell me a joke!\n"})
+      (match-content "inline-1" "user" {:type "text" :text "Tell me a joke!"})
       ;; No :metadata title content here: unlike regular chats, inline chats
       ;; are born titled from the message, so no title is generated.
       (match-content "inline-1" "system" {:type "progress" :state "running" :text "Waiting model"})
@@ -125,7 +125,7 @@
 
         ;; The copied history is never replayed to the client: the very first
         ;; content for the inline chat is the new user message.
-        (match-content "inline-fork-1" "user" {:type "text" :text "Who's there?\n"})
+        (match-content "inline-fork-1" "user" {:type "text" :text "Who's there?"})
         (drain-until-progress-finished! "inline-fork-1")
 
         ;; But it is sent to the LLM.

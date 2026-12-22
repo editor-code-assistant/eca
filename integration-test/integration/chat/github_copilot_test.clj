@@ -30,7 +30,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "Tell me a joke!\n"})
+        (match-content chat-id "user" {:type "text" :text "Tell me a joke!"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
@@ -59,7 +59,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "Who's there?\n"})
+        (match-content chat-id "user" {:type "text" :text "Who's there?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
@@ -88,7 +88,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "What foo?\n"})
+        (match-content chat-id "user" {:type "text" :text "What foo?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
@@ -129,7 +129,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "hello!\n"})
+        (match-content chat-id "user" {:type "text" :text "hello!"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
@@ -163,7 +163,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "how are you?\n"})
+        (match-content chat-id "user" {:type "text" :text "how are you?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
@@ -204,7 +204,7 @@
                 :status "prompting"}
                resp))
 
-          (match-content chat-id "user" {:type "text" :text "What files you see?\n"})
+          (match-content chat-id "user" {:type "text" :text "What files you see?"})
           (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
           (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
           (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
@@ -263,8 +263,8 @@
                                               :error false
                                               :outputs [{:type "text" :text (str "[FILE] " (h/project-path->canon-path "resources/file1.md\n")
                                                                                  "[FILE] " (h/project-path->canon-path "resources/file2.md\n"))}]})
-          (match-content chat-id "assistant" {:type "text" :text "The files I see:\n"})
-          (match-content chat-id "assistant" {:type "text" :text "file1\nfile2\n"})
+          (match-content chat-id "assistant" {:type "text" :text "The files I see:"})
+          (match-content chat-id "assistant" {:type "text" :text "\nfile1\nfile2"})
           (match-content chat-id "system" {:type "usage"
                                            :messageInputTokens 5
                                            :messageOutputTokens 30

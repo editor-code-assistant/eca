@@ -118,7 +118,12 @@
                                        :total-time-ms :number
                                        :open {"<reason-id>" :number}
                                        :text? :boolean
-                                       :last-text-block-id :string}
+                                       ;; the last block with text and its edge, like `:text-run`
+                                       :block :string
+                                       :edge {:started? :boolean :held :string :out :string}}
+                        ;; The edge of the assistant text being shown, never persisted,
+                        ;; see `eca.features.chat.lifecycle/feed-edge`.
+                        :text-run {:started? :boolean :held :string :out :string}
                         ;; What the running turn used so far, its subagents'
                         ;; requests included, since its first request; when it
                         ;; finishes, cleared and recorded on its last message

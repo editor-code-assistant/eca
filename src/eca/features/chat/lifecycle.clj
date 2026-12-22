@@ -22,6 +22,12 @@
    reasoning group."
   #{:progress :usage :metadata})
 
+(def ^:private text-run-content-types
+  "Content types that don't end an assistant text run."
+  ;; links the text cites and updates of blocks already shown
+  (into non-visual-content-types
+        #{:url :toolCallRun :toolCallRunning :toolCalled :toolCallRejected :hookActionFinished}))
+
 (defn ^:private send-content-raw! [{:keys [messenger chat-id parent-chat-id]} role content]
   (messenger/chat-content-received
    messenger
@@ -30,18 +36,42 @@
                 :content content}
                :parent-chat-id parent-chat-id)))
 
-(defn ^:private swap-reason-group!
-  "Atomically applies `f` to the chat's open reasoning group (nil when there is
-   none; returning nil closes it). Returns [old-group new-group]."
-  [db* chat-id f]
-  (let [path [:chats chat-id :reason-group]
+(defn ^:private feed-edge
+  "Adds `text`, the next part of a block, to the block's `edge`: `:out` is
+   what to send now, `:held` the line breaks at the end, sent only if more
+   text follows."
+  [{:keys [started? held]} text]
+  (let [s (cond-> (str held text)
+            ;; not a repeated group, which overflows the stack on long blanks
+            (not started?) (string/replace-first #"^\s*[\r\n]" ""))
+        [_ content spaces more] (re-matches #"(?s)(.*\S)?([^\S\r\n]*)(\s*)" s)]
+    (if (or started? content)
+      {:started? true :held more :out (not-empty (str content spaces))}
+      {:held s})))
+
+(defn trim-blank-lines
+  "Drops the blank lines `text` starts with and the line breaks it ends with."
+  [text]
+  (or (:out (feed-edge nil text)) ""))
+
+(defn ^:private swap-display-state!
+  "Atomically applies `f` to the chat's display state `k` (nil when there is
+   none; returning nil removes it). Returns [old new]."
+  [db* chat-id k f]
+  (let [path [:chats chat-id k]
         [old-db new-db] (swap-vals! db* (fn [db]
                                           (if (get-in db [:chats chat-id])
-                                            (if-let [group (f (get-in db path))]
-                                              (assoc-in db path group)
-                                              (update-in db [:chats chat-id] dissoc :reason-group))
+                                            (if-let [state (f (get-in db path))]
+                                              (assoc-in db path state)
+                                              (update-in db [:chats chat-id] dissoc k))
                                             db)))]
     [(get-in old-db path) (get-in new-db path)]))
+
+(defn ^:private end-text-run!
+  "Ends the chat's assistant text run, if any, dropping the whitespace it holds."
+  [{:keys [db* chat-id]}]
+  (when (get-in @db* [:chats chat-id :text-run])
+    (swap-display-state! db* chat-id :text-run (constantly nil))))
 
 (defn ^:private flush-reason-group!
   "Closes the chat's open reasoning group, if any, sending its single
@@ -49,7 +79,7 @@
    still in flight (e.g. stopped mid-thinking) up to now."
   [{:keys [db* chat-id] :as chat-ctx}]
   (when (and db* (get-in @db* [:chats chat-id :reason-group]))
-    (when-let [{:keys [id total-time-ms open]} (first (swap-reason-group! db* chat-id (constantly nil)))]
+    (when-let [{:keys [id total-time-ms open]} (first (swap-display-state! db* chat-id :reason-group (constantly nil)))]
       (let [now (System/currentTimeMillis)]
         (send-content-raw! chat-ctx :assistant
                            {:type :reasonFinished
@@ -59,35 +89,52 @@
 (defn ^:private send-reason-content!
   [{:keys [db* chat-id] :as chat-ctx} role {:keys [type id text total-time-ms] :as content}]
   (let [now (System/currentTimeMillis)
-        new-group {:id id :total-time-ms 0 :open {id now}}]
+        new-group {:id id :total-time-ms 0 :open {id now}}
+        ;; nil when the group's last text is of another block
+        block-edge #(when (= id (:block %)) (:edge %))]
     (case type
       :reasonStarted
-      (let [[old] (swap-reason-group! db* chat-id #(if % (assoc-in % [:open id] now) new-group))]
+      (let [[old] (swap-display-state! db* chat-id :reason-group #(if % (assoc-in % [:open id] now) new-group))]
         (when-not old
           (send-content-raw! chat-ctx role content)))
 
       :reasonText
-      (let [text? (not (string/blank? text))
-            [old group] (swap-reason-group! db* chat-id #(cond-> (or % new-group)
-                                                           text? (assoc :text? true :last-text-block-id id)))
+      (let [[old group] (swap-display-state! db* chat-id :reason-group
+                                             (fn [group]
+                                               (let [group (or group new-group)
+                                                     edge (feed-edge (block-edge group) text)]
+                                                 (cond-> (assoc group :block id :edge edge)
+                                                   (:out edge) (assoc :text? true)))))
+            out (-> group :edge :out)
             display-id (or (:id group) id)]
         (when-not old
           (send-content-raw! chat-ctx role {:type :reasonStarted :id display-id}))
-        (send-content-raw! chat-ctx role
-                           {:type :reasonText
-                            :id display-id
-                            :text (if (and text? (:text? old) (not= id (:last-text-block-id old)))
-                                    (str "\n\n" text)
-                                    text)}))
+        (when out
+          (send-content-raw! chat-ctx role
+                             {:type :reasonText
+                              :id display-id
+                              ;; a blank line between merged blocks
+                              :text (if (and (:text? old) (not (:started? (block-edge old))))
+                                      (str "\n\n" out)
+                                      out)})))
 
       :reasonFinished
-      (swap-reason-group! db* chat-id #(cond-> %
-                                         (get-in % [:open id])
-                                         (-> (update :total-time-ms + (or total-time-ms 0))
-                                             (update :open dissoc id)))))))
+      (swap-display-state! db* chat-id :reason-group #(cond-> %
+                                                        (get-in % [:open id])
+                                                        (-> (update :total-time-ms + (or total-time-ms 0))
+                                                            (update :open dissoc id)))))))
+
+(defn ^:private send-text-delta!
+  "Sends the next part of the chat's assistant text run, see `feed-edge`."
+  [{:keys [db* chat-id] :as chat-ctx} role {:keys [text] :as content}]
+  (let [[_ {:keys [out]}] (swap-display-state! db* chat-id :text-run #(feed-edge % text))]
+    (when out
+      (flush-reason-group! chat-ctx)
+      (send-content-raw! chat-ctx role (assoc content :text out)))))
 
 (defn send-content!
-  "Sends `content` to the client as chat content of `role`.
+  "Sends `content` to the client as chat content of `role`. Texts go without
+   blank lines at their edges, as clients add the gaps between blocks.
 
    Reasoning is grouped for display only: consecutive reasoning blocks with no
    visible content between them render as a single block that keeps the first
@@ -95,17 +142,34 @@
    summed time, sent right before the next visible content or when the prompt
    finishes. Chat history still keeps every provider block. #643"
   [{:keys [db* chat-id] :as chat-ctx} role {:keys [type] :as content}]
-  (cond
-    (not (and db* (get-in @db* [:chats chat-id])))
-    (send-content-raw! chat-ctx role content)
+  (let [chat? (and db* (get-in @db* [:chats chat-id]))]
+    (cond
+      ;; a whole block, sent blank only for its content id
+      (and (= :text type) (not= :assistant role))
+      (let [text (trim-blank-lines (:text content))]
+        (when (or (seq text) (:content-id content))
+          (when chat?
+            (end-text-run! chat-ctx)
+            (flush-reason-group! chat-ctx))
+          (send-content-raw! chat-ctx role (assoc content :text text))))
 
-    (#{:reasonStarted :reasonText :reasonFinished} type)
-    (send-reason-content! chat-ctx role content)
+      (not chat?)
+      (send-content-raw! chat-ctx role content)
 
-    :else
-    (do (when-not (contains? non-visual-content-types type)
-          (flush-reason-group! chat-ctx))
-        (send-content-raw! chat-ctx role content))))
+      (= :text type)
+      (send-text-delta! chat-ctx role content)
+
+      (#{:reasonStarted :reasonText :reasonFinished} type)
+      (do (when-not (= :reasonFinished type)
+            (end-text-run! chat-ctx))
+          (send-reason-content! chat-ctx role content))
+
+      :else
+      (do (when-not (contains? text-run-content-types type)
+            (end-text-run! chat-ctx))
+          (when-not (contains? non-visual-content-types type)
+            (flush-reason-group! chat-ctx))
+          (send-content-raw! chat-ctx role content)))))
 
 (defn chat-event
   "A core chat event: `m` with the chat's `:chat-id`, `:agent`, `:model`,
@@ -507,6 +571,8 @@
               (run-after-request! chat-ctx))
             stopping? (identical? :stopping (get-in @db* [:chats chat-id :status]))]
         (when-not turn-goes-on?
+          ;; not before: the turn's next request may continue the text
+          (end-text-run! chat-ctx)
           (swap! db* assoc-in [:chats chat-id :prompt-finished?] true)
           (swap! db* update-in [:chats chat-id] dissoc :steer-message)
           (record-unsent-user-messages! db* chat-id chat-ctx)

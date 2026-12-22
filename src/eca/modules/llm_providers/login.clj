@@ -6,6 +6,7 @@
    [clojure.string :as string]
    [eca.config :as config]
    [eca.db.global-cache :as db.global-cache]
+   [eca.features.chat.lifecycle :as f.chat.lifecycle]
    [eca.llm-api.auth :as llm-api.auth]
    [eca.llm-util :as llm-util]
    [eca.logger :as logger]
@@ -202,12 +203,8 @@
         step (get-in @db* [:auth provider :step] :login/start)
         input (string/trim message)
         send-msg! (fn [msg]
-                      (messenger/chat-content-received
-                       messenger
-                       {:chat-id chat-id
-                        :role "system"
-                        :content {:type :text
-                                  :text msg}})
+                      (f.chat.lifecycle/send-content! {:messenger messenger :chat-id chat-id}
+                                                      :system {:type :text :text msg})
                       (messenger/chat-content-received
                        messenger
                        {:chat-id chat-id
@@ -226,12 +223,14 @@
                :send-msg! send-msg!})
         secret-input? (and (contains? secret-input-steps step)
                            (not= "cancel" input))]
-    (messenger/chat-content-received
-     messenger
-     {:chat-id chat-id
-      :role "user"
-      :content {:type :text
-                :text (str (if secret-input? "*****" input) "\n")}})
+    ;; `/login` without a provider sends no input to echo
+    (when-not (string/blank? input)
+      (messenger/chat-content-received
+       messenger
+       {:chat-id chat-id
+        :role "user"
+        :content {:type :text
+                  :text (if secret-input? "*****" input)}}))
     (if (= "cancel" input)
       (do
         (cancel-login! ctx)
@@ -258,7 +257,7 @@
                           db*)))
   (swap! db* assoc-in [:chats chat-id :login-provider] nil)
   (swap! db* assoc-in [:chats chat-id :status] :idle)
-  (send-msg! (format "\nLogin successful! You can now use the '%s' models." provider))
+  (send-msg! (format "Login successful! You can now use the '%s' models." provider))
   ;; Login may complete asynchronously (OAuth callback, device-flow polling,
   ;; askQuestion answer), where there is no chat/prompt response to carry the
   ;; new status, so notify the client explicitly.

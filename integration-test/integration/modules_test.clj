@@ -70,7 +70,7 @@
       (let [resp (eca/request! (fixture/chat-prompt-request {:message "/hello ana"}))
             chat-id (:chatId resp)]
         (is (match? {:chatId string? :status "prompting"} resp))
-        (match-content chat-id "user" {:type "text" :text "/hello ana\n"})
+        (match-content chat-id "user" {:type "text" :text "/hello ana"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "text" :text (m/pred #(string/includes? % "Hello ANA from :acme/hello"))})
         (match-content chat-id "system" {:type "progress" :state "finished"})))))

@@ -48,7 +48,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "Tell me a joke!\n"})
+        (match-content chat-id "user" {:type "text" :text "Tell me a joke!"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
@@ -80,7 +80,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "Who's there?\n"})
+        (match-content chat-id "user" {:type "text" :text "Who's there?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
@@ -111,15 +111,14 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "What foo?\n"})
+        (match-content chat-id "user" {:type "text" :text "What foo?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
         (match-content chat-id "assistant" {:type "text" :text "Foo"})
         (match-content chat-id "assistant" {:type "text" :text " bar!"})
-        (match-content chat-id "assistant" {:type "text" :text "\n\n"})
-        (match-content chat-id "assistant" {:type "text" :text "Ha!"})
+        (match-content chat-id "assistant" {:type "text" :text "\n\nHa!"})
         (match-content chat-id "system" {:type "usage"
                                          :sessionTokens 20
                                          :lastMessageCost m/absent
@@ -170,7 +169,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "Tell me a joke!\n"})
+        (match-content chat-id "user" {:type "text" :text "Tell me a joke!"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
@@ -199,7 +198,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "Who's there?\n"})
+        (match-content chat-id "user" {:type "text" :text "Who's there?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Generating"})
@@ -227,7 +226,7 @@
               :status "prompting"}
              resp))
 
-        (match-content chat-id "user" {:type "text" :text "What foo?\n"})
+        (match-content chat-id "user" {:type "text" :text "What foo?"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Loading config"})
         (match-content chat-id "system" {:type "metadata" :title "Some Cool Title"})
         (match-content chat-id "system" {:type "progress" :state "running" :text "Waiting model"})

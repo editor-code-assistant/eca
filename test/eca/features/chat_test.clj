@@ -235,11 +235,11 @@
                              (reset! messages-at-resolve* (:chat-content-received (h/messages)))
                              (h/config))
                            (h/metrics)))]
-      (is (match? [{:chat-id chat-id :role :user :content {:type :text :text "Hey!\n"}}
+      (is (match? [{:chat-id chat-id :role :user :content {:type :text :text "Hey!"}}
                    {:chat-id chat-id :role :system :content {:type :progress :state :running :text "Loading config"}}]
                   @messages-at-resolve*))
       (is (match? {:chat-content-received
-                   [{:role :user :content {:type :text :text "Hey!\n"}}
+                   [{:role :user :content {:type :text :text "Hey!"}}
                     {:role :system :content {:type :progress :state :running :text "Loading config"}}
                     {:role :system :content {:type :progress :state :running :text "Waiting model"}}
                     {:role :system :content {:type :progress :state :running :text "Generating"}}
@@ -255,7 +255,7 @@
                               (h/metrics))]
       (is (match? {:chat-id string? :model "error" :status :error} resp))
       (is (match? {:chat-content-received
-                   [{:role :user :content {:type :text :text "Hey!\n"}}
+                   [{:role :user :content {:type :text :text "Hey!"}}
                     {:role :system :content {:type :progress :state :running :text "Loading config"}}
                     {:role :system :content {:type :text :text #"^Error: boom"}}
                     {:role :system :content {:type :progress :state :finished}}]}
@@ -318,7 +318,7 @@
       (is (match?
            {:chat-content-received
             [{:chat-id chat-id
-              :content {:type :text :text "Hey!\n"}
+              :content {:type :text :text "Hey!"}
               :role :user}
              {:chat-id chat-id
               :content {:type :progress :state :running :text "Waiting model"}
@@ -352,13 +352,13 @@
       (is (match?
            {:chat-content-received
             [{:chat-id chat-id
-              :content {:type :text :text "Hey!\n"}
+              :content {:type :text :text "Hey!"}
               :role :user}
              {:chat-id chat-id
               :content {:type :progress :state :running :text "Waiting model"}
               :role :system}
              {:chat-id chat-id
-              :content {:type :text :text "\n\nError from mocked API"}
+              :content {:type :text :text "Error from mocked API"}
               :role :system}
              {:chat-id chat-id
               :content {:state :finished :type :progress}
@@ -1109,7 +1109,7 @@
       (is (match?
            {:chat-content-received
             [{:chat-id chat-id-1
-              :content {:type :text :text "Count with me: 1 mississippi\n"}
+              :content {:type :text :text "Count with me: 1 mississippi"}
               :role :user}
              {:chat-id chat-id-1
               :content {:type :progress :state :running :text "Waiting model"}
@@ -1151,7 +1151,7 @@
         (is (match?
              {:chat-content-received
               [{:chat-id chat-id-2
-                :content {:type :text :text "3 mississippi\n"}
+                :content {:type :text :text "3 mississippi"}
                 :role :user}
                {:chat-id chat-id-2
                 :content {:type :progress :state :running :text "Waiting model"}
@@ -2048,7 +2048,7 @@
       (is (match?
            {:chat-content-received
             [{:chat-id chat-id
-              :content {:type :text :text (str msg "\n")}
+              :content {:type :text :text msg}
               :role :user}
              {:chat-id chat-id
               :content {:type :progress :state :running :text "Waiting model"}
@@ -2269,7 +2269,7 @@
 
 (deftest reopened-chat-without-module-contexts-test
   (testing "a reopened chat shows the user's message without the contexts modules added, as it was shown live"
-    (is (match? [{:role "user" :content {:type :text :text "\nhi\n<additionalContext>\nA hook's.\n</additionalContext>"}}]
+    (is (match? [{:role "user" :content {:type :text :text "hi\n<additionalContext>\nA hook's.\n</additionalContext>"}}]
                 (#'f.chat.replay/message-content->chat-content "user" [{:type :text :text "hi"} notes-context hook-context] nil))))
   (testing "and a tool call's output without them"
     (is (match? [{} {} {:content {:type :toolCalled :outputs [{:type :text :text "ok"}]}}]
@@ -2477,7 +2477,7 @@
       ;; toolCalled) - their relative order in the middle section is non-deterministic.
       (is (match?
            {:chat-content-received
-            (m/in-any-order [{:role :user :content {:type :text :text "List the files you are allowed to see\n"}}
+            (m/in-any-order [{:role :user :content {:type :text :text "List the files you are allowed to see"}}
                              {:role :system :content {:type :progress :state :running :text "Waiting model"}}
                              {:role :system :content {:type :progress :state :running :text "Generating"}}
                              {:role :assistant :content {:type :text :text "Ok,"}}
@@ -2488,8 +2488,8 @@
                              {:role :system :content {:type :progress :state :running :text "Calling tool"}}
                              {:role :assistant :content {:type :toolCalled :id "call-1" :name "list_allowed_directories" :arguments {} :total-time-ms number? :outputs [{:text "Allowed directories: /foo/bar" :type :text}]}}
                              {:role :system :content {:type :progress :state :running :text "Generating"}}
-                             {:role :assistant :content {:type :text :text "I can see: \n"}}
-                             {:role :assistant :content {:type :text :text "/foo/bar"}}
+                             {:role :assistant :content {:type :text :text "I can see: "}}
+                             {:role :assistant :content {:type :text :text "\n/foo/bar"}}
                              {:role :system :content {:state :finished :type :progress}}])}
            (h/messages))))))
 
@@ -2789,7 +2789,7 @@
                   (get-in (h/db) [:chats chat-id :messages]))
           "the failed compaction's prompt and calls are dropped from the history")
       (is (match? (m/embeds [{:role :system
-                              :content {:type :text :text #"^\n\nCompaction failed"}}])
+                              :content {:type :text :text #"^Compaction failed"}}])
                   (:chat-content-received (h/messages)))
           "not glued to the model's text")
       (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
@@ -3003,7 +3003,7 @@
           "the original task resumes after the compaction")
       (let [messages (:chat-content-received (h/messages))
             steer-echo (some #(when (and (= :user (:role %))
-                                         (= "/compact Keep only the rename details\n" (get-in % [:content :text])))
+                                         (= "/compact Keep only the rename details" (get-in % [:content :text])))
                                 %)
                              messages)]
         (is (match? {:content {:type :text :content-id string?}} steer-echo)
@@ -3165,7 +3165,7 @@
                           (string/includes? (pr-str (:content %)) "/compact"))
                     (get-in (h/db) [:chats chat-id :messages]))
           "the blocked command is not injected as plain text either")
-      (is (match? (m/embeds [{:role :user :content {:type :text :text "/compact Keep only the rename details\n"}}
+      (is (match? (m/embeds [{:role :user :content {:type :text :text "/compact Keep only the rename details"}}
                              {:role :system :content {:type :text :text "Compaction blocked by hook 'guard'."}}])
                   (:chat-content-received (h/messages))))
       (is (nil? (get-in (h/db) [:chats chat-id :steer-message])))
@@ -3194,7 +3194,7 @@
       (is (match? {:new-messages (m/embeds [{:role "tool_call_output" :content {:id "call-1"}}
                                             {:role "user" :content [{:type :text :text "also check the tests"}]}])}
                   @continuation*))
-      (is (match? (m/embeds [{:role :user :content {:type :text :text "also check the tests\n" :content-id string?}}])
+      (is (match? (m/embeds [{:role :user :content {:type :text :text "also check the tests" :content-id string?}}])
                   (:chat-content-received (h/messages))))
       (is (nil? (get-in (h/db) [:chats chat-id :steer-message])))
       (is (not-any? #(= "compact_marker" (:role %)) (get-in (h/db) [:chats chat-id :messages]))))))
@@ -3259,7 +3259,7 @@
                     (get-in (h/db) [:chats chat-id :messages]))
           "the command never enters history")
       (is (nil? (get-in (h/db) [:chats chat-id :prompt-cache])) "the command ran at the boundary")
-      (is (match? (m/embeds [{:role :user :content {:type :text :text "/sync-system-prompt\n" :content-id string?}}
+      (is (match? (m/embeds [{:role :user :content {:type :text :text "/sync-system-prompt" :content-id string?}}
                              {:role "system" :content {:type :text :text #(string/includes? % "System prompt will be re-synced on the next message")}}])
                   (:chat-content-received (h/messages)))
           "the steer is echoed as the user message it was typed as, followed by the command output")
@@ -3278,7 +3278,7 @@
       (is (match? {:custom-instructions "" :content-id string?}
                   (consume! "/compact")))
       (is (nil? (get-in (h/db) [:chats "chat-1" :steer-message])))
-      (is (match? [{:role :user :content {:type :text :text "/compact\n" :content-id string?}}]
+      (is (match? [{:role :user :content {:type :text :text "/compact" :content-id string?}}]
                   (:chat-content-received (h/messages)))))
     (testing "quoted instructions are joined like a regular /compact"
       (is (match? {:custom-instructions "keep the plan only"}
@@ -3302,7 +3302,7 @@
       (is (nil? (consume! "/sync-system-prompt")))
       (is (nil? (get-in (h/db) [:chats "chat-1" :steer-message])))
       (is (nil? (get-in (h/db) [:chats "chat-1" :prompt-cache])) "the command ran")
-      (is (match? [{:role :user :content {:type :text :text "/sync-system-prompt\n" :content-id string?}}
+      (is (match? [{:role :user :content {:type :text :text "/sync-system-prompt" :content-id string?}}
                    {:role "system" :content {:type :text :text #(string/includes? % "System prompt will be re-synced on the next message")}}]
                   (:chat-content-received (h/messages)))))
     (testing "/compact, chat-changing commands and plain text are left pending untouched"
@@ -3381,7 +3381,7 @@
            (:chats (h/db))))
       (is (match?
            {:chat-content-received
-            [{:role :user :content {:type :text :text "Run 3 read-only tool calls simultaneously.\n"}}
+            [{:role :user :content {:type :text :text "Run 3 read-only tool calls simultaneously."}}
              {:role :system :content {:type :progress :state :running, :text "Waiting model"}}
              {:role :system :content {:type :progress :state :running, :text "Generating"}}
              {:role :assistant :content {:type :text :text "Ok,"}}
@@ -3410,8 +3410,8 @@
                                          :outputs [{:type :text :text "RO tool call 1 result"}]
                                          :error false}}
              {:role :system :content {:type :progress :state :running, :text "Generating"}}
-             {:role :assistant :content {:type :text :text "The tool calls returned: \n"}}
-             {:role :assistant :content {:type :text :text "something"}}
+             {:role :assistant :content {:type :text :text "The tool calls returned: "}}
+             {:role :assistant :content {:type :text :text "\nsomething"}}
              {:role :system :content {:type :progress :state :finished}}]}
            (h/messages))))))
 
@@ -3487,7 +3487,7 @@
                                                                             :contents [{:type :text, :text "RO tool call 1 result"}]}}}]}}
                   (:chats (h/db))))
       (is (match? {:chat-content-received
-                   [{:role :user :content {:type :text :text "Run 3 read-only tool calls simultaneously.\n"}}
+                   [{:role :user :content {:type :text :text "Run 3 read-only tool calls simultaneously."}}
                     {:role :system :content {:type :progress :text "Waiting model"}}
                     {:role :system :content {:type :progress :text "Generating"}}
                     {:role :assistant :content {:type :toolCallPrepare :id "call-1" :name "ro_tool_1" :arguments-text ""}}
@@ -3505,7 +3505,7 @@
                     {:role :assistant :content {:type :toolCalled :id "call-3" :name "ro_tool_3" :arguments {}
                                                 :outputs [{:type :text :text "RO tool call 3 result"}]}}
                     {:role :system :content {:type :progress :state :running :text "Generating"}}
-                    {:role :system :content {:type :text :text "\nPrompt stopped\n"}}
+                    {:role :system :content {:type :text :text "Prompt stopped"}}
                     {:role :system :content {:type :progress :state :finished}}
                     {:role :assistant :content {:type :toolCallRejected :id "call-2" :name "ro_tool_2" :arguments {} :reason :userStop}}
                     {:role :assistant :content {:type :toolCallRejected :id "call-1" :name "ro_tool_1" :arguments {} :reason :userStop}}]}
@@ -3738,10 +3738,10 @@
              {:chat-clear [{:chat-id chat-id :messages true}]
               :chat-content-received
               [{:chat-id chat-id
-                :content {:type :text :text "\nCount with me: 1" :content-id first-content-id}
+                :content {:type :text :text "Count with me: 1" :content-id first-content-id}
                 :role "user"}
                {:chat-id chat-id
-                :content {:type :text :text "\n2"}
+                :content {:type :text :text "2"}
                 :role "assistant"}]}
              (h/messages)))))))
 
@@ -4098,7 +4098,7 @@
           (h/reset-messenger!)
           (reset! rules* [{:id "r1" :name "r1" :scope :project :content "Rule v1"}])
           (prompt! {:message "Changed" :chat-id chat-id} mocks)
-          (is (= ["\nSystem prompt changed (rules), prompt cache invalidated.\n"]
+          (is (= ["System prompt changed (rules), prompt cache invalidated."]
                  (system-prompt-notices))
               "Notice names the changed category"))))))
 
@@ -4122,7 +4122,7 @@
         (h/reset-messenger!)
         (reset! conventions* "Use spaces.")
         (prompt! {:message "Changed" :chat-id chat-id} mocks)
-        (is (= ["\nSystem prompt changed (modules), prompt cache invalidated.\n"] (system-prompt-notices)))
+        (is (= ["System prompt changed (modules), prompt cache invalidated."] (system-prompt-notices)))
         (is (string/includes? (last-prompt) "Use spaces."))))
     (testing "pinned by default: it says the change applies to new chats"
       (h/reset-components!)
@@ -4132,7 +4132,7 @@
         (h/reset-messenger!)
         (reset! conventions* "Use spaces.")
         (prompt! {:message "Changed" :chat-id chat-id} mocks)
-        (is (= ["System prompt changed (modules), keeping current chat system prompt, changes will apply to new chats. Use /sync-system-prompt to apply now.\n"]
+        (is (= ["System prompt changed (modules), keeping current chat system prompt, changes will apply to new chats. Use /sync-system-prompt to apply now."]
                (system-prompt-notices)))
         (is (string/includes? (last-prompt) "Use tabs."))))
     (testing "turning off a built-in module with a static section is a change too"
@@ -4142,13 +4142,13 @@
         (h/reset-messenger!)
         (h/config! {:modules {:eca/skills {:enabled false}}})
         (prompt! {:message "Changed" :chat-id chat-id} mocks)
-        (is (= ["\nSystem prompt changed (modules), prompt cache invalidated.\n"] (system-prompt-notices)))))
+        (is (= ["System prompt changed (modules), prompt cache invalidated."] (system-prompt-notices)))))
     (testing "and turning it on again"
       (h/reset-messenger!)
       (let [chat-id (first (keys (:chats (h/db))))]
         (h/config! {:modules {:eca/skills {:enabled true}}})
         (prompt! {:message "Back" :chat-id chat-id} mocks)
-        (is (= ["\nSystem prompt changed (modules), prompt cache invalidated.\n"] (system-prompt-notices)))))))
+        (is (= ["System prompt changed (modules), prompt cache invalidated."] (system-prompt-notices)))))))
 
 (deftest skills-never-auto-sync-test
   (testing "Even with autoSyncSystemPrompt, skills changes keep the pinned system prompt"
@@ -4172,7 +4172,7 @@
           (reset! skills* [{:name "my-skill" :description "Does things"}])
           (prompt! {:message "Skill changed" :chat-id chat-id} mocks)
           (is (= 1 @build-calls*) "Skills-only change must not rebuild the system prompt")
-          (is (= ["System prompt changed (skills), keeping current chat system prompt, changes will apply to new chats. Use /sync-system-prompt to apply now.\n"]
+          (is (= ["System prompt changed (skills), keeping current chat system prompt, changes will apply to new chats. Use /sync-system-prompt to apply now."]
                  (system-prompt-notices)))
           (h/reset-messenger!)
           (prompt! {:message "Again" :chat-id chat-id} mocks)
@@ -4181,7 +4181,7 @@
           (reset! rules* [{:id "r1" :name "r1" :scope :project :content "Rule v1"}])
           (prompt! {:message "Rules changed too" :chat-id chat-id} mocks)
           (is (= 2 @build-calls*) "A non-skills change still re-syncs, taking skills along")
-          (is (= ["\nSystem prompt changed (rules, skills), prompt cache invalidated.\n"]
+          (is (= ["System prompt changed (rules, skills), prompt cache invalidated."]
                  (system-prompt-notices))))))))
 
 (deftest system-prompt-pinned-by-default-test
@@ -4203,7 +4203,7 @@
           (reset! skills* [{:name "my-skill" :description "Does things"}])
           (prompt! {:message "Changed" :chat-id chat-id} mocks)
           (is (= 1 @build-calls*) "Changed skills must not rebuild the pinned system prompt")
-          (is (= ["System prompt changed (skills), keeping current chat system prompt, changes will apply to new chats. Use /sync-system-prompt to apply now.\n"]
+          (is (= ["System prompt changed (skills), keeping current chat system prompt, changes will apply to new chats. Use /sync-system-prompt to apply now."]
                  (system-prompt-notices))
               "Notice tells changes apply to new chats")
           (h/reset-messenger!)
@@ -4234,14 +4234,14 @@
           (reset! tools* [{:full-name "eca__new_tool"}])
           (prompt! {:message "Tool appeared" :chat-id chat-id} mocks)
           (is (= 1 @build-calls*) "Tools drift must not rebuild the pinned system prompt")
-          (is (= ["Tools changed and already apply to this chat, keeping current chat system prompt text.\n"]
+          (is (= ["Tools changed and already apply to this chat, keeping current chat system prompt text."]
                  (system-prompt-notices))
               "Tools-only drift explains tools already apply")
           (h/reset-messenger!)
           (reset! skills* [{:name "my-skill" :description "Does things"}])
           (prompt! {:message "Skill too" :chat-id chat-id} mocks)
           (is (= 1 @build-calls*))
-          (is (= ["System prompt changed (skills, tools), keeping current chat system prompt, changes will apply to new chats (tools already apply). Use /sync-system-prompt to apply now.\n"]
+          (is (= ["System prompt changed (skills, tools), keeping current chat system prompt, changes will apply to new chats (tools already apply). Use /sync-system-prompt to apply now."]
                  (system-prompt-notices))
               "Mixed drift keeps the tools clarification"))))))
 
@@ -5085,13 +5085,27 @@
         assistant {:role "assistant" :content [{:type :text :text "Hi"}]}
         contents (fn [messages]
                    (mapv :content (f.chat.replay/messages->contents messages {:chat-id "c1" :db {}})))]
-    (testing "a run of reasons renders as one block with the first id, joined texts and summed time"
+    (testing "a run of reasons renders as one block with the first id, joined texts without blank edges and summed time"
       (is (= [{:type :reasonStarted :id "r1"}
               {:type :reasonText :id "r1" :text "Plan\n\nAct"}
               {:type :reasonFinished :id "r1" :total-time-ms 1750}
-              {:type :text :text "\nHi"}]
-             (contents [(reason "r1" nil 1000) (reason "r2" "Plan" 500) (reason "r3" " " 0)
-                        (reason "r4" "Act" 250) assistant]))))
+              {:type :text :text "Hi"}]
+             (contents [(reason "r1" nil 1000) (reason "r2" "\n\nPlan\n" 500) (reason "r3" " \n" 0)
+                        (reason "r4" "Act\n\n" 250) assistant]))))
+
+    (testing "a single reason and texts show without blank edges; a blank one shows no text"
+      (is (= [{:type :reasonStarted :id "r1"}
+              {:type :reasonText :id "r1" :text "  a"}
+              {:type :reasonFinished :id "r1" :total-time-ms 1}
+              {:type :text :text "first\n\nsecond" :content-id "u1"}
+              {:type :reasonStarted :id "r2"}
+              {:type :reasonFinished :id "r2" :total-time-ms 2}
+              {:type :text :text "" :content-id "u2"}]
+             (contents [(reason "r1" "\n  a\n" 1)
+                        {:role "user" :content [{:type :text :text "\nfirst\n"} {:type :text :text "second\n\n"}] :content-id "u1"}
+                        (reason "r2" "\n \n" 2)
+                        {:role "assistant" :content [{:type :text :text "\n\n"}]}
+                        {:role "user" :content [{:type :text :text ""}] :content-id "u2"}]))))
 
     (testing "a run of empty reasons renders as one empty block"
       (is (= [{:type :reasonStarted :id "r1"}
@@ -5102,7 +5116,7 @@
       (is (= [{:type :reasonStarted :id "r1"}
               {:type :reasonText :id "r1" :text "a"}
               {:type :reasonFinished :id "r1" :total-time-ms 1}
-              {:type :text :text "\nHi"}
+              {:type :text :text "Hi"}
               {:type :reasonStarted :id "r2"}
               {:type :reasonFinished :id "r2" :total-time-ms nil}]
              (contents [(reason "r1" "a" 1) assistant (reason "r2" nil nil)]))))))
@@ -5150,7 +5164,7 @@
                               {:role "assistant" :content [{:type :text :text "Done"}]}]}
                   (get-in (h/db) [:chats chat-id])))
       (is (match? {:chat-content-received
-                   [{:role :user :content {:type :text :text "Hey!\n"}}
+                   [{:role :user :content {:type :text :text "Hey!"}}
                     {:role :system :content {:type :progress :state :running :text "Waiting model"}}
                     {:role :system :content {:type :progress :state :running :text "Generating"}}
                     {:role :assistant :content {:type :reasonStarted :id "r1"}}
@@ -5290,6 +5304,131 @@
                      {:role "assistant" :content [{:type :text :text "```\nAll good."}]}]
                     (get-in (h/db) [:chats chat-id :messages])))))))
 
+(defn ^:private shown-blocks
+  "The texts, reasoning and tool calls the client shows, each run of text
+   parts as one block."
+  [contents]
+  (reduce (fn [blocks {:keys [type text id]}]
+            (let [[last-type last-text] (peek blocks)]
+              (case type
+                (:text :reasonText) (if (= type last-type)
+                                      (conj (pop blocks) [type (str last-text text)])
+                                      (conj blocks [type text]))
+                :toolCallPrepare (conj blocks [type id])
+                blocks)))
+          []
+          contents))
+
+(defn ^:private shown-texts []
+  (->> (:chat-content-received (h/messages))
+       (keep (fn [{:keys [role content]}] (when (= :text (:type content)) [role (:text content)])))))
+
+(deftest prompt-shows-texts-without-blank-edges-test
+  (testing "reasoning and texts show without blank edges, live and reopened, while history keeps them as sent"
+    (h/reset-components!)
+    (let [{:keys [chat-id]}
+          (prompt!
+           {:message "Check it"}
+           {:all-tools-mock (constantly [{:name "list_allowed_directories" :full-name "eca__list_allowed_directories" :server {:name "eca"}}])
+            :call-tool-mock (constantly {:error false :contents [{:type :text :text "/foo"}]})
+            :api-mock
+            (fn [{:keys [on-first-response-received on-message-received on-reason on-prepare-tool-call on-tools-called]}]
+              (on-first-response-received {:type :reason})
+              (on-reason {:status :started :id "r1"})
+              (on-reason {:status :thinking :id "r1" :text "\n\nPlan"})
+              (on-reason {:status :thinking :id "r1" :text "ning\n"})
+              (on-reason {:status :finished :id "r1"})
+              (on-reason {:status :started :id "r2"})
+              (on-reason {:status :thinking :id "r2" :text " \n"})
+              (on-reason {:status :finished :id "r2"})
+              (on-message-received {:type :text :text "\n"})
+              (on-reason {:status :started :id "r3"})
+              (on-reason {:status :thinking :id "r3" :text "Act\n\n"})
+              (on-reason {:status :finished :id "r3"})
+              (on-message-received {:type :text :text "\r\n"})
+              (on-message-received {:type :text :text "Let me check.\r"})
+              (on-message-received {:type :text :text "\n\n"})
+              (on-prepare-tool-call {:id "call-1" :full-name "eca__list_allowed_directories" :arguments-text ""})
+              (on-tools-called [{:id "call-1" :full-name "eca__list_allowed_directories" :arguments {}}])
+              (on-message-received {:type :text :text "\n"})
+              (on-message-received {:type :text :text "```\n  (f)\n\n"})
+              (on-message-received {:type :url :title "Docs" :url "https://example.com"})
+              (on-message-received {:type :text :text "  (g)\n```"})
+              (on-message-received {:type :text :text "\n\n"})
+              (on-message-received {:type :finish}))})
+          live (mapv :content (:chat-content-received (h/messages)))
+          messages (get-in (h/db) [:chats chat-id :messages])]
+      (is (match? [{:role "user"}
+                   {:role "reason" :content {:id "r1" :text "\n\nPlanning\n"}}
+                   {:role "reason" :content {:id "r2" :text " \n"}}
+                   {:role "reason" :content {:id "r3" :text "Act\n\n"}}
+                   {:role "assistant" :content [{:type :text :text "\n\r\nLet me check.\r\n\n"}]}
+                   {:role "tool_call"}
+                   {:role "tool_call_output"}
+                   {:role "assistant" :content [{:type :text :text "\n```\n  (f)\n\n  (g)\n```\n\n"}]}]
+                  messages))
+      (is (match? [{:type :text :text "Check it"}
+                   {:type :reasonStarted :id "r1"}
+                   {:type :reasonText :id "r1" :text "Plan"}
+                   {:type :reasonText :id "r1" :text "ning"}
+                   {:type :reasonText :id "r1" :text "\n\nAct"}
+                   {:type :reasonFinished :id "r1"}
+                   {:type :text :text "Let me check."}
+                   {:type :toolCallPrepare :id "call-1"}
+                   {:type :text :text "```\n  (f)"}
+                   {:type :url :url "https://example.com"}
+                   {:type :text :text "\n\n  (g)\n```"}]
+                  (filterv #(#{:text :reasonStarted :reasonText :reasonFinished :toolCallPrepare :url} (:type %)) live)))
+      (testing "the reopened chat shows the same blocks"
+        (is (= (shown-blocks live)
+               (shown-blocks (map :content (f.chat.replay/messages->contents messages {:chat-id chat-id :db (h/db)}))))))))
+
+  (testing "a notice mid-answer ends the text before it"
+    (h/reset-components!)
+    (let [chat-id "notice-mid-answer-chat"]
+      (prompt!
+       {:message "Go" :chat-id chat-id}
+       {:all-tools-mock (constantly [])
+        :api-mock
+        (fn [{:keys [on-first-response-received on-message-received]}]
+          (on-first-response-received {:type :text})
+          (on-message-received {:type :text :text "Working\n\n"})
+          (f.chat/prompt-steer {:chat-id chat-id :message "/model openai/gpt-5.2"}
+                               (h/db*) (h/messenger) (h/config) (h/metrics))
+          (on-message-received {:type :text :text "\n\nDone\n"})
+          (on-message-received {:type :finish}))})
+      (is (match? [[:user "Go"]
+                   [:assistant "Working"]
+                   [:system #(string/starts-with? % "`/model` can't run while the chat is working")]
+                   [:assistant "Done"]]
+                  (shown-texts)))))
+
+  (testing "a response continued in the turn's next request goes on its text, a follow-up's answer starts clean"
+    (h/reset-components!)
+    (let [requests* (atom 0)
+          follow-ups* (atom 0)]
+      (modules/add-external! "/tmp/acme-follow-up.clj"
+                             {:id :acme/follow-up
+                              :event-handlers {:chat/after-request (fn [_ _]
+                                                                     (when (= 1 (swap! follow-ups* inc))
+                                                                       {:follow-up "Go on."}))}})
+      (prompt!
+       {:message "Go"}
+       {:all-tools-mock (constantly [])
+        :api-mock
+        (fn [{:keys [on-first-response-received on-message-received]}]
+          (on-first-response-received {:type :text})
+          (case (swap! requests* inc)
+            1 (do (on-message-received {:type :text :text "Hello\n\n"})
+                  (on-message-received {:type :finish :premature? true}))
+            2 (do (on-message-received {:type :text :text "World\n\n"})
+                  (on-message-received {:type :finish}))
+            3 (do (on-message-received {:type :text :text "Next"})
+                  (on-message-received {:type :finish}))))})
+      (is (= 3 @requests*))
+      (is (= [[:user "Go"] [:assistant "Hello"] [:assistant "\n\nWorld"] [:assistant "Next"]]
+             (shown-texts))))))
+
 (def ^:private looped-block
   "100 chars a model stuck in its thinking repeats."
   (let [s "OK.\n\nLet me write the tool call.\n\nNow.\n\nWriting...\n\n"]
@@ -5336,7 +5475,7 @@
       (is (match? {:chat-content-received
                    (m/embeds [{:role :system
                                :content {:type :text
-                                         :text "\n\nModel got stuck in a thinking loop. Discarded its thinking and asked it to continue.\n\n"}}])}
+                                         :text "Model got stuck in a thinking loop. Discarded its thinking and asked it to continue."}}])}
                   (h/messages)))
       (is (= :idle (:status chat)))
       (is (nil? (:prompt-error chat)))))
@@ -5357,7 +5496,7 @@
       (is (match? {:chat-content-received
                    (m/embeds [{:role :system
                                :content {:type :text
-                                         :text "\n\nModel got stuck in a thinking loop. Stopped."}}])}
+                                         :text "Model got stuck in a thinking loop. Stopped."}}])}
                   (h/messages)))
       (is (match? {:message "Model got stuck in a thinking loop. Stopped."
                    :error-type :thinking-loop}
@@ -5438,7 +5577,7 @@
                    (m/embeds [{:role :assistant :content {:type :text :text "It works by"}}
                               {:role :system
                                :content {:type :text
-                                         :text "\n\nResponse cut off: the model reached its output or context limit.\n\n"}}])}
+                                         :text "Response cut off: the model reached its output or context limit."}}])}
                   (h/messages)))
       (is (= :idle (get-in (h/db) [:chats chat-id :status])))))
 
@@ -5601,6 +5740,22 @@
       (is (not-any? #(contains? (get-in (h/db) [:chats "c1"]) %) [:modules :module-contexts :compaction-request]))
       (is (= module-data (select-keys (get-in (h/db) [:chats "c2"]) (keys module-data)))
           "other chats keep theirs"))))
+
+(deftest clear-chat-drops-display-state-test
+  (testing "text after a clear shows as a new block, without what the cleared text or thought held"
+    (doseq [before [[{:type :text :text "Hello\n\n"}]
+                    [{:type :reasonStarted :id "r1"} {:type :reasonText :id "r1" :text "Plan"}]]]
+      (h/reset-components!)
+      (swap! (h/db*) assoc :chats {"c1" {:id "c1" :status :running}})
+      (let [send! #(f.chat.lifecycle/send-content! {:chat-id "c1" :db* (h/db*) :messenger (h/messenger)}
+                                                   :assistant %)]
+        (run! send! before)
+        (f.chat.ops/clear-chat {:chat-id "c1" :messages true} (h/db*) (h/messenger) (h/metrics))
+        (h/reset-messenger!)
+        (send! {:type :text :text "World"})
+        (is (= [{:type :text :text "World"}]
+               (mapv :content (:chat-content-received (h/messages))))
+            (pr-str before))))))
 
 (deftest tool-call-reject-on-unknown-chat-is-noop-test
   (testing "Rejecting a tool-call against an unknown chat does not throw or mutate state"

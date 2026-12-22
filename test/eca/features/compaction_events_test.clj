@@ -97,15 +97,28 @@
     (testing "the data must be plain data"
       (is (thrown? Exception (eca/checkpoint! module-ctx {:messages [] :data {:f (fn [])}}))))))
 
+(deftest checkpoint-ends-the-answer-text-test
+  (testing "a checkpoint written while the model answers shows between the texts, without blank edges"
+    (setup-chat!)
+    (with-module! {:chat/message-added (constantly nil)})
+    (let [chat-ctx (ctx)]
+      (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :text :text "Answer\n\n"})
+      (eca/checkpoint! (assoc chat-ctx :module-id :acme/compact) {:messages [] :label "\nCompacted (acme)\n"})
+      (f.chat.lifecycle/send-content! chat-ctx :assistant {:type :text :text "\n\nNext"})
+      (is (= [[:assistant "Answer"] [:system "Compacted (acme)"] [:assistant "Next"]]
+             (->> (:chat-content-received (h/messages))
+                  (filter #(= :text (get-in % [:content :type])))
+                  (map (juxt :role (comp :text :content)))))))))
+
 (deftest checkpoint-replay-test
-  (testing "a module's checkpoint shows its label when the chat is opened again"
-    (is (match? [{:role :system :content {:text "── Compacted (acme) ──"}}]
-                (#'f.chat.replay/message-content->chat-content "compact_marker" {:module :acme/compact :label "Compacted (acme)"} nil))))
-  (testing "markers of older chats show as before"
-    (is (match? [{:content {:text "── Chat auto-compacted ──"}}]
+  (testing "a module's checkpoint shows its label when the chat is opened again, as live"
+    (is (match? [{:role :system :content {:text "Compacted (acme)"}}]
+                (#'f.chat.replay/message-content->chat-content "compact_marker" {:module :acme/compact :label "\nCompacted (acme)\n"} nil))))
+  (testing "other markers show what the chat showed live"
+    (is (match? [{:content {:text "Auto-compacted chat"}}]
                 (#'f.chat.replay/message-content->chat-content "compact_marker" {:auto? true} nil)))
-    (is (match? [{:content {:text "── Chat compacted ──"}}]
-                (#'f.chat.replay/message-content->chat-content "compact_marker" {:auto? false} nil)))))
+    (is (match? [{:content {:text "Compacted chat"}}]
+                (#'f.chat.replay/message-content->chat-content "compact_marker" {:auto? false :label " "} nil)))))
 
 (deftest compact-command-with-a-module-test
   (testing "a module compacts the chat on /compact, even with eca/compact-as-summary disabled"

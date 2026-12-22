@@ -190,6 +190,8 @@
               ["max" "console" "manual"]]
              (mapv #(mapv :label (:options %)) @asked*)))
       (is (every? #(false? (:allowFreeform %)) @asked*))
+      (is (not-any? #(= "user" (:role %)) @contents*)
+          "`/login` without a provider echoes no empty user text")
       (is (= "anthropic" (get-in @db* [:chats "c1" :login-provider])))
       (is (= :login/waiting-api-key (get-in @db* [:auth "anthropic" :step])))
       (is (some #(= "Paste your Anthropic API Key" (get-in % [:content :text])) @contents*)))))
@@ -223,7 +225,7 @@
                          {:env "test"}
                          nil)
       (is (some #(and (= "user" (:role %))
-                      (= "*****\n" (get-in % [:content :text])))
+                      (= "*****" (get-in % [:content :text])))
                 @contents*))
       (is (not-any? #(string/includes? (str (get-in % [:content :text])) "my-secret-key")
                     @contents*))
@@ -256,11 +258,11 @@
 (deftest ask-login-test
   (testing "a provider declaring :login {:ask [:api-key :models]} asks for each, then saves its entry"
     (let [{:keys [texts saved done db]} (ask-login! ["deepseek" "sk-secret" "deepseek-chat, deepseek-reasoner"])]
-      (is (= ["deepseek\n"
+      (is (= ["deepseek"
               "Paste your API Key"
-              "*****\n"
+              "*****"
               "Inform one or more models (separated by `,`):"
-              "deepseek-chat, deepseek-reasoner\n"
+              "deepseek-chat, deepseek-reasoner"
               (str "API key and models saved to " (.getCanonicalPath (config/global-config-file)))]
              texts))
       (is (= [{:providers {"deepseek" {:api "openai-chat"

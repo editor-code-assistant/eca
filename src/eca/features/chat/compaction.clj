@@ -7,10 +7,10 @@
    [clojure.string :as string]
    [eca.db :as db]
    [eca.features.chat.lifecycle :as f.chat.lifecycle]
+   [eca.features.chat.replay :as f.chat.replay]
    [eca.llm-util :as llm-util]
    [eca.logger :as logger]
    [eca.message-sanitize :as message-sanitize]
-   [eca.messenger :as messenger]
    [eca.modules.events :as events]
    [eca.shared :as shared :refer [assoc-some estimate-tokens]]))
 
@@ -194,9 +194,10 @@
    compact_marker with `:module`, `:label` and `:data`, then `messages`. The
    model sees only what comes after it. The chat's usage resets, the
    contexts sent before it are sent again, and the client shows `:label`."
-  [{:keys [db* chat-id messenger] :as chat-ctx} {:keys [module label data messages]}]
+  [{:keys [db* chat-id] :as chat-ctx} {:keys [module label data messages]}]
   (let [now (System/currentTimeMillis)
         label (shared/not-blank label)
+        chat-ctx (assoc-some chat-ctx :parent-chat-id (db/parent-chat-id @db* chat-id))
         marker {:role "compact_marker"
                 :content (assoc-some {} :module module :label label :data data)
                 :created-at now}
@@ -209,13 +210,9 @@
                 (update :messages (fnil into []) appended)
                 (dissoc :usage :validated-path-rules :last-editor-state :sent-attached-contexts)))
     (f.chat.lifecycle/emit-messages-added! chat-ctx appended)
-    (messenger/chat-content-received messenger {:chat-id chat-id
-                                                :role :system
-                                                :content {:type :text :text (or label "Compacted chat")}})
+    (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text (f.chat.replay/compact-marker-text (:content marker))})
     (when-let [usage (shared/usage-sumary chat-id (get-in @db* [:chats chat-id :model]) @db*)]
-      (messenger/chat-content-received messenger {:chat-id chat-id
-                                                  :role :system
-                                                  :content (merge {:type :usage} usage)}))
+      (f.chat.lifecycle/send-content! chat-ctx :system (merge {:type :usage} usage)))
     nil))
 
 (defn ^:private tool-output-text [msg]

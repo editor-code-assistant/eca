@@ -389,13 +389,14 @@
             parent-chat-id (db/parent-chat-id @db* chat-id)
             user-content-id (f.chat.lifecycle/new-content-id)
             early-chat-ctx (assoc-some {:messenger messenger
+                                        :db* db*
                                         :chat-id chat-id}
                                        :parent-chat-id parent-chat-id)
             ;; Show original prompt to user right away, LLM receives the
             ;; modified version later.
             _ (f.chat.lifecycle/send-content! early-chat-ctx :user {:type :text
                                                                      :content-id user-content-id
-                                                                     :text (str message "\n")})
+                                                                     :text message})
             resolve-config? (fn? config)
             _ (when resolve-config?
                 (f.chat.lifecycle/send-content! early-chat-ctx :system {:type :progress
@@ -649,10 +650,11 @@
               (logger/info logger-tag "Steer message refused, command can't run while the prompt is running" {:chat-id chat-id :command command})
               (f.chat.lifecycle/send-content! {:chat-id chat-id
                                                :parent-chat-id (db/parent-chat-id @db* chat-id)
+                                               :db* db*
                                                :messenger messenger}
                                               :system
                                               {:type :text
-                                               :text (format "`/%s` can't run while the chat is working; run it after the current turn finishes.\n" command)}))
+                                               :text (format "`/%s` can't run while the chat is working; run it after the current turn finishes." command)}))
             (do
               (logger/info logger-tag "Steer message received" {:chat-id chat-id})
               (swap! db* update-in [:chats chat-id :steer-message]
@@ -691,7 +693,7 @@
                       :parent-chat-id (db/parent-chat-id @db* chat-id)}]
         (when-not silent?
           (f.chat.lifecycle/send-content! chat-ctx :system {:type :text
-                                                            :text "\nPrompt stopped\n"}))
+                                                            :text "Prompt stopped"}))
 
         (f.chat.recovery/reject-active-tool-calls! db* chat-ctx {:code :user-prompt-stop
                                                                  :text "Tool call rejected because of user prompt stop"})

@@ -616,7 +616,7 @@
                                     (dissoc :auto-compacting? :continuing? :compacting?)
                                     (assoc :prompt-error {:message message
                                                           :error-type :invalid-tool-arguments})))
-                        (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text (str "\n\n" message)})
+                        (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text message})
                         (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)
                         nil)
 
