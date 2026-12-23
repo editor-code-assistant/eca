@@ -155,7 +155,8 @@
    :eca/approval sets the approval from the config rules first (trust
    promotion included) and keeps a config deny after the other modules,
    which may change the approval or the arguments, block the call or stop
-   the turn; the preToolCall hooks come last (4.17). Without any module
+   the turn; the preToolCall hooks come last (4.17), then the rules check
+   the arguments a hook changed. Without any module
    setting it, the call asks.
 
    Returns a plan (data) with:

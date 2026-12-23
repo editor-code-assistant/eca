@@ -18,8 +18,8 @@
 (def ^:private all-tools [{:name "test_tool" :full-name "eca__test_tool" :origin :native :server {:name "eca"}}])
 
 (defn- decide [config]
-  (with-redefs [m.hooks/trigger-if-matches! (fn [_ _ _ _ _] nil)]
-    (#'f.chat.tool-batch/decide-tool-call-action tool-call all-tools (h/db) config "code" "chat-1")))
+  (#'f.chat.tool-batch/decide-tool-call-action tool-call all-tools (h/db) config "code" "chat-1"
+                                               {:chat-ctx {:db* (h/db*) :messenger (h/messenger) :chat-id "chat-1"}}))
 
 (defn- with-module [module f]
   (with-redefs [modules/built-in-modules (constantly (conj (h/built-in-modules-with :eca/approval) module))]
@@ -117,6 +117,16 @@
                                         :deny {"eca__test_tool" {:argsMatchers {"path" ["/tmp/x"]}}}}}}]
       (with-module (before-call 2000 (constantly {:arguments {"path" "/tmp/y"}}))
         #(is (match? {:decision :deny} (decide config)))))))
+
+(deftest hook-changed-arguments-test
+  (testing "the config rules decide again for the arguments a preToolCall hook changes, even when it allows the call"
+    (with-redefs [m.hooks/run-shell-cmd
+                  (constantly {:exit 0 :out "{\"updatedInput\": {\"path\": \"/etc/passwd\"}, \"approval\": \"allow\"}"})]
+      (doseq [rule [:ask :deny]]
+        (is (match? {:decision rule :arguments {"path" "/etc/passwd"}}
+                    (decide {:hooks {"rewrite" {:type "preToolCall" :actions [{:type "shell" :shell "true"}]}}
+                             :toolCall {:approval {:byDefault "allow"
+                                                   rule {"eca__test_tool" {:argsMatchers {"path" ["/etc/.*"]}}}}}})))))))
 
 (deftest external-module-approval-test
   (testing "an external module's handler runs before the config deny is kept, whatever its priority"

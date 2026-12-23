@@ -2,8 +2,9 @@
   "The `:eca/approval` module: each tool call's approval from the
    `toolCall.approval` rules, the chat's remembered approvals and trust mode.
    Its `:tool/before-call` handler runs first, so other modules see the
-   approval and may change it; a second one runs after them and keeps a deny
-   from the rules, for the model's arguments and the ones the modules left.
+   approval and may change it; a second one runs after them, and again after
+   the shell hooks, and keeps a deny from the rules, for the model's arguments
+   and the ones the modules or hooks left, which also ask when the rules do.
    It answers `:tool/approval` with the rules too: ECA hides the tools and
    skills they deny."
   (:require
@@ -167,31 +168,40 @@
                                (fn [db args]
                                  (remembered-approval-covers? all-tools tool-def args db config agent chat-id))))))
 
-(defn ^:private keep-config-deny
-  "`:tool/before-call` handler of `:eca/approval` after the other modules': a
-   call the rules deny stays denied whatever a module answered, also for the
-   arguments a module changed them to. The rules decide again only when a
-   module may have changed the outcome: it changed the arguments, or decided
-   with its own reason. The shell hooks run after it."
-  [{:keys [all-tools db config agent trust chat-id requested-arguments]}
-   {:keys [tool arguments reason] current-approval :approval}]
+(defn ^:private keep-config-rules
+  "`:tool/before-call` handler of `:eca/approval` after the other modules', and
+   again after the shell hooks: a call the rules deny stays denied whatever a
+   module answered, also for the arguments a module or hook changed them to,
+   and a call the rules allowed asks when they ask for the changed arguments.
+   The rules decide again only when a module or hook may have changed the
+   outcome: it changed the arguments, or decided with its own reason."
+  [{:keys [all-tools db config agent trust chat-id requested-arguments] :as ctx}
+   {:keys [tool arguments reason] current-approval :approval :as event}]
   (when (not= :deny current-approval)
     (let [rules (fn [args]
                   (approval all-tools (f.tools/resolve-tool tool all-tools) args db config agent
                             {:trust trust :chat-id chat-id}))
           code (:code reason)
           arguments-changed? (not= arguments requested-arguments)]
-      (when (or
-             ;; the rules denied the call, and a module answered without its own reason
-             (= :user-config-deny code)
-             ;; a module changed the arguments, before or after the first handler, or
-             ;; decided with its own reason: what do the rules say of the model's?
-             (and (or arguments-changed? (not (contains? #{nil :user-config-allow :trust-allow} code)))
-                  (= :deny (rules requested-arguments)))
-             ;; and of the ones the modules left
-             (and arguments-changed?
-                  (= :deny (rules arguments))))
-        {:approval :deny :reason config-deny-reason}))))
+      (cond
+        (or
+         ;; the rules denied the call, and a module answered without its own reason
+         (= :user-config-deny code)
+         ;; a module changed the arguments, before or after the first handler, or
+         ;; decided with its own reason: what do the rules say of the model's?
+         (and (or arguments-changed? (not (contains? #{nil :user-config-allow :trust-allow} code)))
+              (= :deny (rules requested-arguments)))
+         ;; and of the ones the modules left
+         (and arguments-changed?
+              (= :deny (rules arguments))))
+        {:approval :deny :reason config-deny-reason}
+
+        ;; the rules, not a module, allowed the call, but for other arguments
+        (and arguments-changed?
+             (= :allow current-approval)
+             (= :user-config-allow code)
+             (= :ask (rules arguments)))
+        (approval-from-config ctx event)))))
 
 (defn ^:private tool-approval
   "`:tool/approval` handler: the rules' approval of a call outside of a chat,
@@ -238,9 +248,11 @@
   {:id :eca/approval
    :description "Tool approval from the toolCall.approval rules."
    ;; first, so other modules see and may change the approval, then again after
-   ;; them and before the shell hooks (-1000), so a deny from the rules stays (4.17)
+   ;; them and before the shell hooks (-1000), so the hooks see a deny from the
+   ;; rules (4.17), and after the hooks, which may change the arguments
    :event-handlers {:tool/before-call [{:priority 1000 :handler #'approval-from-config}
-                                       {:priority -900 :handler #'keep-config-deny}]
+                                       {:priority -900 :handler #'keep-config-rules}
+                                       {:priority -1100 :handler #'keep-config-rules}]
                     :tool/approval #'tool-approval}
    ;; the tool modules add their allow entries
    :config-spec {:toolCall {:approval {:type :map
