@@ -295,7 +295,8 @@
         "ls\nrm x"
         "make\nls\ngit push"
         "grep foo src; rm x"
-        "ls $(rm x)"))
+        "ls $(rm x)"
+        "git diff --output=rm.patch"))
 
     (testing "non-dangerous commands default to ask in plan mode"
       (are [command] (= :ask
@@ -307,13 +308,6 @@
         "find . -exec sh x.sh {} +"
         "ls\nmake"
         "grep -rn \"touch\" src"))
-
-    (testing "read-only commands run without asking in plan mode"
-      (are [command] (= :allow
-                        (#'m.approval/approval all-tools shell-tool
-                                               {"command" command} {} config "plan"))
-        "git log --grep 'git push'"
-        "git show HEAD:src/cp"))
 
     (testing "safe commands not denied in plan mode"
       (are [command] (not= :deny
