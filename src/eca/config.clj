@@ -260,13 +260,26 @@
                                          {:allow-comments true})]
     (json/parse-string raw-string)))
 
-(defn ^:private safe-read-json-string [raw-string config-dyn-var]
+(defn ^:private safe-read-json-string [raw-string config-dyn-var & [fallback]]
   (try
-    (alter-var-root config-dyn-var (constantly false))
     (read-json-config raw-string)
     (catch Exception e
       (alter-var-root config-dyn-var (constantly true))
-      (logger/warn logger-tag "Error parsing config json:" (.getMessage e)))))
+      (logger/warn logger-tag "Error parsing config json:" (.getMessage e))
+      fallback)))
+
+(def ^:private last-valid-file-configs*
+  "Config file path -> its last valid content, parsed."
+  (atom {}))
+
+(defn ^:private read-config-file
+  "Parses a config file. While it's invalid, e.g. half-written, its last valid
+   content is used, so that its `deny` rules don't stop working."
+  [^File file error-var]
+  (let [path (.getAbsolutePath file)
+        config (safe-read-json-string (slurp file) error-var (get @last-valid-file-configs* path))]
+    (swap! last-valid-file-configs* assoc path config)
+    config))
 
 (defn ^:private config-from-envvar []
   (some-> (System/getenv "ECA_CONFIG")
@@ -274,10 +287,11 @@
           (parse-dynamic-string-values (io/file "."))))
 
 (defn ^:private config-from-custom* []
+  (alter-var-root (var *custom-config-error*) (constantly false))
   (when-some [path @custom-config-file-path*]
     (let [config-file (io/file path)]
       (when (.exists config-file)
-        (some-> (safe-read-json-string (slurp config-file) (var *custom-config-error*))
+        (some-> (read-config-file config-file (var *custom-config-error*))
                 (parse-dynamic-string-values (fs/file (fs/parent config-file))))))))
 
 (def ^:private config-from-custom
@@ -287,9 +301,10 @@
   (io/file (shared/global-config-dir) "config.json"))
 
 (defn ^:private config-from-global-file []
+  (alter-var-root (var *global-config-error*) (constantly false))
   (let [config-file (global-config-file)]
     (when (.exists config-file)
-      (some-> (safe-read-json-string (slurp config-file) (var *global-config-error*))
+      (some-> (read-config-file config-file (var *global-config-error*))
               (parse-dynamic-string-values (shared/global-config-dir))))))
 
 (declare ^:private merge-config)
@@ -310,11 +325,12 @@
                 (map #(select-keys % ["plugins"]) layers))))
 
 (defn ^:private config-from-local-file [roots config]
+  (alter-var-root (var *local-config-error*) (constantly false))
   (let [layers (mapv (fn [{:keys [uri]}]
                        (let [config-dir (io/file (shared/uri->filename uri) ".eca")
                              config-file (io/file config-dir "config.json")]
                          (when (.exists config-file)
-                           (some-> (safe-read-json-string (slurp config-file) (var *local-config-error*))
+                           (some-> (read-config-file config-file (var *local-config-error*))
                                    (parse-dynamic-string-values config-dir)))))
                      roots)]
     (merge-config-layers merge config layers)))
@@ -385,13 +401,14 @@
 (defn ^:private config-from-extra-configs
   "Reads and deep-merges every existing file listed in `:extraConfigs`, in
    listed order (later entries win). Missing paths are logged and skipped;
-   parse errors are logged, surfaced via `*extra-config-error*` and skipped.
+   parse errors are logged and surfaced via `*extra-config-error*`.
    Non-recursive: an `:extraConfigs` declared inside an extra file is ignored."
   [paths roots config]
+  (alter-var-root (var *extra-config-error*) (constantly false))
   (let [layers (mapv (fn [path]
                        (let [^File config-file (resolve-extra-config-file path roots)]
                          (if (.exists config-file)
-                           (some-> (safe-read-json-string (slurp config-file) (var *extra-config-error*))
+                           (some-> (read-config-file config-file (var *extra-config-error*))
                                    (parse-dynamic-string-values (fs/file (fs/parent config-file))))
                            (logger/warn logger-tag (format "extraConfigs path not found, skipping: %s" (.getPath config-file))))))
                      (extra-config-paths paths))]
