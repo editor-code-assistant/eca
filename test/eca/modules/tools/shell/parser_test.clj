@@ -82,6 +82,16 @@
            (m.shell.parser/approval-keys "bash -c 'rm -rf /'")))
     (is (= {:keys #{} :complete? false}
            (m.shell.parser/approval-keys "xargs rm"))))
+  (testing "loops and conditions yield the keys of the commands they run"
+    (is (= {:keys #{"grep" "head"} :complete? true}
+           (m.shell.parser/approval-keys "for f in *; do\n  grep x $f | head\ndone")))
+    (is (= {:keys #{"read" "git push"} :complete? true}
+           (m.shell.parser/approval-keys "while read -r b; do git push origin $b; done < branches")))
+    (is (= {:keys #{"grep" "rm" "ls"} :complete? true}
+           (m.shell.parser/approval-keys "if grep -q a f; then rm f; else ls; fi"))))
+  (testing "loops not understood or writing files are incomplete"
+    (is (false? (:complete? (m.shell.parser/approval-keys "for f do rm $f; done"))))
+    (is (false? (:complete? (m.shell.parser/approval-keys "for f in *; do echo $f; done > out")))))
   (testing "dynamic command words yield no key"
     (is (= {:keys #{} :complete? false}
            (m.shell.parser/approval-keys "$FOO bar")))

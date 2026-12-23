@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- "Approve and remember" of a shell loop or `if` remembers the commands it runs: after one loop, any other ran without asking, whatever its commands.
+
 ## 0.184.2
 
 - Releases are now immutable, attested and only published with all their binaries. Check a download with `gh attestation verify <file> -R editor-code-assistant/eca`. #770
