@@ -260,7 +260,11 @@
                (not (contains? wrapper-commands command))
                (not (contains? keywords command)))
       (if (contains? subcommand-aware-commands command)
-        (when-let [subcommand (first (remove #(string/starts-with? % "-") args))]
+        (let [option? #(string/starts-with? % "-")
+              [options more] (split-with option? args)
+              ;; `git -C folder status`: the folder isn't the subcommand
+              more (if (and (= "git" command) (= "-C" (last options))) (rest more) more)
+              subcommand (first (remove option? more))]
           (when (plain-word? subcommand)
             (str command " " subcommand)))
         command))))
