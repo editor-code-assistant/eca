@@ -7,6 +7,7 @@
    [eca.features.chat :as f.chat]
    [eca.features.chat.tool-calls :as f.chat.tool-calls]
    [eca.modules.hooks :as m.hooks]
+   [eca.modules.tools.ask-user :as m.ask-user]
    [eca.test-helper :as h]
    [matcher-combinators.test :refer [match?]]))
 
@@ -414,7 +415,7 @@
 
       (let [result (#'f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :user-reject)]
         (is (match? {:status :rejected
-                     :actions [:set-decision-reason :deliver-approval-false :log-rejection]}
+                     :actions [:set-decision-reason :send-progress :deliver-approval-false :log-rejection]}
                     result)
             "Expected transition to :rejected with deliver approval false and log rejection actions")
 
@@ -496,6 +497,32 @@
                                          result-data)}
                         (first completed-messages))
                 "Expected toolCalled message to contain correct completion details")))))))
+
+(deftest parallel-tool-progress-test
+  (let [db* (h/db*)
+        ctx {:chat-id "c" :db* db* :messenger (h/messenger)}
+        transition! (partial f.chat.tool-calls/transition-tool-call! db* ctx)
+        start! (fn [id text]
+                 (swap! db* assoc-in [:chats "c" :tool-calls id] {:status :execution-approved})
+                 (transition! id :execution-start {:start-time id :progress-text text :delayed-future (delay nil)}))
+        progress #(->> (:chat-content-received (h/messages))
+                       (map :content) (filter (fn [c] (= :progress (:type c)))) (map :text))]
+    (start! 1 "Calling tool")
+    (start! 2 "Waiting subagent")
+    (start! 3 (get-in m.ask-user/definitions ["ask_user" :progress-text]))
+    (is (= "Waiting answer" (last (progress))))
+    (transition! 3 :execution-end {:outputs []})
+    (is (= "Waiting subagent" (last (progress))))
+    (transition! 2 :execution-end {:outputs []})
+    (is (= "Calling tool" (last (progress))))
+    (swap! db* assoc-in [:chats "c" :tool-calls 4] {:status :check-approval :approved?* (promise)})
+    (transition! 4 :approval-ask)
+    (is (= "Waiting for tool call approval" (last (progress))))
+    (f.chat/tool-call-reject {:chat-id "c" :tool-call-id 4} db* (h/messenger) (h/config) nil)
+    (is (= "Calling tool" (last (progress))))
+    (let [before (count (progress))]
+      (transition! 1 :execution-end {:outputs []})
+      (is (= before (count (progress)))))))
 
 (deftest transition-tool-call-progress-keeps-pending-approval-test
   (testing "Another tool call finishing doesn't replace the progress of a tool call waiting for approval"

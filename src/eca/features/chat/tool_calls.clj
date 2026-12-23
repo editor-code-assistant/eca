@@ -45,14 +45,19 @@
 (def waiting-approval-progress-text "Waiting for tool call approval")
 
 (defn ^:private progress-text
-  "Progress text for a tool call transition of `chat-id`. While any of its tool
-   calls waits for approval that is shown instead of `text`, so an approved
-   tool call finishing in the background doesn't hide the pending approval."
-  [db chat-id text]
-  (if (some #(= :waiting-approval (:status %))
-            (vals (get-in db [:chats chat-id :tool-calls])))
-    waiting-approval-progress-text
-    text))
+  "Progress to show after a tool call transition, or nil to keep the current text.
+   Pending approvals take precedence over running calls."
+  [calls tool-call-id {text :progress-text}]
+  (let [states (vals calls)
+        call (get calls tool-call-id)]
+    (cond
+      (some #(= :waiting-approval (:status %)) states) waiting-approval-progress-text
+      (#{:cleanup :rejected} (:status call))
+      (if-let [remaining (->> states (filter #(= :executing (:status %))) (sort-by :start-time) last)]
+        (when (not= (:progress-text call) (:progress-text remaining))
+          (:progress-text remaining))
+        text)
+      :else text)))
 
 (defn module-result
   "The tool result a `:tool/after-call` handler set as `:result`: a result map
@@ -192,7 +197,7 @@
 
    [:waiting-approval :user-reject]
    {:status :rejected
-    :actions [:set-decision-reason :deliver-approval-false :log-rejection]}
+    :actions [:set-decision-reason :send-progress :deliver-approval-false :log-rejection]}
 
    [:rejected :send-reject]
    {:status :rejected
@@ -285,7 +290,7 @@
              (select-keys event-data [:outputs :error :total-time-ms])))
 
     :send-progress
-    (when-let [text (progress-text @db* (:chat-id chat-ctx) (:progress-text event-data))]
+    (when-let [text (progress-text (get-in @db* [:chats (:chat-id chat-ctx) :tool-calls]) tool-call-id event-data)]
       (f.chat.lifecycle/send-content! chat-ctx :system {:type :progress :state :running :text text}))
 
     :send-toolCallPrepare
@@ -442,8 +447,8 @@
            (:reason event-data))
 
     :set-start-time
-    (swap! db* assoc-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id :start-time]
-           (:start-time event-data))
+    (swap! db* update-in [:chats (:chat-id chat-ctx) :tool-calls tool-call-id]
+           merge (select-keys event-data [:start-time :progress-text]))
 
     :add-future
     ;; Stop may have seen :executing before the worker was registered.
@@ -519,7 +524,7 @@
   (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
     (let [path [:chats chat-id :tool-calls tool-call-id]
           transition-for #(next-transition % chat-ctx tool-call-id event event-data)
-          server-call (when (= :server-start event) (dissoc event-data :arguments-text :progress-text))
+          server-call (when (= :server-start event) (dissoc event-data :arguments-text))
           remember (when (= :user-approve event) (:remember-approval event-data))
           [old-db] (swap-vals! db* (fn [db]
                                      (if-let [status (:status (transition-for db))]

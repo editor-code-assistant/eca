@@ -505,7 +505,6 @@
                                                                                                    :error         (:error result)
                                                                                                    :outputs       (:contents result)
                                                                                                    :total-time-ms total-time-ms
-                                                                                                   :progress-text "Generating"
                                                                                                    :details       details
                                                                                                    :summary       summary})
                                                  :stopping  (f.chat.tool-calls/transition-tool-call! db*
@@ -677,9 +676,13 @@
                          :new-messages (shared/messages-after-last-compact-marker
                                         (get-in @db* [:chats chat-id :messages]))}))))))))))))
 
-(defn on-tools-called! [{:keys [invalid-arguments-rounds*]
+(defn on-tools-called! [{:keys [invalid-arguments-rounds* db* chat-id prompt-id]
                          :or {invalid-arguments-rounds* (atom 0)}
                          :as chat-ctx}
                         received-msgs* add-to-history! user-messages]
   ;; One counter per returned fn, i.e. per LLM tool loop.
-  (partial run-tool-batch! chat-ctx received-msgs* add-to-history! user-messages invalid-arguments-rounds*))
+  (fn [tool-calls]
+    (when-let [request (run-tool-batch! chat-ctx received-msgs* add-to-history! user-messages invalid-arguments-rounds* tool-calls)]
+      (when-not (f.chat.lifecycle/chat-stop-reason (get-in @db* [:chats chat-id]) prompt-id)
+        (f.chat.lifecycle/send-content! chat-ctx :system {:type :progress :state :running :text "Generating"}))
+      request)))
