@@ -502,26 +502,26 @@
   (let [db* (h/db*)
         ctx {:chat-id "c" :db* db* :messenger (h/messenger)}
         transition! (partial f.chat.tool-calls/transition-tool-call! db* ctx)
-        start! (fn [id text]
-                 (swap! db* assoc-in [:chats "c" :tool-calls id] {:status :execution-approved})
-                 (transition! id :execution-start {:start-time id :progress-text text :delayed-future (delay nil)}))
+        start! (fn [id {:keys [asks-user? progress-text]}]
+                 (swap! db* assoc-in [:chats "c" :tool-calls id] {:status :execution-approved :asks-user? asks-user?})
+                 (transition! id :execution-start {:start-time id :progress-text progress-text :delayed-future (delay nil)}))
         progress #(->> (:chat-content-received (h/messages))
                        (map :content) (filter (fn [c] (= :progress (:type c)))) (map :text))]
-    (start! 1 "Calling tool")
-    (start! 2 "Waiting subagent")
-    (start! 3 (get-in m.ask-user/definitions ["ask_user" :progress-text]))
+    (start! 1 {:progress-text "Calling tool"})
+    (start! 2 (get m.ask-user/definitions "ask_user"))
+    (start! 3 {:progress-text "Waiting subagent"})
     (is (= "Waiting answer" (last (progress))))
-    (transition! 3 :execution-end {:outputs []})
-    (is (= "Waiting subagent" (last (progress))))
-    (transition! 2 :execution-end {:outputs []})
-    (is (= "Calling tool" (last (progress))))
     (swap! db* assoc-in [:chats "c" :tool-calls 4] {:status :check-approval :approved?* (promise)})
     (transition! 4 :approval-ask)
     (is (= "Waiting for tool call approval" (last (progress))))
     (f.chat/tool-call-reject {:chat-id "c" :tool-call-id 4} db* (h/messenger) (h/config) nil)
+    (is (= "Waiting answer" (last (progress))))
+    (transition! 2 :execution-end {:full-name "eca__ask_user" :outputs []})
+    (is (= "Waiting subagent" (last (progress))))
+    (transition! 3 :execution-end {:full-name "eca__spawn_agent" :outputs []})
     (is (= "Calling tool" (last (progress))))
     (let [before (count (progress))]
-      (transition! 1 :execution-end {:outputs []})
+      (transition! 1 :execution-end {:full-name "eca__read_file" :outputs []})
       (is (= before (count (progress)))))))
 
 (deftest transition-tool-call-progress-keeps-pending-approval-test

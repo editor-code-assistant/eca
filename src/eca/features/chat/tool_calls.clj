@@ -46,14 +46,17 @@
 
 (defn ^:private progress-text
   "Progress to show after a tool call transition, or nil to keep the current text.
-   Pending approvals take precedence over running calls."
+   Show pending approvals first, then questions, then other running calls."
   [calls tool-call-id {text :progress-text}]
   (let [states (vals calls)
+        running (filter #(= :executing (:status %)) states)
+        question-text (some #(when (:asks-user? %) (:progress-text %)) running)
         call (get calls tool-call-id)]
     (cond
       (some #(= :waiting-approval (:status %)) states) waiting-approval-progress-text
+      question-text question-text
       (#{:cleanup :rejected} (:status call))
-      (if-let [remaining (->> states (filter #(= :executing (:status %))) (sort-by :start-time) last)]
+      (if-let [remaining (last (sort-by :start-time running))]
         (when (not= (:progress-text call) (:progress-text remaining))
           (:progress-text remaining))
         text)
