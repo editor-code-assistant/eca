@@ -589,7 +589,8 @@
   [{:keys [chat-id tool-call-id]} db* messenger config metrics]
   (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
     (let [call (f.chat.tool-calls/get-tool-call-state @db* chat-id tool-call-id)
-          chat-ctx {:chat-id chat-id :db* db* :config config :metrics metrics :messenger messenger}]
+          chat-ctx {:chat-id chat-id :parent-chat-id (db/parent-chat-id @db* chat-id)
+                    :db* db* :config config :metrics metrics :messenger messenger}]
       (when (= :waiting-approval (:status call))
         (f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :user-reject
                                                  {:answer-to (:approved?* call)

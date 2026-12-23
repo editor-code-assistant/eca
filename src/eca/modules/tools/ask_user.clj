@@ -66,10 +66,6 @@
         (when (and db* tool-call-id)
           (swap! db* assoc-in [:chats chat-id :tool-calls tool-call-id :ask-question-request-id] request-id))
         (try
-          (messenger/chat-content-received messenger
-                                           {:chat-id chat-id
-                                            :role :system
-                                            :content {:type :progress :state :running :text "Waiting answer"}})
           (let [pending (messenger/ask-question messenger params)
                 response (if (and trust (pos-int? timeout-secs))
                            (deref pending (* 1000 timeout-secs) ::timeout)
@@ -112,6 +108,7 @@
     :handler #'ask-user
     ;; a running call waits for the user's answer; subagents run without a user
     :asks-user? true
+    :progress-text "Waiting answer"
     :subagents? false
     :enabled-fn (fn [{:keys [db]}] (-> db :client-capabilities :code-assistant :chat-capabilities :ask-question))
     :summary-fn (fn [{:keys [args]}]

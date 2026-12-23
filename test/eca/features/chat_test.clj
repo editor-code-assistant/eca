@@ -3401,11 +3401,9 @@
              {:role :assistant :content {:type :toolCalled :id "call-3" :name "ro_tool_3" :arguments {}
                                          :outputs [{:type :text :text "RO tool call 3 result"}]
                                          :error false}}
-             {:role :system :content {:type :progress :state :running, :text "Generating"}}
              {:role :assistant :content {:type :toolCalled :id "call-2" :name "ro_tool_2" :arguments {}
                                          :outputs [{:type :text :text "RO tool call 2 result"}]
                                          :error false}}
-             {:role :system :content {:type :progress :state :running, :text "Generating"}}
              {:role :assistant :content {:type :toolCalled :id "call-1" :name "ro_tool_1" :arguments {}
                                          :outputs [{:type :text :text "RO tool call 1 result"}]
                                          :error false}}
@@ -3504,7 +3502,6 @@
                     {:role :system :content {:type :progress :state :running :text "Calling tool"}}
                     {:role :assistant :content {:type :toolCalled :id "call-3" :name "ro_tool_3" :arguments {}
                                                 :outputs [{:type :text :text "RO tool call 3 result"}]}}
-                    {:role :system :content {:type :progress :state :running :text "Generating"}}
                     {:role :system :content {:type :text :text "Prompt stopped"}}
                     {:role :system :content {:type :progress :state :finished}}
                     {:role :assistant :content {:type :toolCallRejected :id "call-2" :name "ro_tool_2" :arguments {} :reason :userStop}}

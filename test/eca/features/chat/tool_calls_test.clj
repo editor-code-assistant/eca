@@ -18,6 +18,20 @@
 
 (h/reset-components-before-test)
 
+(deftest continuation-progress-test
+  (let [db* (atom {:chats {"c" {:prompt-id "p"}}})
+        ctx {:db* db* :chat-id "c" :prompt-id "p"}
+        run! (f.chat.tool-batch/on-tools-called! ctx (atom []) nil [])
+        sent* (atom [])]
+    (with-redefs [f.chat.lifecycle/send-content! (fn [_ _ content] (swap! sent* conj content))
+                  f.chat.tool-batch/run-tool-batch! (constantly nil)]
+      (is (nil? (run! [])))
+      (is (empty? @sent*))
+      (with-redefs [f.chat.tool-batch/run-tool-batch! (constantly {:new-messages []})]
+        (swap! db* assoc-in [:chats "c" :status] :stopping)
+        (is (= {:new-messages []} (run! [])))
+        (is (empty? @sent*))))))
+
 (deftest decide-tool-call-action-test
   (testing "config-based approval - allow"
     (h/reset-components!)
