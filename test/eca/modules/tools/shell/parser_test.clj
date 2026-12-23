@@ -61,7 +61,10 @@
     (is (= {:keys #{"git checkout"} :complete? true}
            (m.shell.parser/approval-keys "git checkout -b foo")))
     (is (= {:keys #{"npm install"} :complete? true}
-           (m.shell.parser/approval-keys "npm install --save-dev x"))))
+           (m.shell.parser/approval-keys "npm install --save-dev x")))
+    (is (= {:keys #{"git status"} :complete? true}
+           (m.shell.parser/approval-keys "git --no-pager -C app status"))
+        "git's folder isn't the subcommand"))
   (testing "chains derive one key per command"
     (is (= {:keys #{"git status" "rg" "head"} :complete? true}
            (m.shell.parser/approval-keys "git status && rg foo | head -5"))))
