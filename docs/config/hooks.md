@@ -314,7 +314,7 @@ Fires before a tool is invoked. Use for argument validation, security checks, or
 
 - **Input adds** — `tool_name`, `server`, `tool_input`, `tool_call_id`, `approval`.
 - **Honored output**:
-  - `updatedInput` — merged into the tool arguments (across hooks, later keys win).
+  - `updatedInput` — merged into the tool arguments (across hooks, later keys win). Your `approval` rules are checked again for the changed arguments, so a hook that turns `git status` into `rtk git status` needs an `allow` rule for the latter.
   - `approval` — `"allow"` / `"ask"` / `"deny"` override. Approvals merge by precedence `deny > ask > allow`; a hook `allow` never overrides a config `deny`/`ask`.
   - `additionalContext` — with `approval: "deny"`, gives the LLM the rejection context so it can adapt.
   - `systemMessage`, `suppressOutput`.
