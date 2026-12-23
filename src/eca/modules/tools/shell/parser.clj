@@ -23,6 +23,14 @@
     "eval" "exec" "source" "." "xargs" "env" "nohup" "nice" "setsid" "stdbuf"
     "timeout" "command" "builtin" "time" "script" "chroot" "watch"})
 
+(def ^:private leading-keywords
+  "Shell keywords followed by a command."
+  #{"while" "until" "do" "if" "then" "elif" "else"})
+
+(def ^:private keywords
+  "Never commands, so never approval keys."
+  (into leading-keywords ["for" "select" "done" "fi"]))
+
 (def ^:private subcommand-aware-commands
   "Commands whose first non-flag argument narrows what they do, so approval
    keys include it (e.g. `git checkout`, `npm install`)."
@@ -219,6 +227,20 @@
               :else
               (recur (inc i) (append-ch st c)))))))))
 
+(defn ^:private without-keywords
+  "Leaves only the commands of loops and conditions in `units`: `do rm x`
+   becomes `rm x`, and `for x in ...`, `done` and `fi` go away. Units not
+   understood, like a `for` without `in`, stay and yield no approval key."
+  [units]
+  (keep (fn [{:keys [redirect-out?] :as unit}]
+          (let [[word _ in :as tokens] (drop-while leading-keywords (:tokens unit))]
+            (when (or redirect-out?
+                      (not (or (empty? tokens)
+                               (and (= "for" word) (= "in" in))
+                               (contains? #{["done"] ["fi"]} tokens))))
+              (assoc unit :tokens tokens))))
+        units))
+
 (defn ^:private unit->command+args
   "Strips leading VAR=value assignment tokens, returning [command args]."
   [{:keys [tokens]}]
@@ -234,7 +256,8 @@
     (when (and command
                (not redirect-out?)
                (plain-word? command)
-               (not (contains? wrapper-commands command)))
+               (not (contains? wrapper-commands command))
+               (not (contains? keywords command)))
       (if (contains? subcommand-aware-commands command)
         (when-let [subcommand (first (remove #(string/starts-with? % "-") args))]
           (when (plain-word? subcommand)
@@ -243,7 +266,8 @@
 
 (defn parse
   "Parses a shell command string into a breakdown of the individual commands
-   it runs, splitting chained commands (&&, ||, ;, |) into separate entries.
+   it runs, splitting chained commands (&&, ||, ;, |), also inside loops and
+   conditions, into separate entries.
    Each entry includes :approvalKey (protocol camelCase), the key an approve &
    remember would save for that command, absent when the command can never be
    auto-approved.
@@ -259,12 +283,13 @@
                                        (let [approval-key (unit->approval-key unit)]
                                          (cond-> {:command cmd :args args}
                                            approval-key (assoc :approvalKey approval-key)))))))
-                           units)]
+                           (without-keywords units))]
         (when (seq commands)
           {:commands commands})))))
 
 (defn approval-keys
-  "Derives the approval keys for a shell command string, one key per command:
+  "Derives the approval keys for a shell command string, one key per command,
+   also of the ones inside loops and conditions:
    command + subcommand for subcommand-aware commands (\"git checkout\"),
    the plain command otherwise (\"rg\").
    Returns {:keys #{string} :complete? boolean} or nil when the command cannot
@@ -274,6 +299,6 @@
   [command]
   (when (and (string? command) (not (string/blank? command)))
     (when-let [units (not-empty (tokenize command))]
-      (let [keys' (mapv unit->approval-key units)]
+      (let [keys' (mapv unit->approval-key (without-keywords units))]
         {:keys (into #{} (remove nil?) keys')
          :complete? (every? some? keys')}))))

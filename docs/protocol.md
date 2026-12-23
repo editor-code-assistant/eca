@@ -1626,6 +1626,7 @@ interface ShellCommandDetails {
     /**
      * The individual commands extracted from the shell invocation.
      * Chained commands (&&, ||, ;, |) are split into separate entries.
+     * Loops and conditions give the commands they run, e.g. `do rm x` is `rm x`.
      */
     commands: ShellCommandBreakdown[];
 
