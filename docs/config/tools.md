@@ -860,14 +860,14 @@ Globally ECA allows its read-only builtin tools and asks for everything else:
 }
 ```
 
-The builtin `plan` and `explorer` agents replace these with stricter rules: `allow` only covers the read-only builtin tools plus read-only shell commands (`pwd`, `git diff/log/show`, `find`, `ls`), and `deny` blocks dangerous shell patterns (file mutations like `rm`/`mv`/`cp`/`touch`/`mkdir`, output redirections, pipes to `tee`/`dd`/`xargs`, in-place `sed`/`awk`/`perl`, `git add/commit/push`, `npm install`). Check the up-to-date values in [config.clj](https://github.com/editor-code-assistant/eca/blob/master/src/eca/config.clj).
+The builtin `plan` and `explorer` agents replace these with stricter rules: `allow` only covers the read-only builtin tools plus read-only shell commands (`pwd`, `git diff/log/show`, `find` without `-exec`, `ls`), and `deny` blocks dangerous shell patterns (file mutations like `rm`/`mv`/`cp`/`touch`/`mkdir`, output redirections, pipes to `tee`/`dd`/`xargs`, in-place `sed`/`awk`/`perl`, `find -delete`, `git add/commit/push`, `npm install`). Check the up-to-date values in [agents.clj](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/agents.clj).
 
 ### Debugging approval rules
 
 Start the server with `--log-level debug` ([how to per editor](../troubleshooting.md)) and search the logs for `Tool call approval decision`, logged on every tool call with the decision and which rule caused it:
 
 ```
-[CHAT] Tool call approval decision {:decision :deny, :rule {:source :config-deny, :selector "eca__shell_command", :args-matcher ".*\\b(rm|mv|cp|touch|mkdir)\\b.*"}, :tool "eca__shell_command", :agent "plan"}
+[CHAT] Tool call approval decision {:decision :deny, :rule {:source :config-deny, :selector "eca__shell_command", :args-matcher ".*\\|\\s*(tee|dd|xargs).*"}, :tool "eca__shell_command", :agent "plan"}
 ```
 
 | `:source` | The decision came from |

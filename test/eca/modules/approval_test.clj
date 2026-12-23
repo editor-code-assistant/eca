@@ -290,7 +290,12 @@
         "git commit -m 'test'"
         "npm install package"
         "python -c \"open('file.txt','w').write('test')\""
-        "bash -c 'echo test > file.txt'"))
+        "bash -c 'echo test > file.txt'"
+        "find . -name '*.log' -delete"
+        "ls\nrm x"
+        "make\nls\ngit push"
+        "grep foo src; rm x"
+        "ls $(rm x)"))
 
     (testing "non-dangerous commands default to ask in plan mode"
       (are [command] (= :ask
@@ -298,7 +303,17 @@
                                                {"command" command} {} config "plan"))
         "python --version"  ; not matching dangerous patterns, defaults to ask
         "node script.js"     ; not matching dangerous patterns, defaults to ask
-        "clojure -M:test"))  ; not matching dangerous patterns, defaults to ask
+        "clojure -M:test"    ; not matching dangerous patterns, defaults to ask
+        "find . -exec sh x.sh {} +"
+        "ls\nmake"
+        "grep -rn \"touch\" src"))
+
+    (testing "read-only commands run without asking in plan mode"
+      (are [command] (= :allow
+                        (#'m.approval/approval all-tools shell-tool
+                                               {"command" command} {} config "plan"))
+        "git log --grep 'git push'"
+        "git show HEAD:src/cp"))
 
     (testing "safe commands not denied in plan mode"
       (are [command] (not= :deny
