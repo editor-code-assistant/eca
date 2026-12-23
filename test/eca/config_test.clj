@@ -174,6 +174,30 @@
         (config/clear-cache!)
         (fs/delete-tree dir)))))
 
+(deftest invalid-config-file-test
+  (testing "a project config that becomes invalid keeps its last valid rules, and its error shows although the other root is valid"
+    (let [dir (fs/create-temp-dir)
+          write! (fn [root content]
+                   (let [file (fs/file dir root ".eca" "config.json")]
+                     (fs/create-dirs (fs/parent file))
+                     (spit file content)))
+          config (fn []
+                   (config/clear-cache!)
+                   (config/all {:workspace-folders (mapv #(hash-map :uri (shared/filename->uri (str (fs/file dir %))))
+                                                         ["a" "b"])}))
+          shell-denied {"eca__shell_command" {}}]
+      (try
+        (write! "b" "{}")
+        (doseq [[content deny error] [["{\"toolCall\": {\"approval\": {\"deny\": {\"eca__shell_command\": {}}}}}" shell-denied nil]
+                                      ["{\"toolCall\": {\"approval\": {\"deny\": {" shell-denied "local"]
+                                      ["{}" {} nil]]]
+          (write! "a" content)
+          (is (= deny (get-in (config) [:toolCall :approval :deny])))
+          (is (= error (config/validation-error))))
+        (finally
+          (config/clear-cache!)
+          (fs/delete-tree dir))))))
+
 (deftest plugin-install-config-flow-test
   (let [install #(get-in % [:all :plugins "install"])
         p (fn [refs] {:plugins {:install refs}})]
