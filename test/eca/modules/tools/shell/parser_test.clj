@@ -74,7 +74,9 @@
   (testing "output redirections to files are incomplete"
     (is (= {:keys #{} :complete? false}
            (m.shell.parser/approval-keys "echo hi > /tmp/x")))
-    (is (false? (:complete? (m.shell.parser/approval-keys "git status && echo hi >> out.txt")))))
+    (is (false? (:complete? (m.shell.parser/approval-keys "git status && echo hi >> out.txt"))))
+    (is (= {:keys #{"ls"} :complete? false}
+           (m.shell.parser/approval-keys "ls; > out.txt"))))
   (testing "wrapper commands yield no key"
     (is (= {:keys #{} :complete? false}
            (m.shell.parser/approval-keys "sudo rm -rf /")))

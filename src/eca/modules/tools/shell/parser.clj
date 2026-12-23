@@ -79,7 +79,8 @@
     (if pending-redirect ;; dangling redirection like `echo > && ls`
       (assoc st :error true)
       (-> st
-          (cond-> (seq tokens)
+          ;; a redirection without a command still writes its file
+          (cond-> (or (seq tokens) redirect-out?)
             (update :units conj {:tokens tokens
                                  :redirect-out? (boolean redirect-out?)}))
           (assoc :tokens [] :redirect-out? false)))))

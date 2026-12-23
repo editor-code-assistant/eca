@@ -3,6 +3,7 @@
 ## Unreleased
 
 - "Approve and remember" of a shell loop or `if` remembers the commands it runs: after one loop, any other ran without asking, whatever its commands.
+- Ask for shell commands with a redirection on its own, like `ls; > file`, which empties the file: once `ls` was remembered, they ran without asking.
 
 ## 0.184.2
 
