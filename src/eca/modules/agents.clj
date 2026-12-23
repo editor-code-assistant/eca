@@ -400,13 +400,18 @@
 
 (def read-only-shell-commands
   "`argsMatchers` of the shell commands read-only agents may run without
-   asking."
+   asking. A line break starts another command, so only one line matches."
   ["pwd"
-   "git\\s+diff(\\s+.*)?"
-   "git\\s+log(\\s+.*)?"
-   "git\\s+show(\\s+.*)?"
-   "find(\\s+.*)?"
-   "ls(\\s+.*)?"])
+   "git\\s+diff([ \\t]+.*)?"
+   "git\\s+log([ \\t]+.*)?"
+   "git\\s+show([ \\t]+.*)?"
+   "find(?!.*\\s-(exec|ok|fprint|fls))([ \\t]+.*)?"                                       ;; but not running commands or writing files
+   "ls([ \\t]+.*)?"])
+
+(def ^:private unless-only-reading
+  "Regex prefix: no match for a single search or read command, whose arguments
+   may name a dangerous command, e.g. `grep touch src`."
+  "(?!(grep|rg|ls|git\\s+(diff|log|show))\\s[^;&|`$()<>\\n]*$)")
 
 (def dangerous-commands-regexes
   "`argsMatchers` of the shell commands read-only agents must not run, e.g.
@@ -414,8 +419,10 @@
   [".*[12&]?>>?\\s*(?!/dev/null\\b)(?!/tmp/\\S*\\b)(?!&\\d+\\b)(?!>)\\S+.*" ;; output redirection (except /dev/null and /tmp/)
    ".*\\|\\s*(tee|dd|xargs).*",                                                          ;; pipe to tee/dd/xargs
    ".*\\b(sed|awk|perl)\\s+.*-i.*",                                                      ;; in-place editing
-   ".*\\b(rm|mv|cp|touch|mkdir)\\b.*",                                                   ;; file mutation commands
-   ".*git\\s+(add|commit|push).*",                                                       ;; git write ops
-   ".*npm\\s+install.*",                                                                 ;; npm install
+   (str unless-only-reading ".*\\b(rm|mv|cp|touch|mkdir)\\b.*")                          ;; file mutation commands
+   (str unless-only-reading ".*git\\s+(add|commit|push).*")                              ;; git write ops
+   "(?s).*\\n\\s*(rm|mv|cp|touch|mkdir|git\\s+(add|commit|push))\\b.*"                   ;; both on a later line
+   (str unless-only-reading ".*\\bfind\\b.*\\s-delete\\b.*")                             ;; find deleting files
+   (str unless-only-reading ".*npm\\s+install.*")                                        ;; npm install
    ".*-c\\s+[\"'].*open.*[\"']w[\"'].*",                                                 ;; python open(...,'w')
    ".*bash.*-c.*[12&]?>>?\\s*(?!/dev/null\\b)(?!/tmp/\\S*\\b)(?!&\\d+\\b)(?!>)\\S+.*"])
