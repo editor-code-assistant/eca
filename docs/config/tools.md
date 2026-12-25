@@ -313,6 +313,22 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
     Get a key at [magichour.ai/developer](https://magichour.ai/developer). Without one the tools are listed, but calls fail with 401. Each generation uses credits, keep approval prompts on. `?profile=core` loads 18 tools; remove it for the full set. [Docs](https://docs.magichour.ai/integration/model-context-protocol).
 
+=== "MartLLM"
+
+    [MartLLM](https://martllm.com/?ref=agent:eca): videos, pictures, music and speech from many models through one account, for example a product shot, a short demo clip or a voice-over for the thing you're building.
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "mcpServers": {
+        "martllm": {
+          "url": "https://api.martllm.com/mcp/connect"
+        }
+      }
+    }
+    ```
+
+    Signs in via OAuth; for headless setups use `https://api.martllm.com/mcp` with an `Authorization: Bearer ${env:MARTLLM_API_KEY}` header. `quote` prices a request before anything starts and `balance` shows what is left, both free. Making media spends the account's prepaid balance, keep approval prompts on. [Docs](https://martllm.com/docs/mcp?ref=agent:eca).
+
 === "Mobilebox"
 
     [Mobilebox](https://mobilebox.dev): cloud Android phones and iOS simulators your agent drives through the screen (read it as numbered elements, tap, type, install an APK), for checking the app it just built.
