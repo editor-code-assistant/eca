@@ -219,12 +219,53 @@
            :agentModelSorts [{:groups [{:modelIds ["gemini-4-neon-xhigh" "gemini-3.1-flash-image"]}]}]}))))
 
 (deftest quota-windows-test
-  (is (match? [{:id "claude" :used-percent 75.0}
-               {:id "gemini-pro" :label "Gemini" :used-percent 40.0 :resets-at int?}]
-              (#'m.antigravity/available-models->windows
-               {:models {:gemini-4-neon-xhigh {:quotaInfo {:remainingFraction 0.6 :resetTime "2026-12-27T00:00:00Z"}}
-                         :gemini-4-argon-high {:quotaInfo {:remainingFraction 0.9}}
-                         :claude-sonnet-4-6 {:quotaInfo {:remainingFraction 0.25}}}}))))
+  (testing "a window per bucket of each group, named as Cloud Code names them"
+    (is (match? (m/equals
+                 [{:id "gemini-weekly" :label "Gemini Models 7d" :used-percent 40.0
+                   :resets-at 1798876800 :window-minutes 10080}
+                  {:id "gemini-5h" :label "Gemini Models 5h" :used-percent 0.1
+                   :resets-at 1798848000 :window-minutes 300}
+                  {:id "3p-weekly" :label "Claude and GPT models 7d" :used-percent 0.0 :window-minutes 10080}
+                  {:id "3p-5h" :label "Claude and GPT models 5h" :used-percent 100.0 :window-minutes 300}])
+                (#'m.antigravity/quota-summary->windows
+                 {:groups [{:displayName "Gemini Models"
+                            :buckets [{:bucketId "gemini-weekly" :window "weekly"
+                                       :remainingFraction 0.6 :resetTime "2027-01-02T08:00:00Z"}
+                                      {:bucketId "gemini-5h" :window "5h"
+                                       :remainingFraction 0.99903107 :resetTime "2027-01-02T00:00:00Z"}]}
+                           {:displayName "Claude and GPT models"
+                            :buckets [{:bucketId "3p-weekly" :window "weekly" :remainingFraction 1}
+                                      ;; an exhausted bucket: no remainingFraction
+                                      {:bucketId "3p-5h" :window "5h"}]}]}))))
+  (testing "groups and windows it doesn't know show up as they come"
+    (is (match? (m/equals
+                 [{:id "media-monthly" :label "Media models monthly" :used-percent 25.0 :window-minutes m/absent}
+                  {:id "new-models-1d" :label "New models 1d" :used-percent 50.0 :window-minutes 1440}
+                  {:id "x-daily" :label "x-daily" :used-percent 10.0 :window-minutes m/absent}])
+                (#'m.antigravity/quota-summary->windows
+                 {:groups [{:displayName "Media models"
+                            :buckets [{:bucketId "media-monthly" :window "monthly" :remainingFraction 0.75}]}
+                           {:displayName "New models"
+                            :buckets [{:window "daily" :remainingFraction "0.5"}]}
+                           {:buckets [{:bucketId "x-daily" :remainingFraction 0.9}
+                                      {:remainingFraction 0.1}
+                                      "junk"]}]}))))
+  (testing "no groups, no windows"
+    (is (= [] (#'m.antigravity/quota-summary->windows {})))
+    (is (= [] (#'m.antigravity/quota-summary->windows {:groups []})))
+    (is (= [] (#'m.antigravity/quota-summary->windows nil)))
+    (is (= [] (#'m.antigravity/quota-summary->windows {:groups [{:displayName "Gemini Models" :buckets []}]}))))
+  (testing "fetch-quota asks for the account's quota summary"
+    (let [calls* (atom [])]
+      (with-redefs [m.antigravity/cloud-code-post! (fn [_url token method body]
+                                                     (swap! calls* conj [token method body])
+                                                     {:groups [{:displayName "Gemini Models"
+                                                                :buckets [{:bucketId "gemini-5h" :window "5h" :remainingFraction 0.5}]}]})]
+        (is (match? [{:id "gemini-5h" :label "Gemini Models 5h" :used-percent 50.0}]
+                    (#'m.antigravity/fetch-quota {:provider "antigravity"
+                                                  :config {}
+                                                  :provider-auth {:api-key "tok" :project-id "p"}})))
+        (is (= [["tok" "retrieveUserQuotaSummary" {:project "p"}]] @calls*))))))
 
 (deftest oauth-url-test
   (let [{:keys [url verifier state]} (#'m.antigravity/oauth-url)

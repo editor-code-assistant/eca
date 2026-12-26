@@ -326,44 +326,63 @@
   [_ctx _request]
   nil)
 
-(defn ^:private quota-group
-  "The quota a model shares: Gemini Pro, Gemini Flash, Claude or none."
-  [model-id]
-  (let [id (string/lower-case (name model-id))]
-    (cond
-      (string/includes? id "claude") "claude"
-      (string/includes? id "flash") "gemini-flash"
-      (string/includes? id "gemini") "gemini-pro")))
+(def ^:private named-window-minutes
+  {"hourly" 60 "daily" 1440 "weekly" 10080})
 
-(def ^:private quota-labels
-  {"gemini-pro" "Gemini" "gemini-flash" "Gemini Flash" "claude" "Claude"})
+(defn ^:private window-minutes
+  "The minutes of a quota bucket's `window`, e.g. `5h` or `weekly`."
+  [window]
+  (when-let [window (shared/not-blank window)]
+    (let [window (string/lower-case (string/trim window))]
+      (or (get named-window-minutes window)
+          (llm-util/duration-id->minutes window)))))
 
-(defn ^:private available-models->windows
-  "Quota windows from fetchAvailableModels: per model group, the least
-   remaining fraction of its models, and when it resets."
-  [{:keys [models]}]
-  (->> models
-       (keep (fn [[model-id {:keys [quotaInfo disabled]}]]
-               (when-let [group (and (not disabled) quotaInfo (quota-group model-id))]
-                 {:group group
-                  :remaining (max 0.0 (min 1.0 (double (or (llm-util/parse-number (:remainingFraction quotaInfo)) 0.0))))
-                  :resets-at (llm-util/->epoch-seconds (:resetTime quotaInfo))})))
-       (group-by :group)
-       (map (fn [[group entries]]
-              (let [least (apply min-key :remaining entries)]
-                (assoc-some {:id group
-                             :label (get quota-labels group group)
-                             :used-percent (llm-util/round1 (* 100 (- 1.0 (:remaining least))))}
-                            :resets-at (:resets-at least)))))
-       (sort-by :id)))
+(defn ^:private slug [s]
+  (some-> (shared/not-blank s)
+          string/lower-case
+          (string/replace #"[^a-z0-9]+" "-")
+          (string/replace #"^-|-$" "")
+          shared/not-blank))
+
+(defn ^:private bucket->window
+  "A quota window from a bucket of `group`, labeled with the group's name and
+   the bucket's window. Cloud Code leaves out a `remainingFraction` of 0."
+  [group {:keys [bucketId displayName window remainingFraction resetTime]}]
+  (let [minutes (window-minutes window)
+        period (or (llm-util/minutes->label minutes) (shared/not-blank window))
+        group-label (or (shared/not-blank (:displayName group)) displayName)
+        id (or (shared/not-blank bucketId)
+               (some->> [group-label period] (keep slug) seq (string/join "-")))]
+    (when id
+      (assoc-some {:id id
+                   :label (string/join " " (keep shared/not-blank [(or group-label id) period]))
+                   :used-percent (llm-util/round1
+                                  (* 100 (- 1.0 (max 0.0 (min 1.0 (or (llm-util/parse-number remainingFraction) 0.0))))))}
+                  :resets-at (llm-util/->epoch-seconds resetTime)
+                  :window-minutes minutes))))
+
+(defn ^:private quota-summary->windows
+  "Quota windows from retrieveUserQuotaSummary: one per bucket (e.g. a weekly
+   and a 5h limit) of each group of models sharing a quota, as Cloud Code
+   names them (e.g. `Gemini Models`, `Claude and GPT models`)."
+  [{:keys [groups]}]
+  (vec (for [group groups
+             :when (map? group)
+             bucket (:buckets group)
+             :when (map? bucket)
+             :let [window (bucket->window group bucket)]
+             :when window]
+         window)))
 
 (defn ^:private fetch-quota
   "`:quota :fetch`: the account's quota windows."
   [{:keys [provider-auth config provider]}]
-  (available-models->windows
-   (fetch-available-models! (llm-util/provider-api-url (or provider "antigravity") config)
-                            (:api-key provider-auth)
-                            (:project-id provider-auth))))
+  (let [project (:project-id provider-auth)]
+    (quota-summary->windows
+     (cloud-code-post! (llm-util/provider-api-url (or provider "antigravity") config)
+                       (:api-key provider-auth)
+                       "retrieveUserQuotaSummary"
+                       (if project {:project project} {})))))
 
 ;; --- Logging in
 
