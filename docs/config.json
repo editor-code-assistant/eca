@@ -821,7 +821,8 @@
             "openai-responses",
             "openai-chat",
             "anthropic",
-            "bedrock"
+            "bedrock",
+            "antigravity"
           ]
         },
         "inherit": {
@@ -1037,6 +1038,26 @@
           "markdownDescription": "Prompt cache retention for Anthropic. `short` uses 5-min TTL (default), `long` uses 1-hour TTL at higher write cost. Only applies when hitting the direct Anthropic API.",
           "enum": ["short", "long"],
           "default": "short"
+        },
+        "antigravityClient": {
+          "type": "object",
+          "description": "For the antigravity provider: the Antigravity release ECA presents itself as to Google's Cloud Code (its User-Agent), which only serves the newer models to recent releases. Raise it when Antigravity updates and new models don't show up.",
+          "markdownDescription": "For the `antigravity` provider: the Antigravity release ECA presents itself as to Google's Cloud Code (its `User-Agent`), which only serves the newer models to recent releases. Raise it when Antigravity updates and new models don't show up.",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string",
+              "description": "The Antigravity release, e.g. 2.24.0.",
+              "markdownDescription": "The Antigravity release, e.g. `2.24.0`.",
+              "default": "2.24.0"
+            },
+            "build": {
+              "type": ["string", "integer"],
+              "description": "The release's build number (the User-Agent's cl=).",
+              "markdownDescription": "The release's build number (the `User-Agent`'s `cl=`).",
+              "default": "1000335682"
+            }
+          }
         },
         "transcription": {
           "type": "object",

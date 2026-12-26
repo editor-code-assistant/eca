@@ -422,7 +422,7 @@
    provider's `:models-override-fn`, of `:provider-base` (see
    `config/provider-base`) when present so inheriting providers get their
    parent's override. It gets this ctx (`:api-url`, `:auth-type`, `:api-key`,
-   `:extra-headers`...) and returns a map of model-id -> model-config in the
+   `:provider-auth`, `:extra-headers`...) and returns a map of model-id -> model-config in the
    same shape users put under `:providers <p> :models` (e.g. `{\"gpt-5.5\"
    {:limit {:context 272000}}}`), letting the generic catalog code apply them
    through the existing override path, nil to fall back to the generic native

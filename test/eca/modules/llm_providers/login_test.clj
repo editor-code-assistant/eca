@@ -126,6 +126,14 @@
       (is (string/includes? (last @msg-log) "- anthropic-work\n"))
       (is (not (string/includes? (last @msg-log) "nubank-anthropic"))))
 
+    (testing "picking a provider keeps its current login as :previous-auth for its steps"
+      (swap! db* assoc-in [:auth "anthropic-work"] {:type :auth/oauth :api-key "k"})
+      (with-redefs [login/run-login-step! (fn [_])]
+        (login/login-step (assoc ctx :step :login/start :input "anthropic-work")))
+      (is (= {:step :login/start :previous-auth {:type :auth/oauth :api-key "k"}}
+             (get-in @db* [:auth "anthropic-work"])))
+      (swap! db* assoc-in [:auth "anthropic-work"] {}))
+
     (testing "logging in runs the parent's steps but keeps auth under the inheriting provider"
       (login/login-step (assoc ctx :step :login/start :input "anthropic-work"))
       (is (= "anthropic-work" (get-in @db* [:chats 0 :login-provider])))
@@ -315,7 +323,7 @@
   (testing "/login offers the providers the active modules declare a login for"
     (let [{:keys [texts]} (ask-login! [""])]
       (is (= (str "Inform the provider:\n\n"
-                  "- anthropic\n- azure\n- bedrock\n- deepseek\n- github-copilot\n- google\n- litellm\n"
+                  "- anthropic\n- antigravity\n- azure\n- bedrock\n- deepseek\n- github-copilot\n- google\n- litellm\n"
                   "- lmstudio\n- mistral\n- moonshot\n- openai\n- openrouter\n- z-ai\n\n\n"
                   "For other providers, configure manually in your ECA config.")
              (last texts)))))
