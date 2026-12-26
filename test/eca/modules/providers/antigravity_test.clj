@@ -339,7 +339,9 @@
                                                                       :provider-auth {:project-id "p"}
                                                                       :provider-config {:antigravityClient {:version "3.0.0"}}}))
                              (callbacks (atom [])))
-        (is (match? [{:headers {"User-Agent" #"^antigravity/hub/3\.0\.0 "}}] @requests*))))))
+        ;; every request, whatever lookups (e.g. loadCodeAssist) come before the chat's
+        (is (match? (m/embeds [{:url #"streamGenerateContent"}]) @requests*))
+        (is (match? (m/seq-of {:headers {"User-Agent" #"^antigravity/hub/3\.0\.0 "}}) @requests*))))))
 
 (def ^:private live-models
   "A fetchAvailableModels response shaped as Cloud Code's."
