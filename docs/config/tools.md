@@ -259,6 +259,25 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
     Signs in via OAuth with a free account. To use an [API key](https://equibles.com/dashboard/apikeys) instead, drop `?auth=oauth` and add an `Authorization: Bearer ${env:EQUIBLES_API_KEY}` header. [Docs](https://equibles.com/docs/mcp/tools).
 
+=== "Flatkey"
+
+    [Flatkey](https://flatkey.ai/mcp?utm_source=eca&utm_medium=docs&utm_campaign=own_eca): image and video generation with models such as Seedream, Seedance, Kling and Wan, for example a product image or a short clip for the page you're building.
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "mcpServers": {
+        "flatkey": {
+          "url": "https://console.flatkey.ai/mcp",
+          "headers": {
+            "Authorization": "Bearer ${env:FLATKEY_API_KEY}"
+          }
+        }
+      }
+    }
+    ```
+
+    Get a key at [console.flatkey.ai/keys](https://console.flatkey.ai/keys). Images and videos are paid from your balance, so keep approval prompts on. You can also give the key its own spending limit there. A video takes a few minutes; `get_video` returns its link. [Docs](https://docs.flatkey.ai/guides/flatkey-mcp).
+
 === "FXMacroData"
 
     [FXMacroData](https://fxmacrodata.com): macroeconomic releases, central bank rates, release calendars and FX rates for 22 currencies.
