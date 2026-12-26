@@ -721,9 +721,11 @@
         ;; `oauth/start-oauth-server!`): the earlier one stops watching, and
         ;; its login to give back is this one's
         previous-attempt (get (first (swap-vals! current-logins* dissoc provider)) provider)
-        previous-auth (if (and previous-attempt (waiting? current))
-                        (:previous-auth previous-attempt)
-                        (when (:api-key current) current))
+        ;; /login keeps the login it replaces in `:previous-auth`
+        previous-auth (cond
+                        (and previous-attempt (waiting? current)) (:previous-auth previous-attempt)
+                        (:api-key current) current
+                        :else (:previous-auth current))
         finish! (fn [] (when (compare-and-set! finished* false true)
                          (remove-watch db* watch-key)
                          true))

@@ -126,6 +126,14 @@
       (is (string/includes? (last @msg-log) "- anthropic-work\n"))
       (is (not (string/includes? (last @msg-log) "nubank-anthropic"))))
 
+    (testing "picking a provider keeps its current login as :previous-auth for its steps"
+      (swap! db* assoc-in [:auth "anthropic-work"] {:type :auth/oauth :api-key "k"})
+      (with-redefs [login/run-login-step! (fn [_])]
+        (login/login-step (assoc ctx :step :login/start :input "anthropic-work")))
+      (is (= {:step :login/start :previous-auth {:type :auth/oauth :api-key "k"}}
+             (get-in @db* [:auth "anthropic-work"])))
+      (swap! db* assoc-in [:auth "anthropic-work"] {}))
+
     (testing "logging in runs the parent's steps but keeps auth under the inheriting provider"
       (login/login-step (assoc ctx :step :login/start :input "anthropic-work"))
       (is (= "anthropic-work" (get-in @db* [:chats 0 :login-provider])))

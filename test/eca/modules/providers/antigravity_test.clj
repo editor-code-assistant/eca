@@ -934,8 +934,19 @@
             (is (= ["access_denied"] @failures*))
             (is (= good-login (get-in @db* [:auth "antigravity"])))
             (finally (oauth/stop-oauth-server! port)))))
-      (testing "a chat /login that fails leaves the login mode"
-        (let [db* (atom {:auth {"antigravity" good-login} :chats {"c" {:status :login}}})
+      (testing "a chat /login that is cancelled gives back the login /login kept as :previous-auth"
+        (let [db* (atom {:auth {"antigravity" {:step :login/start :previous-auth good-login}}})]
+          (#'m.antigravity/start-step {:db* db* :chat-id "c" :provider "antigravity" :config {}
+                                       :send-msg! (fn [_]) :login-done! (fn [])})
+          (try
+            (is (= {:step :login/waiting-browser} (get-in @db* [:auth "antigravity"])))
+            ;; what /login's cancel does
+            (swap! db* assoc-in [:auth "antigravity"] {})
+            (is (= good-login (get-in @db* [:auth "antigravity"])))
+            (finally (oauth/stop-oauth-server! port)))))
+      (testing "a chat /login that fails leaves the login mode and gives back the earlier login"
+        (let [db* (atom {:auth {"antigravity" {:step :login/start :previous-auth good-login}}
+                         :chats {"c" {:status :login}}})
               msgs* (atom [])
               statuses* (atom [])]
           (with-redefs [messenger/chat-status-changed (fn [_ status] (swap! statuses* conj status))]
