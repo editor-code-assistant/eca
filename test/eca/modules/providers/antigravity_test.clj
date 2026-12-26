@@ -2,7 +2,7 @@
   (:require
    [cheshire.core :as json]
    [clojure.string :as string]
-   [clojure.test :refer [deftest is testing]]
+   [clojure.test :refer [deftest is testing use-fixtures]]
    [eca.config :as config]
    [eca.messenger :as messenger]
    [eca.modules.providers.antigravity :as m.antigravity]
@@ -11,6 +11,12 @@
    [matcher-combinators.matchers :as m]
    [matcher-combinators.test :refer [match?]]
    [ring.util.codec :as ring.util]))
+
+(use-fixtures :each (fn [f]
+                      ;; the process-wide project lookups would make tests depend on their order
+                      (reset! @#'m.antigravity/project-lookups* {})
+                      (f)
+                      (reset! @#'m.antigravity/project-lookups* {})))
 
 (defn ^:private sse
   "A streamed Cloud Code response: each event wrapped in `response`."
@@ -552,6 +558,17 @@
         (is (= {} (#'m.antigravity/account-project! test-endpoint "tok" {:onboard? false})))
         (is (= ["loadCodeAssist"] (map first @calls*)))))))
 
+(deftest save-login-test
+  (testing "a login whose project lookup fails is still saved, without a project"
+    (with-cloud-code
+      {"loadCodeAssist" {:status 503 :body {:error {:status "UNAVAILABLE"}}}}
+      (fn [calls*]
+        (let [db* (atom {:auth {"antigravity" {:step :login/waiting-browser}}})]
+          (#'m.antigravity/save-login! "antigravity" db* {} {:access-token "a" :refresh-token "r" :expires-at 1})
+          (is (= {:step :login/done :type :auth/oauth :api-key "a" :refresh-token "r" :expires-at 1}
+                 (get-in @db* [:auth "antigravity"])))
+          (is (= ["loadCodeAssist"] (map first @calls*))))))))
+
 (deftest auth-project-id-test
   (reset! @#'m.antigravity/project-lookups* {})
   (testing "a login's project goes as it is, with no lookup"
@@ -566,15 +583,17 @@
         (is (= "looked-up" (#'m.antigravity/auth-project-id "antigravity" test-endpoint {:api-key "tok"})))
         (is (= "looked-up" (#'m.antigravity/auth-project-id "antigravity" test-endpoint {:api-key "tok"})))
         (is (= ["loadCodeAssist"] (map first @calls*))))))
-  (testing "a failed lookup leaves it without one, and isn't retried on every request"
+  (testing "a failed lookup leaves it without one, and isn't retried on every request, only after a while"
     (reset! @#'m.antigravity/project-lookups* {})
     (with-cloud-code
       {"loadCodeAssist" {:status 500 :body {}}}
       (fn [calls*]
         (is (nil? (#'m.antigravity/auth-project-id "other" test-endpoint {:api-key "tok"})))
         (is (nil? (#'m.antigravity/auth-project-id "other" test-endpoint {:api-key "tok"})))
-        (is (= ["loadCodeAssist"] (map first @calls*))))))
-  (reset! @#'m.antigravity/project-lookups* {}))
+        (is (= ["loadCodeAssist"] (map first @calls*)))
+        (with-redefs [m.antigravity/project-lookup-retry-ms -1]
+          (is (nil? (#'m.antigravity/auth-project-id "other" test-endpoint {:api-key "tok"})))
+          (is (= ["loadCodeAssist" "loadCodeAssist"] (map first @calls*))))))))
 
 (deftest renew-token-step-test
   (doseq [[label auth] [["with a project" {:project-id "p"}]
@@ -703,6 +722,29 @@
         (m.antigravity/chat! base-opts (callbacks events*))
         (is (match? [[:error {:status 403 :message "Antigravity response status 403: PERMISSION_DENIED: denied"}]]
                     @events*)))))
+  (testing "the error data ECA logs keeps only the error fields retries read, not what the body echoes"
+    (with-redefs [http/post (fn [_ _] {:status 429
+                                       :body (java.io.ByteArrayInputStream.
+                                              (.getBytes (json/generate-string
+                                                          {:error {:code 429 :status "RESOURCE_EXHAUSTED" :message "slow"
+                                                                   :details [{"@type" "type.googleapis.com/google.rpc.RetryInfo" :retryDelay "2s"}
+                                                                             {"@type" "x.DebugInfo" :debug "Authorization: Bearer ya29.FAKELEAK"}]}})))})]
+      (let [events* (atom [])]
+        (m.antigravity/chat! base-opts (callbacks events*))
+        (let [[[_ error]] @events*]
+          (is (not (string/includes? (pr-str error) "FAKELEAK")))
+          (is (some? (#'m.antigravity/retry-after-ms {:error-data error})))
+          (is (match? {:code "RESOURCE_EXHAUSTED" :message "Antigravity RESOURCE_EXHAUSTED: slow"}
+                      (#'m.antigravity/enrich-error {:error-data error})))))))
+  (testing "nor a stream error event's"
+    (with-redefs [http/post (fn [_ _]
+                              {:status 200
+                               :body (java.io.ByteArrayInputStream.
+                                      (.getBytes "data: {\"error\":{\"code\":500,\"message\":\"boom\",\"details\":[{\"debug\":\"ya29.FAKELEAK\"}]}}\n\n"))})]
+      (let [events* (atom [])]
+        (m.antigravity/chat! base-opts (callbacks events*))
+        (is (match? [[:error {:status 500 :message #"boom"}]] @events*))
+        (is (not (string/includes? (pr-str @events*) "FAKELEAK"))))))
   (testing "nor an HTML page's"
     (with-redefs [http/post (fn [_ _] {:status 404
                                        :body (java.io.ByteArrayInputStream. (.getBytes "<html><body>Not Found</body></html>"))})]

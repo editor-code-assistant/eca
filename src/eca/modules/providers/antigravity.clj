@@ -249,7 +249,7 @@
   "Whether `url` is an https one of a googleapis.com host: the only ones the
    login's Google token (cloud-platform scope) may go to."
   [url]
-  (let [uri (try (java.net.URI. (str url)) (catch Exception _ nil))
+  (let [^java.net.URI uri (try (java.net.URI. (str url)) (catch Exception _ nil))
         host (some-> uri .getHost string/lower-case)]
     (boolean (and uri
                   (= "https" (some-> (.getScheme uri) string/lower-case))
@@ -366,28 +366,40 @@
                 :paid-tier (get-in loaded [:paidTier :id]))))
 
 (defonce ^:private project-lookups*
-  ;; provider → a delay of the project loadCodeAssist gives, nil if none: a
-  ;; login without a project looks it up once per process, outside the
-  ;; token renewal's cross-process lock
+  ;; provider → a delay of `{:project-id}` as loadCodeAssist gives it, with
+  ;; `:failed-at` (epoch ms) when it failed: a login without a project looks
+  ;; it up once per process, outside the token renewal's cross-process lock
   (atom {}))
+
+(def ^:private project-lookup-retry-ms
+  "How long a failed project lookup stands before a request tries again."
+  (* 5 60 1000))
 
 (defn ^:private auth-project-id
   "The project of `provider-auth`: the one its login got, else the one
    loadCodeAssist gives now, looked up once per process (no onboarding: the
-   login did that), nil if none."
+   login did that), again `project-lookup-retry-ms` after a failure; nil if
+   none."
   [provider endpoint {:keys [project-id api-key]}]
   (or project-id
       (when api-key
         (let [provider (or provider "antigravity")
               lookup (delay
                        (try
-                         (:project-id (account-project! endpoint api-key {:onboard? false}))
+                         (select-keys (account-project! endpoint api-key {:onboard? false}) [:project-id])
                          (catch Exception e
                            (logger/warn logger-tag "Could not look up the account's project, using Antigravity's fallback one:"
                                         (ex-message e))
-                           nil)))]
-          @(get (swap! project-lookups* #(if (contains? % provider) % (assoc % provider lookup)))
-                provider)))))
+                           {:failed-at (System/currentTimeMillis)})))
+              stale? (fn [entry]
+                       (and (realized? entry)
+                            (when-let [failed-at (:failed-at @entry)]
+                              (> (- (System/currentTimeMillis) failed-at) (long project-lookup-retry-ms)))))]
+          (:project-id @(get (swap! project-lookups* #(let [entry (get % provider)]
+                                                        (if (and entry (not (stale? entry)))
+                                                          %
+                                                          (assoc % provider lookup))))
+                             provider))))))
 
 (defn ^:private fetch-available-models!
   "The account's models (Cloud Code's fetchAvailableModels), with their
@@ -1090,14 +1102,30 @@
                      "Accept" (when stream? "text/event-stream"))
          extra-headers))
 
+(defn ^:private safe-error-body
+  "A Cloud Code error body as error data's `:body`, which ECA logs: only its
+   error's code, status, message and details' types, reasons and retry
+   delays (what `enrich-error` and `retry-after-ms` read), nil when it has
+   no error. Never the rest, which may echo credentials."
+  [body]
+  (let [parsed (parse-json body)
+        error (:error (if (sequential? parsed) (first parsed) parsed))]
+    (when (map? error)
+      (json/generate-string
+       {:error (assoc-some (select-keys error [:code :status :message])
+                           :details (not-empty
+                                     (vec (for [detail (:details error)
+                                                :when (map? detail)]
+                                            (select-keys detail [(keyword "@type") :reason :domain :retryDelay])))))}))))
+
 (defn ^:private stream-error
   "The error a streamed event carries, Cloud Code reporting a failure after
    the 200 status, as error data."
   [data]
   (let [data (if (sequential? data) (first data) data)]
-    (when-let [{:keys [code message status] :as error} (and (map? data) (:error data))]
-      (cond-> {:message (str "Antigravity " (or status "error") ": " (or message (pr-str error)))
-               :body (json/generate-string data)}
+    (when-let [{:keys [code message status]} (and (map? data) (:error data))]
+      (cond-> {:message (str "Antigravity " (or status "error") ": " (or message "no message"))
+               :body (safe-error-body data)}
         (int? code) (assoc :status code)))))
 
 (defn ^:private base-request!
@@ -1126,10 +1154,10 @@
           (let [body-str (if stream? (slurp body) body)
                 summary (error-summary body-str)]
             (logger/warn logger-tag (format "Unexpected response status: %s, %s" status summary))
-            (on-error {:message (format "Antigravity response status %s: %s" status summary)
-                       :status status
-                       :body body-str
-                       :headers resp-headers}))
+            (on-error (assoc-some {:message (format "Antigravity response status %s: %s" status summary)
+                                   :status status
+                                   :headers resp-headers}
+                                  :body (safe-error-body body-str))))
           (if-not stream?
             (let [parsed (parse-json body)]
               (llm-util/log-response logger-tag rid "response" parsed)
