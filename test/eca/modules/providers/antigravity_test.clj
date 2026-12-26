@@ -152,19 +152,42 @@
                   {:role "tool_call_output" :content {:id "1" :full-name "a" :output {:contents []}}}
                   {:role "tool_call" :content {:id "2" :full-name "b" :arguments {}}}
                   {:role "tool_call_output" :content {:id "2" :full-name "b" :output {:contents []}}}]
-                 false "gemini-4-neon-xhigh"))))
-  (testing "a Gemini 3+ call without a signature gets the skip sentinel"
+                 false true))))
+  (testing "a call without a signature gets the skip sentinel when the model takes it"
     (is (match? [{:role "model" :parts [{:thoughtSignature "skip_thought_signature_validator"}]}]
                 (#'m.antigravity/->contents
                  [{:role "tool_call" :content {:id "1" :full-name "a" :arguments {}}}]
-                 false "gemini-3-flash"))))
+                 false true)))
+    (is (match? [{:role "model" :parts [(m/equals {:functionCall map?})]}]
+                (#'m.antigravity/->contents
+                 [{:role "tool_call" :content {:id "1" :full-name "a" :arguments {}}}]
+                 false false))))
   (testing "reasoning and other APIs' entries are dropped"
     (is (= [{:role "user" :parts [{:text "q"}]}]
            (#'m.antigravity/->contents
             [{:role "user" :content "q"}
              {:role "reason" :content {:text "hmm"}}
              {:role "tool_call" :content {:id "1" :full-name "a" :api :anthropic}}]
-            false "gemini-3-flash")))))
+            false true)))))
+
+(deftest thought-signature-sentinel-test
+  (testing "from who serves the model, as fetchAvailableModels tells"
+    (is (true? (#'m.antigravity/thought-signature-sentinel?
+                "gemini-4-neon-high" {:model-provider "MODEL_PROVIDER_GOOGLE"
+                                      :api-provider "API_PROVIDER_GOOGLE_GEMINI"
+                                      :thinking? true})))
+    (is (false? (#'m.antigravity/thought-signature-sentinel?
+                 "claude-opus-5-5-high" {:model-provider "MODEL_PROVIDER_ANTHROPIC"
+                                         :api-provider "API_PROVIDER_ANTHROPIC_VERTEX"
+                                         :thinking? true})))
+    (testing "a Gemini model that doesn't think takes none, whatever its name"
+      (is (false? (#'m.antigravity/thought-signature-sentinel?
+                   "gemini-3.1-flash-image" {:model-provider "MODEL_PROVIDER_GOOGLE"})))))
+  (testing "from the model's name when fetchAvailableModels told nothing"
+    (is (true? (#'m.antigravity/thought-signature-sentinel? "gemini-3-flash" nil)))
+    (is (true? (#'m.antigravity/thought-signature-sentinel? "gemini-10-pro" {})))
+    (is (false? (#'m.antigravity/thought-signature-sentinel? "gemini-2.5-flash" nil)))
+    (is (false? (#'m.antigravity/thought-signature-sentinel? "claude-opus-5-5-high" nil)))))
 
 (deftest clean-schema-test
   (is (= {:type "object"
@@ -206,17 +229,188 @@
               (#'m.antigravity/request-opts {} {:auth-type :auth/oauth :api-key "tok"
                                                 :provider-auth {:project-id "p"}}))))
 
+(def ^:private request-base
+  "What ECA gives `request-opts` besides the model and login."
+  {:api-url "https://cloudcode.test"
+   :user-messages [{:role "user" :content [{:type :text :text "Hi"}]}]
+   :past-messages []
+   :cancelled? (constantly false)})
+
+(deftest request-opts-variant-model-test
+  (let [base {:auth-type :auth/oauth :api-key "tok" :model "gemini-4-neon"
+              :model-capabilities {:provider-data {:model-provider "MODEL_PROVIDER_GOOGLE" :thinking? true}}}]
+    (testing "a variant's model id replaces the model's, and stays out of the request body"
+      (is (match? {:model "gemini-4-neon-low"
+                   :extra-payload {:generationConfig {:temperature 0.2}}
+                   :provider-data {:model-provider "MODEL_PROVIDER_GOOGLE"}}
+                  (#'m.antigravity/request-opts {} (assoc base :extra-payload {:model "gemini-4-neon-low"
+                                                                               :generationConfig {:temperature 0.2}})))))
+    (testing "without a variant, the model as it is"
+      (is (match? {:model "gemini-4-neon" :extra-payload nil}
+                  (#'m.antigravity/request-opts {} base)))
+      (is (match? {:model "gemini-4-neon" :extra-payload nil}
+                  (#'m.antigravity/request-opts {} (assoc base :extra-payload {:model ""})))))
+    (testing "the variant's model id goes in the envelope"
+      (with-responses
+        [[{:candidates [{:content {:role "model" :parts [{:text "ok"}]} :finishReason "STOP"}]}]]
+        (fn [requests*]
+          (let [events* (atom [])]
+            (m.antigravity/chat! (#'m.antigravity/request-opts {} (merge base request-base
+                                                                         {:extra-payload {:model "gemini-4-neon-low"}}))
+                                 (callbacks events*))
+            (is (match? [{:body {:model "gemini-4-neon-low"
+                                 :request {:contents [{:role "user" :parts [{:text "Hi"}]}]}}}]
+                        @requests*))
+            (is (not (contains? (get-in (first @requests*) [:body :request]) :model)))))))))
+
+(deftest thinking-config-test
+  (testing "a Claude model gets no budget: its model id is its level, which Cloud Code applies"
+    (with-responses
+      [[{:candidates [{:content {:role "model" :parts [{:text "ok"}]} :finishReason "STOP"}]}]]
+      (fn [requests*]
+        (m.antigravity/chat! (assoc base-opts :model "claude-opus-5-5-low") (callbacks (atom [])))
+        (is (= {:includeThoughts true}
+               (get-in (first @requests*) [:body :request :generationConfig :thinkingConfig])))))))
+
+(deftest user-agent-test
+  (testing "the OS and architecture as Antigravity names them"
+    (is (= "linux" (#'m.antigravity/os-type "Linux")))
+    (is (= "darwin" (#'m.antigravity/os-type "Mac OS X")))
+    (is (= "windows" (#'m.antigravity/os-type "Windows 11")))
+    (is (= "freebsd" (#'m.antigravity/os-type "FreeBSD")))
+    (is (= "amd64" (#'m.antigravity/arch "amd64")))
+    (is (= "amd64" (#'m.antigravity/arch "x86_64")))
+    (is (= "arm64" (#'m.antigravity/arch "aarch64")))
+    (is (= "arm64" (#'m.antigravity/arch "arm64"))))
+  (testing "the JVM's OS and architecture, and the default release"
+    (is (re-matches #"antigravity/hub/2\.24\.0 \(aidev_client; os_type=(linux|darwin|windows|[a-z0-9-]+); arch=[a-z0-9-]+; cl=1000335682\)"
+                    (#'m.antigravity/user-agent nil)))
+    (is (string/includes? (#'m.antigravity/user-agent nil)
+                          (str "os_type=" (#'m.antigravity/os-type (System/getProperty "os.name"))
+                               "; arch=" (#'m.antigravity/arch (System/getProperty "os.arch"))))))
+  (testing "the release and build the provider's config says"
+    (is (re-matches #"antigravity/hub/2\.30\.1 \(.*; cl=1000999999\)"
+                    (#'m.antigravity/user-agent {:antigravityClient {:version "2.30.1" :build 1000999999}})))
+    (is (re-matches #"antigravity/hub/2\.30\.1 \(.*; cl=1000335682\)"
+                    (#'m.antigravity/user-agent {:antigravityClient {:version "2.30.1" :build " "}}))))
+  (testing "requests carry it"
+    (with-responses
+      [[{:candidates [{:content {:role "model" :parts [{:text "ok"}]} :finishReason "STOP"}]}]]
+      (fn [requests*]
+        (m.antigravity/chat! (#'m.antigravity/request-opts {} (merge request-base
+                                                                     {:auth-type :auth/oauth :api-key "tok" :model "m"
+                                                                      :provider-config {:antigravityClient {:version "3.0.0"}}}))
+                             (callbacks (atom [])))
+        (is (match? [{:headers {"User-Agent" #"^antigravity/hub/3\.0\.0 "}}] @requests*))))))
+
+(def ^:private live-models
+  "A fetchAvailableModels response shaped as Cloud Code's."
+  {:models {:gemini-4-neon-low {:displayName "Gemini Neon (Low)" :maxTokens 1048576 :maxOutputTokens 262144
+                                :supportsImages true :supportsThinking true :thinkingLevel 1
+                                :modelProvider "MODEL_PROVIDER_GOOGLE" :apiProvider "API_PROVIDER_GOOGLE_GEMINI"}
+            :gemini-4-neon-high {:displayName "Gemini Neon (High)" :maxTokens 1048576 :maxOutputTokens 262144
+                                 :supportsImages true :supportsThinking true :thinkingLevel 3
+                                 :modelProvider "MODEL_PROVIDER_GOOGLE" :apiProvider "API_PROVIDER_GOOGLE_GEMINI"}
+            :gemini-4-neon-xhigh {:displayName "Gemini Neon (XHigh)" :maxTokens 1048576 :maxOutputTokens 262144
+                                  :supportsImages true :supportsThinking true :thinkingLevel 100
+                                  :modelProvider "MODEL_PROVIDER_GOOGLE" :apiProvider "API_PROVIDER_GOOGLE_GEMINI"}
+            :claude-opus-5-5-low {:displayName "Claude Opus 5.5 (Low)" :maxTokens 1000000 :maxOutputTokens 128000
+                                  :supportsImages true :supportsThinking true :thinkingLevel 1
+                                  :modelProvider "MODEL_PROVIDER_ANTHROPIC" :apiProvider "API_PROVIDER_ANTHROPIC_VERTEX"}
+            :claude-opus-5-5-medium {:displayName "Claude Opus 5.5 (Medium)" :maxTokens 1000000 :maxOutputTokens 128000
+                                     :supportsImages true :supportsThinking true :thinkingLevel 2
+                                     :modelProvider "MODEL_PROVIDER_ANTHROPIC" :apiProvider "API_PROVIDER_ANTHROPIC_VERTEX"}
+            :gemini-3.5-flash-lite {:displayName "Gemini 3.5 Flash Lite" :maxTokens 1048576 :maxOutputTokens 65535
+                                    :supportsImages true :supportsThinking true
+                                    :modelProvider "MODEL_PROVIDER_GOOGLE" :apiProvider "API_PROVIDER_GOOGLE_GEMINI"}
+            :gemini-nano-banana-3 {:displayName "Nano Banana 3" :maxTokens 65536 :maxOutputTokens 65536}
+            :gemini-3.1-flash-image {:displayName "Gemini 3.1 Flash Image"}
+            :chat_internal {:maxTokens 1}
+            :gemini-old {:displayName "Old" :disabled true}}
+   :defaultAgentModelId "gemini-4-neon-high"
+   :imageGenerationModelIds ["gemini-nano-banana-3" "gemini-3.1-flash-image"]
+   :agentModelSorts [{:groups [{:modelIds ["gemini-4-neon-high" "gemini-4-neon-xhigh" "gemini-4-neon-low"
+                                           "claude-opus-5-5-low" "claude-opus-5-5-medium"
+                                           "gemini-nano-banana-3" "gemini-3.1-flash-image"]}]}]
+   :tieredModelIds {:flashLite ["gemini-3.5-flash-lite"]}
+   :groupedModels {:gemini-4-neon {:supportedThinkingLevels [{:thinkingSuffix "low"} {:thinkingSuffix "medium"}
+                                                             {:thinkingSuffix "high"} {:thinkingSuffix "xhigh"}]}
+                   :claude-opus-5-5 {:supportedThinkingLevels [{:thinkingSuffix "low"} {:thinkingSuffix "medium"}
+                                                               {:thinkingSuffix "high"}]}
+                   :gemini-helium {:supportedThinkingLevels [{:thinkingSuffix "low"}]}}})
+
 (deftest parse-models-test
-  (is (= {"gemini-4-neon-xhigh" {:limit {:context 1048576 :output 65536}
-                                 :imageInput true
-                                 :discovered-reason? true}}
-         (#'m.antigravity/parse-models
-          {:models {:gemini-4-neon-xhigh {:displayName "Gemini 4 Neon" :maxTokens 1048576 :maxOutputTokens 65536
-                                          :supportsImages true :supportsThinking true}
-                    :gemini-3.1-flash-image {:displayName "Image"}
-                    :chat_internal {:maxTokens 1}
-                    :gemini-old {:displayName "Old" :disabled true}}
-           :agentModelSorts [{:groups [{:modelIds ["gemini-4-neon-xhigh" "gemini-3.1-flash-image"]}]}]}))))
+  (let [models (#'m.antigravity/parse-models live-models)]
+    (testing "the chat models: no image ones, disabled ones nor ones the picker doesn't list"
+      (is (= #{"gemini-4-neon" "claude-opus-5-5" "gemini-3.5-flash-lite"} (set (keys models)))))
+    (testing "a model's thinking levels are its variants, each sending its level's model id"
+      (is (= {:limit {:context 1048576 :output 262144}
+              :imageInput true
+              :discovered-reason? true
+              :discovered-provider-data {:model-provider "MODEL_PROVIDER_GOOGLE"
+                                         :api-provider "API_PROVIDER_GOOGLE_GEMINI"
+                                         :thinking? true
+                                         :default? true}
+              :discovered-variants {"default" {:model "gemini-4-neon-high"}
+                                    "low" {:model "gemini-4-neon-low"}
+                                    "high" {:model "gemini-4-neon-high"}
+                                    "xhigh" {:model "gemini-4-neon-xhigh"}}}
+             (get models "gemini-4-neon"))))
+    (testing "the default variant takes the default model's level, else the highest the model has"
+      (is (match? {:limit {:context 1000000 :output 128000}
+                   :discovered-provider-data (m/equals {:model-provider "MODEL_PROVIDER_ANTHROPIC"
+                                                        :api-provider "API_PROVIDER_ANTHROPIC_VERTEX"
+                                                        :thinking? true})
+                   :discovered-variants {"default" {:model "claude-opus-5-5-medium"}
+                                         "low" {:model "claude-opus-5-5-low"}
+                                         "medium" {:model "claude-opus-5-5-medium"}}}
+                  (get models "claude-opus-5-5"))))
+    (testing "a model offered at one level only is a plain model"
+      (is (match? {:limit {:output 65535} :discovered-variants m/absent}
+                  (get models "gemini-3.5-flash-lite")))))
+  (testing "image models by name when fetchAvailableModels doesn't list them"
+    (is (= #{"gemini-4-neon-xhigh"}
+           (set (keys (#'m.antigravity/parse-models
+                       {:models {:gemini-4-neon-xhigh {:displayName "Gemini 4 Neon" :maxTokens 1048576}
+                                 :gemini-3.1-flash-image {:displayName "Image"}}
+                        :agentModelSorts [{:groups [{:modelIds ["gemini-4-neon-xhigh" "gemini-3.1-flash-image"]}]}]}))))))
+  (testing "an image model listed as a chat one when imageGenerationModelIds leaves it out"
+    (is (contains? (#'m.antigravity/parse-models
+                    {:models {:gemini-imagery {:displayName "Imagery"}}
+                     :imageGenerationModelIds []})
+                   "gemini-imagery"))))
+
+(deftest default-model-test
+  (let [db (fn [models] {:auth {"antigravity" {:type :auth/oauth}}
+                         :models (merge {"anthropic/claude-sonnet-5-5" {}} models)})]
+    (testing "the account's default model"
+      (is (= "antigravity/gemini-4-neon"
+             (#'m.antigravity/default-model
+              {:db (db {"antigravity/gemini-3.5-flash-lite" {}
+                        "antigravity/claude-opus-5-5" {}
+                        "antigravity/gemini-4-neon" {:provider-data {:default? true}}})}))))
+    (testing "until the account's models come, the fallback one"
+      (is (= "antigravity/gemini-4-neon"
+             (#'m.antigravity/default-model
+              {:db (db {"antigravity/gemini-4-carbon" {} "antigravity/gemini-4-neon" {}})}))))
+    (testing "else the first Gemini one"
+      (is (= "antigravity/gemini-3.5-flash-lite"
+             (#'m.antigravity/default-model
+              {:db (db {"antigravity/claude-opus-5-5" {} "antigravity/gemini-3.5-flash-lite" {}})}))))
+    (testing "none without a login"
+      (is (nil? (#'m.antigravity/default-model {:db {:models {"antigravity/gemini-4-neon" {}}}}))))))
+
+(deftest fallback-models-test
+  (let [models (get-in m.antigravity/module [:config-defaults :providers "antigravity" :models])]
+    (testing "the live output limit"
+      (is (every? #(= {:context 1048576 :output 262144} (:limit %)) (vals models))))
+    (testing "each level a variant, the default one high"
+      (is (= {"default" {:model "gemini-4-neon-high"}
+              "low" {:model "gemini-4-neon-low"}
+              "medium" {:model "gemini-4-neon-medium"}
+              "high" {:model "gemini-4-neon-high"}
+              "xhigh" {:model "gemini-4-neon-xhigh"}}
+             (get-in models ["gemini-4-neon" :variants]))))))
 
 (deftest quota-windows-test
   (testing "a window per bucket of each group, named as Cloud Code names them"
@@ -312,9 +506,13 @@
                                                               :allowedTiers [{:id "legacy-tier"} {:id "standard-tier" :isDefault true}]}
                                             "onboardUser" {:done true :response {:cloudaicompanionProject {:id "proj-1"}}}))}))]
         (is (= {:project-id "proj-1" :tier "free-tier" :paid-tier "g1-ultra-tier"}
-               (#'m.antigravity/account-project! "https://cloudcode.test" "tok")))
+               (#'m.antigravity/account-project! "antigravity"
+                                                 {:providers {"antigravity" {:url "https://cloudcode.test"
+                                                                             :antigravityClient {:version "9.9.9"}}}}
+                                                 "tok")))
         (is (match? [["loadCodeAssist" {:metadata {:ideType "ANTIGRAVITY"}}]
-                     ["onboardUser" {:tier_id "standard-tier" :metadata {:ide_type "ANTIGRAVITY"}}]]
+                     ["onboardUser" {:tier_id "standard-tier" :metadata {:ide_type "ANTIGRAVITY"
+                                                                         :ide_version "9.9.9"}}]]
                     @calls*))))))
 
 (defn ^:private oauth-callback!

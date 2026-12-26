@@ -59,17 +59,63 @@
   "Antigravity's Cloud Code host, the one consumer Antigravity requests use."
   "https://daily-cloudcode-pa.googleapis.com")
 
-(def ^:private hub-version
-  "The Antigravity release ECA presents itself as: Cloud Code only serves the
-   newer models to recent ones."
+(defn ^:private slug [s]
+  (some-> (shared/not-blank s)
+          string/lower-case
+          (string/replace #"[^a-z0-9]+" "-")
+          (string/replace #"^-|-$" "")
+          shared/not-blank))
+
+(def ^:private default-client-version
+  "The Antigravity release ECA presents itself as, unless the provider's
+   `antigravityClient.version` says otherwise: Cloud Code only serves the newer
+   models to recent ones."
   "2.24.0")
 
-(def ^:private user-agent
-  (str "antigravity/hub/" hub-version " (aidev_client; os_type=darwin; arch=arm64; cl=1000335682)"))
+(def ^:private default-client-build
+  "The build (`cl=`) of `default-client-version`, unless the provider's
+   `antigravityClient.build` says otherwise."
+  "1000335682")
 
-(def ^:private onboard-headers
+(defn ^:private os-type
+  "Antigravity's name for an OS, from the JVM's `os.name`."
+  [os-name]
+  (let [os (string/lower-case (str os-name))]
+    (cond
+      (string/includes? os "linux") "linux"
+      (or (string/includes? os "mac") (string/includes? os "darwin")) "darwin"
+      (string/includes? os "windows") "windows"
+      :else (or (slug os) "linux"))))
+
+(defn ^:private arch
+  "Antigravity's name for a CPU architecture, from the JVM's `os.arch`."
+  [os-arch]
+  (let [a (string/lower-case (str os-arch))]
+    (case a
+      ("amd64" "x86_64" "x64") "amd64"
+      ("aarch64" "arm64") "arm64"
+      (or (slug a) "amd64"))))
+
+(defn ^:private client-version
+  "The Antigravity release and build ECA presents itself as: the provider's
+   `antigravityClient` config, else the defaults."
+  [provider-config]
+  (let [{:keys [version build]} (:antigravityClient provider-config)]
+    {:version (or (shared/not-blank (some-> version str)) default-client-version)
+     :build (or (shared/not-blank (some-> build str)) default-client-build)}))
+
+(defn ^:private user-agent
+  "Antigravity's User-Agent, for the OS and architecture ECA runs on (read at
+   run time: the native image is built elsewhere)."
+  [provider-config]
+  (let [{:keys [version build]} (client-version provider-config)]
+    (format "antigravity/hub/%s (aidev_client; os_type=%s; arch=%s; cl=%s)"
+            version (os-type (System/getProperty "os.name")) (arch (System/getProperty "os.arch")) build)))
+
+(defn ^:private onboard-headers
   "The extra headers of Antigravity's onboardUser calls."
-  {"User-Agent" (str user-agent " google-api-nodejs-client/10.3.0")
+  [base-user-agent]
+  {"User-Agent" (str base-user-agent " google-api-nodejs-client/10.3.0")
    "X-Goog-Api-Client" "gl-node/22.21.1"})
 
 (def ^:private default-project-id
@@ -184,15 +230,23 @@
 (defn ^:private cloud-code-url [api-url method]
   (str (or (shared/normalize-api-url api-url) default-api-url) "/v1internal:" method))
 
+(defn ^:private endpoint
+  "Where and as whom Cloud Code calls go: the provider's URL (or Antigravity's)
+   and User-Agent."
+  [provider config]
+  (let [provider (or provider "antigravity")]
+    {:api-url (or (llm-util/provider-api-url provider config) default-api-url)
+     :user-agent (user-agent (get-in config [:providers provider]))}))
+
 (defn ^:private cloud-code-post!
-  "POSTs `body` to Cloud Code's `method` with `access-token`: the decoded
-   response, throwing on failure."
-  [api-url access-token method body & [extra-headers]]
+  "POSTs `body` to Cloud Code's `method` at `endpoint` (see `endpoint`) with
+   `access-token`: the decoded response, throwing on failure."
+  [{:keys [api-url] :as endpoint} access-token method body & [extra-headers]]
   (let [{:keys [status body]} (http/post
                                (cloud-code-url api-url method)
                                {:headers (merge {"Authorization" (str "Bearer " access-token)
                                                  "Content-Type" "application/json"
-                                                 "User-Agent" user-agent}
+                                                 "User-Agent" (or (:user-agent endpoint) (user-agent nil))}
                                                 extra-headers)
                                 :body (json/generate-string body)
                                 :throw-exceptions? false
@@ -227,14 +281,14 @@
 (defn ^:private onboard-user!
   "Onboards the account to `tier-id`, polling the operation until it's done:
    the project Cloud Code gave it, nil if none."
-  [api-url access-token tier-id]
+  [endpoint access-token tier-id ide-version]
   (loop [attempt 1]
-    (let [operation (cloud-code-post! api-url access-token "onboardUser"
+    (let [operation (cloud-code-post! endpoint access-token "onboardUser"
                                       {:tier_id tier-id
                                        :metadata {:ide_type "ANTIGRAVITY"
-                                                  :ide_version hub-version
+                                                  :ide_version ide-version
                                                   :ide_name "antigravity"}}
-                                      onboard-headers)]
+                                      (onboard-headers (:user-agent endpoint)))]
       (cond
         (:done operation) (project-id (get-in operation [:response :cloudaicompanionProject]))
         (< attempt onboard-attempts) (do (Thread/sleep (long onboard-poll-ms))
@@ -245,15 +299,17 @@
   "The account's Cloud Code project, onboarding it when it has none, and its
    tiers, e.g. `:paid-tier` `g1-ultra-tier` with an AI Ultra plan. Never
    throws: without a project, requests use Antigravity's fallback one."
-  [api-url access-token]
-  (let [loaded (try
-                 (cloud-code-post! api-url access-token "loadCodeAssist" {:metadata {:ideType "ANTIGRAVITY"}})
+  [provider config access-token]
+  (let [endpoint (endpoint provider config)
+        loaded (try
+                 (cloud-code-post! endpoint access-token "loadCodeAssist" {:metadata {:ideType "ANTIGRAVITY"}})
                  (catch Exception e
                    (logger/warn logger-tag "Could not load the account's project:" (ex-message e))
                    nil))
         project (or (project-id (:cloudaicompanionProject loaded))
                     (try
-                      (onboard-user! api-url access-token (onboard-tier-id loaded))
+                      (onboard-user! endpoint access-token (onboard-tier-id loaded)
+                                     (:version (client-version (get-in config [:providers provider]))))
                       (catch Exception e
                         (logger/warn logger-tag "Could not onboard the account:" (ex-message e))
                         nil)))]
@@ -265,19 +321,27 @@
 (defn ^:private fetch-available-models!
   "The account's models (Cloud Code's fetchAvailableModels), with their
    limits and quota."
-  [api-url access-token project]
-  (cloud-code-post! api-url access-token "fetchAvailableModels"
+  [endpoint access-token project]
+  (cloud-code-post! endpoint access-token "fetchAvailableModels"
                     (if project {:project project} {})))
+
+(defn ^:private image-model?
+  "Whether a model generates images: one of fetchAvailableModels'
+   `imageGenerationModelIds`, or, when it doesn't tell them, one named so."
+  [{:keys [imageGenerationModelIds] :as body} id]
+  (if (contains? body :imageGenerationModelIds)
+    (contains? (set imageGenerationModelIds) id)
+    (boolean (re-find #"(?i)image" id))))
 
 (defn ^:private chat-model?
   "Whether a model of fetchAvailableModels is one to chat with: not disabled,
    nor an image one, and among the ones Antigravity's model picker lists
    when it tells them."
-  [selectable [model-id entry]]
+  [body selectable [model-id entry]]
   (let [id (name model-id)]
     (and (map? entry)
          (not (:disabled entry))
-         (not (re-find #"(?i)image" id))
+         (not (image-model? body id))
          (if (seq selectable)
            (contains? selectable id)
            (some? (:displayName entry))))))
@@ -293,29 +357,99 @@
                   id)
                 (mapcat val tieredModelIds))))
 
+(defn ^:private model-config
+  "A fetchAvailableModels entry as a model config: its limits, image input,
+   thinking and who serves it (provider data, see `thought-signature-sentinel?`)."
+  [{:keys [maxTokens maxOutputTokens supportsImages supportsThinking modelProvider apiProvider]}]
+  (assoc-some {}
+              :limit (not-empty (assoc-some {}
+                                            :context (when (pos-int? maxTokens) maxTokens)
+                                            :output (when (pos-int? maxOutputTokens) maxOutputTokens)))
+              :imageInput (when (some? supportsImages) (boolean supportsImages))
+              :discovered-reason? (when (some? supportsThinking) (boolean supportsThinking))
+              :discovered-provider-data (not-empty
+                                         (assoc-some {}
+                                                     :model-provider (shared/not-blank modelProvider)
+                                                     :api-provider (shared/not-blank apiProvider)
+                                                     :thinking? (when (some? supportsThinking) (boolean supportsThinking))))))
+
+(def ^:private fallback-thinking-level
+  "The level a model's default variant takes when the account's default model
+   tells none it has."
+  "high")
+
+(defn ^:private thinking-groups
+  "fetchAvailableModels' `groupedModels`: each model offered at several
+   thinking levels, one model id per level (`<group>-<thinkingSuffix>`), as
+   group id → `[[suffix model-id]]`, with only the levels among `ids`."
+  [grouped-models ids]
+  (into {}
+        (keep (fn [[group-id {:keys [supportedThinkingLevels]}]]
+                (let [group (name group-id)
+                      levels (vec (for [{:keys [thinkingSuffix]} supportedThinkingLevels
+                                        :let [suffix (shared/not-blank thinkingSuffix)
+                                              id (when suffix (str group "-" suffix))]
+                                        :when (contains? ids id)]
+                                    [suffix id]))]
+                  (when (seq levels)
+                    [group levels]))))
+        grouped-models))
+
+(defn ^:private default-level
+  "The level a group's default variant takes: the one of the account's default
+   model, else `fallback-thinking-level`, else its last (highest) one."
+  [levels preferred-suffix]
+  (let [suffixes (set (map first levels))]
+    (or (some suffixes [preferred-suffix fallback-thinking-level])
+        (first (peek levels)))))
+
 (defn ^:private parse-models
-  "fetchAvailableModels' chat models, as model configs."
-  [{:keys [models] :as body}]
-  (let [selectable (selectable-model-ids body)]
-    (into {}
-          (comp (filter (partial chat-model? selectable))
-                (map (fn [[model-id {:keys [maxTokens maxOutputTokens supportsImages supportsThinking]}]]
-                       [(name model-id)
-                        (assoc-some {}
-                                    :limit (not-empty (assoc-some {}
-                                                                  :context (when (pos-int? maxTokens) maxTokens)
-                                                                  :output (when (pos-int? maxOutputTokens) maxOutputTokens)))
-                                    :imageInput (when (some? supportsImages) (boolean supportsImages))
-                                    :discovered-reason? (when (some? supportsThinking) (boolean supportsThinking)))])))
-          models)))
+  "fetchAvailableModels' chat models, as model configs. The levels of a model
+   offered at several thinking levels are one model, its variants: each sends
+   its level's model id (`:model`, see `request-opts`), the `default` one the
+   level of the account's default model (`defaultAgentModelId`), which is
+   marked `:default?`."
+  [{:keys [models groupedModels defaultAgentModelId] :as body}]
+  (let [selectable (selectable-model-ids body)
+        entries (into {}
+                      (comp (filter (partial chat-model? body selectable))
+                            (map (fn [[model-id entry]] [(name model-id) entry])))
+                      models)
+        groups (thinking-groups groupedModels (set (keys entries)))
+        preferred-suffix (some (fn [[_ levels]]
+                                 (some (fn [[suffix id]] (when (= id defaultAgentModelId) suffix)) levels))
+                               groups)
+        grouped-ids (set (for [[_ levels] groups [_ id] levels] id))
+        mark-default (fn [config default?]
+                       (cond-> config
+                         default? (update :discovered-provider-data assoc :default? true)))]
+    (merge
+     (into {}
+           (keep (fn [[id entry]]
+                   (when-not (grouped-ids id)
+                     [id (mark-default (model-config entry) (= id defaultAgentModelId))])))
+           entries)
+     (into {}
+           (map (fn [[group levels]]
+                  (let [suffix (default-level levels preferred-suffix)
+                        default-id (some (fn [[s id]] (when (= s suffix) id)) levels)]
+                    [group (-> (model-config (get entries default-id))
+                               (assoc :discovered-variants (into {"default" {:model default-id}}
+                                                                 (map (fn [[s id]] [s {:model id}]))
+                                                                 levels))
+                               (mark-default (some #(= defaultAgentModelId (second %)) levels)))])))
+           groups))))
 
 (defn ^:private models-override
   "`:models-override-fn`: with a login, the account's models. When Cloud Code
    doesn't answer, the configured ones."
-  [{:keys [auth-type api-key api-url provider-auth]}]
+  [{:keys [provider config auth-type api-key api-url provider-auth]}]
   (when (= :auth/oauth auth-type)
     (or (try
-          (not-empty (parse-models (fetch-available-models! api-url api-key (:project-id provider-auth))))
+          (not-empty (parse-models (fetch-available-models! (cond-> (endpoint provider config)
+                                                              api-url (assoc :api-url api-url))
+                                                            api-key
+                                                            (:project-id provider-auth))))
           (catch Exception e
             (logger/warn logger-tag "Could not fetch the account's models:" (ex-message e))
             nil))
@@ -336,13 +470,6 @@
     (let [window (string/lower-case (string/trim window))]
       (or (get named-window-minutes window)
           (llm-util/duration-id->minutes window)))))
-
-(defn ^:private slug [s]
-  (some-> (shared/not-blank s)
-          string/lower-case
-          (string/replace #"[^a-z0-9]+" "-")
-          (string/replace #"^-|-$" "")
-          shared/not-blank))
 
 (defn ^:private bucket->window
   "A quota window from a bucket of `group`, labeled with the group's name and
@@ -379,15 +506,12 @@
   [{:keys [provider-auth config provider]}]
   (let [project (:project-id provider-auth)]
     (quota-summary->windows
-     (cloud-code-post! (llm-util/provider-api-url (or provider "antigravity") config)
+     (cloud-code-post! (endpoint (or provider "antigravity") config)
                        (:api-key provider-auth)
                        "retrieveUserQuotaSummary"
                        (if project {:project project} {})))))
 
 ;; --- Logging in
-
-(defn ^:private provider-api-url [provider config]
-  (or (llm-util/provider-api-url provider config) default-api-url))
 
 (defn ^:private in-background!
   "Runs `f` off the callback server's request thread, logging its failure."
@@ -433,7 +557,7 @@
 (defn ^:private save-login!
   "Saves the login's tokens and the account's project under `provider`."
   [provider db* config {:keys [access-token refresh-token expires-at]}]
-  (let [project (account-project! (provider-api-url provider config) access-token)]
+  (let [project (account-project! provider config access-token)]
     (logger/info logger-tag (format "Logged in, tier %s, paid tier %s, %s project"
                                     (:tier project "unknown") (:paid-tier project "none")
                                     (if (:project-id project) "with a" "without a")))
@@ -498,7 +622,7 @@
   (let [auth (get-in @db* [:auth provider])
         {:keys [access-token refresh-token expires-at]} (oauth-refresh (:refresh-token auth))
         project (when-not (:project-id auth)
-                  (account-project! (provider-api-url provider config) access-token))]
+                  (account-project! provider config access-token))]
     (swap! db* update-in [:auth provider] merge
            (merge {:step :login/done
                    :type :auth/oauth
@@ -635,8 +759,21 @@
               nil))
           content)))
 
-(defn ^:private gemini-3+? [model]
-  (boolean (re-find #"(?i)gemini-(?:[3-9]|\d\d)" (str model))))
+(def ^:private google-providers
+  "fetchAvailableModels' `modelProvider` and `apiProvider` of Gemini models."
+  #{"MODEL_PROVIDER_GOOGLE" "API_PROVIDER_GOOGLE_GEMINI"})
+
+(defn ^:private thought-signature-sentinel?
+  "Whether a function call without a thought signature takes
+   `skip-thought-signature`: a thinking Gemini model's, as fetchAvailableModels
+   tells (`provider-data`, see `model-config`), else one named Gemini 3 or
+   later."
+  [model provider-data]
+  (let [{:keys [model-provider api-provider thinking?]} provider-data]
+    (if (or model-provider api-provider)
+      (boolean (and (some google-providers [model-provider api-provider])
+                    thinking?))
+      (boolean (re-find #"(?i)gemini-(?:[3-9]|\d\d)" (str model))))))
 
 (defn ^:private group-parallel-tool-calls
   "Within each run of tool_call/tool_call_output messages, the calls first:
@@ -655,8 +792,8 @@
 (defn ^:private message->content
   "One ECA history message as a Gemini content, `{:role :parts}`, nil when
    Gemini has nothing to get from it: its reasoning, other providers' server
-   tools."
-  [{:keys [role content]} supports-image? model]
+   tools. A call without a signature gets the sentinel with `sentinel?`."
+  [{:keys [role content]} supports-image? sentinel?]
   (let [foreign-api? (let [origin (:api content)]
                        (and origin (not= :antigravity origin)))]
     (case role
@@ -669,7 +806,7 @@
                                                          :args (or (:arguments content) {})
                                                          :id (:id content)}}
                                          :thoughtSignature (or (:external-id content)
-                                                               (when (gemini-3+? model) skip-thought-signature)))]})
+                                                               (when sentinel? skip-thought-signature)))]})
       "tool_call_output" (when-not foreign-api?
                            (let [text (llm-util/stringfy-tool-result content)
                                  images (when supports-image?
@@ -686,9 +823,9 @@
 
 (defn ^:private ->contents
   "ECA's history as Gemini contents, consecutive turns of a role merged."
-  [messages supports-image? model]
+  [messages supports-image? sentinel?]
   (->> (group-parallel-tool-calls messages)
-       (keep #(message->content % supports-image? model))
+       (keep #(message->content % supports-image? sentinel?))
        (filter (comp seq :parts))
        (reduce (fn [acc {:keys [role parts] :as content}]
                  (let [prev (peek acc)]
@@ -697,16 +834,16 @@
                      (conj acc (update content :parts vec)))))
                [])))
 
-(defn ^:private thinking-config [model]
-  (cond-> {:includeThoughts true}
-    ;; Claude's thinking models need a budget
-    (re-find #"(?i)claude.*thinking" (str model)) (assoc :thinkingBudget 16384)))
+(def ^:private thinking-config
+  ;; No level nor budget: a model id is one thinking level, which Cloud Code
+  ;; applies itself, Claude's too
+  {:includeThoughts true})
 
 (defn ^:private generate-request
   "The `request` of the envelope: Gemini's generateContent body."
-  [{:keys [model instructions tools max-output-tokens reason? supports-image? extra-payload]} messages]
+  [{:keys [model provider-data instructions tools max-output-tokens reason? supports-image? extra-payload]} messages]
   (deep-merge
-   (assoc-some {:contents (->contents messages supports-image? model)
+   (assoc-some {:contents (->contents messages supports-image? (thought-signature-sentinel? model provider-data))
                 :systemInstruction {:role "user"
                                     :parts [{:text (str system-instruction-prefix instructions)}]}
                 :sessionId session-id}
@@ -715,7 +852,7 @@
                :generationConfig (not-empty
                                   (assoc-some {}
                                               :maxOutputTokens max-output-tokens
-                                              :thinkingConfig (when reason? (thinking-config model)))))
+                                              :thinkingConfig (when reason? thinking-config))))
    extra-payload))
 
 (defn ^:private envelope [{:keys [model project-id]} request]
@@ -726,10 +863,10 @@
    :requestType "agent"
    :requestId (str "agent-" (random-uuid))})
 
-(defn ^:private request-headers [api-key extra-headers stream?]
+(defn ^:private request-headers [api-key ua extra-headers stream?]
   (merge (assoc-some {"Authorization" (str "Bearer " api-key)
                       "Content-Type" "application/json"
-                      "User-Agent" user-agent
+                      "User-Agent" (or ua (user-agent nil))
                       ;; Keep SSE uncompressed so it streams as it comes
                       "accept-encoding" "identity"}
                      "Accept" (when stream? "text/event-stream"))
@@ -748,11 +885,11 @@
 (defn ^:private base-request!
   "POSTs `body`: with `on-data`, streams its events to it, else returns the
    response's `:response`. Failures go to `on-error`."
-  [{:keys [rid api-url api-key body extra-headers on-data on-error on-response-headers cancelled?
+  [{:keys [rid api-url api-key user-agent body extra-headers on-data on-error on-response-headers cancelled?
            response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   (let [stream? (boolean on-data)
         url (cloud-code-url api-url (if stream? "streamGenerateContent?alt=sse" "generateContent"))
-        headers (request-headers api-key extra-headers stream?)]
+        headers (request-headers api-key user-agent extra-headers stream?)]
     (llm-util/log-request logger-tag rid url body headers)
     (try
       (let [{:keys [status body] resp-headers :headers}
@@ -883,7 +1020,7 @@
 (defn chat!
   "Streams a chat request through Cloud Code, running the tool loop, or,
    without callbacks, returns its `{:output-text}`."
-  [{:keys [api-url api-key extra-headers cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]
+  [{:keys [api-url api-key user-agent extra-headers cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]
     :as opts}
    {:keys [on-message-received on-error on-tools-called on-usage-updated on-response-headers retry-request]
     :as callbacks}]
@@ -895,6 +1032,7 @@
                        {:rid (llm-util/gen-rid)
                         :api-url api-url
                         :api-key api-key
+                        :user-agent user-agent
                         :body body
                         :extra-headers extra-headers
                         :cancelled? cancelled?
@@ -963,37 +1101,74 @@
 
 (defn ^:private request-opts
   "A request's options (the declaration's `:request-opts`): only a Google
-   login (OAuth) authenticates, never an API key; with its project."
+   login (OAuth) authenticates, never an API key; with its project. A
+   variant's `:model` (see `parse-models`) is the model id to send, e.g.
+   `gemini-4-neon-low` for `gemini-4-neon`'s `low` variant."
   [_opts {:keys [model flat-instructions user-messages past-messages tools max-output-tokens reason? supports-image?
-                 extra-payload extra-headers api-url api-key auth-type provider-auth cancelled?
-                 response-headers-timeout-seconds stream-idle-timeout-seconds]}]
+                 extra-payload extra-headers api-url api-key auth-type provider-auth provider-config model-capabilities
+                 cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   (when-not (and (= :auth/oauth auth-type) api-key)
     (throw (ex-info "Antigravity needs a Google login: run /login antigravity. It never uses an API key, so unset ANTIGRAVITY_API_KEY and any `key` of the antigravity provider." {})))
-  {:model model
-   :instructions flat-instructions
-   :user-messages user-messages
-   :past-messages past-messages
-   :tools tools
-   :max-output-tokens max-output-tokens
-   :reason? reason?
-   :supports-image? supports-image?
-   :extra-payload extra-payload
-   :extra-headers extra-headers
-   :api-url api-url
-   :api-key api-key
-   :project-id (:project-id provider-auth)
-   :cancelled? cancelled?
-   :response-headers-timeout-seconds response-headers-timeout-seconds
-   :stream-idle-timeout-seconds stream-idle-timeout-seconds})
+  (let [variant-model (shared/not-blank (when (string? (:model extra-payload)) (:model extra-payload)))]
+    {:model (or variant-model model)
+     :provider-data (:provider-data model-capabilities)
+     :instructions flat-instructions
+     :user-messages user-messages
+     :past-messages past-messages
+     :tools tools
+     :max-output-tokens max-output-tokens
+     :reason? reason?
+     :supports-image? supports-image?
+     :extra-payload (not-empty (dissoc extra-payload :model))
+     :extra-headers extra-headers
+     :api-url api-url
+     :api-key api-key
+     :user-agent (user-agent provider-config)
+     :project-id (:project-id provider-auth)
+     :cancelled? cancelled?
+     :response-headers-timeout-seconds response-headers-timeout-seconds
+     :stream-idle-timeout-seconds stream-idle-timeout-seconds}))
+
+(def ^:private fallback-default-model
+  "The default model until the account's models come, one of the
+   `:config-defaults` ones."
+  "antigravity/gemini-4-neon")
 
 (defn ^:private default-model
-  "With a Google login, the first of the account's Gemini models (the
-   declaration's `:default-model`)."
+  "With a Google login, the account's default model (fetchAvailableModels'
+   `defaultAgentModelId`, see `parse-models`), else `fallback-default-model`,
+   else the first of its Gemini models (the declaration's `:default-model`)."
   [{:keys [db]}]
   (when (= :auth/oauth (get-in db [:auth "antigravity" :type]))
-    (let [models (sort (filter #(string/starts-with? % "antigravity/") (keys (:models db))))]
-      (or (first (filter #(string/includes? % "gemini") models))
-          (first models)))))
+    (let [models (into (sorted-map)
+                       (filter #(string/starts-with? (key %) "antigravity/"))
+                       (:models db))]
+      (or (some (fn [[full-model capabilities]]
+                  (when (get-in capabilities [:provider-data :default?]) full-model))
+                models)
+          (when (contains? models fallback-default-model) fallback-default-model)
+          (first (filter #(string/includes? % "gemini") (keys models)))
+          (first (keys models))))))
+
+(defn ^:private level-variants
+  "The `:variants` of a model offered at the thinking levels `suffixes`, the
+   `default` one at `default-suffix`, as `parse-models` discovers them."
+  [model suffixes default-suffix]
+  (into {"default" {:model (str model "-" default-suffix)}}
+        (map (fn [suffix] [suffix {:model (str model "-" suffix)}]))
+        suffixes))
+
+(def ^:private fallback-models
+  "The models until the account's models come (`:config-defaults`)."
+  {"gemini-4-neon" {:limit {:context 1048576 :output 262144}
+                    :imageInput true
+                    :variants (level-variants "gemini-4-neon" ["low" "medium" "high" "xhigh"] fallback-thinking-level)}
+   "gemini-4-hydrogen" {:limit {:context 1048576 :output 262144}
+                        :imageInput true
+                        :variants (level-variants "gemini-4-hydrogen" ["low" "medium" "high" "xhigh"] fallback-thinking-level)}
+   "gemini-4-carbon" {:limit {:context 1048576 :output 262144}
+                      :imageInput true
+                      :variants (level-variants "gemini-4-carbon" ["low" "medium" "high"] fallback-thinking-level)}})
 
 (def api-module
   {:id :eca/api-antigravity
@@ -1023,7 +1198,4 @@
                                                 :url "${env:ANTIGRAVITY_API_URL:https://daily-cloudcode-pa.googleapis.com}"
                                                 :requiresAuth? true
                                                 ;; until the account's models come
-                                                :models {"gemini-4-neon-high" {:limit {:context 1048576 :output 65536} :imageInput true}
-                                                         "gemini-4-neon-xhigh" {:limit {:context 1048576 :output 65536} :imageInput true}
-                                                         "gemini-4-hydrogen-xhigh" {:limit {:context 1048576 :output 65536} :imageInput true}
-                                                         "gemini-4-carbon-high" {:limit {:context 1048576 :output 65536} :imageInput true}}}}}})
+                                                :models fallback-models}}}})

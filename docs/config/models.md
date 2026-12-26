@@ -44,7 +44,19 @@ ECA support lots of providers via its supported APIs (openai-chat, openai-respon
     2. Type 'antigravity' and send it.
     3. Sign in with your Google account in the browser ECA opens (it listens on `localhost:51121`), and done!
 
-    ECA lists the models your account gets from Antigravity and shows their quota in `/quota`. The `antigravity` provider only authenticates with this login: it ignores and refuses API keys.
+    ECA lists the models your account gets from Antigravity and shows their quota in `/quota`. A model offered at several thinking levels (e.g. `gemini-4-neon`) is one model whose variants are its levels (`low`, `medium`, `high`…); without a variant it uses your account's default level. The `antigravity` provider only authenticates with this login: it ignores and refuses API keys.
+
+    ECA presents itself to Google as Antigravity 2.24.0. When Antigravity updates and new models don't show up, raise it:
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "providers": {
+        "antigravity": {
+          "antigravityClient": {"version": "2.30.0", "build": "1000400000"}
+        }
+      }
+    }
+    ```
 
 === "Azure OpenAI"
 
