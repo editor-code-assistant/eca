@@ -491,8 +491,9 @@
    offered at several thinking levels are one model, its variants: each sends
    its level's model id (`:model`, see `request-opts`), the `default` one the
    level of the account's default model (`defaultAgentModelId`), which is
-   marked `:default?`."
-  [{:keys [models groupedModels defaultAgentModelId] :as body}]
+   marked `:default?`. The level model ids among `level-ids`, e.g. a config's
+   `gemini-4-neon-high` from before the levels were variants, are models too."
+  [{:keys [models groupedModels defaultAgentModelId] :as body} & [level-ids]]
   (let [selectable (selectable-model-ids body)
         entries (into {}
                       (comp (filter (partial chat-model? body selectable))
@@ -513,6 +514,11 @@
                      [id (mark-default (model-config entry) (= id defaultAgentModelId))])))
            entries)
      (into {}
+           (keep (fn [id]
+                   (when (grouped-ids id)
+                     [id (model-config (get entries id))])))
+           level-ids)
+     (into {}
            (map (fn [[group levels]]
                   (let [suffix (default-level levels preferred-suffix)
                         default-id (some (fn [[s id]] (when (= s suffix) id)) levels)]
@@ -523,9 +529,24 @@
                                (mark-default (some #(= defaultAgentModelId (second %)) levels)))])))
            groups))))
 
+(defn ^:private configured-model-ids
+  "The model ids of `provider` the config names as a default model (its
+   `defaultModel` and its agents'), as full `<provider>/<id>` or bare ids."
+  [config provider]
+  (let [prefix (str provider "/")]
+    (into #{}
+          (keep (fn [model]
+                  (when (string? model)
+                    (cond
+                      (string/starts-with? model prefix) (shared/not-blank (subs model (count prefix)))
+                      (not (string/includes? model "/")) (shared/not-blank model)))))
+          (cons (:defaultModel config)
+                (map :defaultModel (vals (:agent config)))))))
+
 (defn ^:private models-override
-  "`:models-override-fn`: with a login, the account's models. When Cloud Code
-   doesn't answer, the configured ones."
+  "`:models-override-fn`: with a login, the account's models, with the level
+   model ids the config names as a default model (see `parse-models`). When
+   Cloud Code doesn't answer, the configured ones."
   [{:keys [provider config auth-type api-key api-url provider-auth]}]
   (when (= :auth/oauth auth-type)
     (or (try
@@ -534,7 +555,8 @@
             (not-empty (parse-models (fetch-available-models! endpoint
                                                               api-key
                                                               (auth-project-id provider endpoint
-                                                                               (assoc provider-auth :api-key api-key))))))
+                                                                               (assoc provider-auth :api-key api-key)))
+                                     (configured-model-ids config provider))))
           (catch Exception e
             (logger/warn logger-tag "Could not fetch the account's models:" (ex-message e))
             nil))
@@ -1357,11 +1379,25 @@
                   (attempt! 0)))]
         (stream! (body-for opts) api-key (fn [error-data _replay-safe?] (on-error error-data)))))))
 
+(defn ^:private variant-model
+  "A variant's model id, its `:model` (see `parse-models`), when it has one."
+  [variant]
+  (shared/not-blank (when (string? (:model variant)) (:model variant))))
+
+(defn ^:private default-variant-model
+  "The model id of the `default` variant of `model`: the discovered one (see
+   `parse-models`), else the configured one (e.g. `fallback-models`')."
+  [model model-capabilities provider-config]
+  (some variant-model [(get-in model-capabilities [:variants "default"])
+                       (get-in provider-config [:models model :variants "default"])]))
+
 (defn ^:private request-opts
   "A request's options (the declaration's `:request-opts`): only a Google
    login (OAuth) authenticates, never an API key; with its project. A
    variant's `:model` (see `parse-models`) is the model id to send, e.g.
-   `gemini-4-neon-low` for `gemini-4-neon`'s `low` variant."
+   `gemini-4-neon-low` for `gemini-4-neon`'s `low` variant. A variant the
+   model doesn't have, e.g. `xhigh` kept from another model after /model,
+   sends the `default` variant's: Cloud Code serves no bare `gemini-4-neon`."
   [_opts {:keys [model flat-instructions user-messages past-messages tools max-output-tokens reason? supports-image?
                  extra-payload extra-headers api-url api-key auth-type provider provider-auth provider-config model-capabilities
                  prompt-cache-key cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
@@ -1375,14 +1411,15 @@
     (throw (ex-info (format "Antigravity needs a Google login: run /login antigravity. It never uses an API key, so unset %s and any `key` of the antigravity provider."
                             (llm-api.auth/->env-var-name (or provider "antigravity")))
                     {})))
-  (let [variant-model (shared/not-blank (when (string? (:model extra-payload)) (:model extra-payload)))
+  (let [level-model (or (variant-model extra-payload)
+                        (default-variant-model model model-capabilities provider-config))
         user-agent (user-agent provider-config)
         ;; a URL off googleapis.com gets no project lookup: the request refuses it
         project-id (if (google-api-url? (or (shared/normalize-api-url api-url) default-api-url))
                      (auth-project-id provider {:api-url api-url :user-agent user-agent}
                                       (assoc provider-auth :api-key api-key))
                      (:project-id provider-auth))]
-    {:model (or variant-model model)
+    {:model (or level-model model)
      :provider-data (:provider-data model-capabilities)
      :instructions flat-instructions
      :user-messages user-messages

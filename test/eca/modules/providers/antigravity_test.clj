@@ -265,6 +265,28 @@
                   (#'m.antigravity/request-opts {} base)))
       (is (match? {:model "gemini-4-neon" :extra-payload nil}
                   (#'m.antigravity/request-opts {} (assoc base :extra-payload {:model ""})))))
+    (testing "a variant the model doesn't have, e.g. xhigh kept from another model, sends the default level"
+      (is (match? {:model "gemini-4-carbon-high" :extra-payload {:generationConfig {:temperature 0.2}}}
+                  (#'m.antigravity/request-opts {} (merge base {:model "gemini-4-carbon"
+                                                                :model-capabilities {:variants {"default" {:model "gemini-4-carbon-high"}
+                                                                                                "low" {:model "gemini-4-carbon-low"}}}
+                                                                :extra-payload {:generationConfig {:temperature 0.2}}}))))
+      (testing "the configured default when none was discovered, e.g. the fallback models'"
+        (is (match? {:model "gemini-4-carbon-high" :extra-payload nil}
+                    (#'m.antigravity/request-opts
+                     {} (merge base {:model "gemini-4-carbon"
+                                     :model-capabilities {}
+                                     :provider-config (get-in m.antigravity/module [:config-defaults :providers "antigravity"])})))))
+      (testing "the end to end request carries the default level"
+        (with-responses
+          [[{:candidates [{:content {:role "model" :parts [{:text "ok"}]} :finishReason "STOP"}]}]]
+          (fn [requests*]
+            (m.antigravity/chat! (#'m.antigravity/request-opts {} (merge base request-base
+                                                                         {:model "gemini-4-carbon"
+                                                                          :provider-auth {:project-id "p"}
+                                                                          :model-capabilities {:variants {"default" {:model "gemini-4-carbon-high"}}}}))
+                                 (callbacks (atom [])))
+            (is (match? [{:body {:model "gemini-4-carbon-high"}}] @requests*))))))
     (testing "the variant's model id goes in the envelope"
       (with-responses
         [[{:candidates [{:content {:role "model" :parts [{:text "ok"}]} :finishReason "STOP"}]}]]
@@ -384,6 +406,17 @@
     (testing "a model offered at one level only is a plain model"
       (is (match? {:limit {:output 65535} :discovered-variants m/absent}
                   (get models "gemini-3.5-flash-lite")))))
+  (testing "level model ids asked for, e.g. a config's from before, are models too, with their own limits and thinking"
+    (let [models (#'m.antigravity/parse-models live-models #{"gemini-4-neon-low" "gemini-4-neon-medium" "gemini-3.5-flash-lite" "nope"})]
+      (is (= #{"gemini-4-neon" "claude-opus-5-5" "gemini-3.5-flash-lite" "gemini-4-neon-low"} (set (keys models))))
+      (is (= {:limit {:context 1048576 :output 262144}
+              :imageInput true
+              :discovered-reason? true
+              :discovered-provider-data {:model-provider "MODEL_PROVIDER_GOOGLE"
+                                         :api-provider "API_PROVIDER_GOOGLE_GEMINI"
+                                         :thinking? true}}
+             (get models "gemini-4-neon-low")))
+      (is (= (#'m.antigravity/parse-models live-models) (dissoc models "gemini-4-neon-low")))))
   (testing "image models by name when fetchAvailableModels doesn't list them"
     (is (= #{"gemini-4-neon-xhigh"}
            (set (keys (#'m.antigravity/parse-models
@@ -395,6 +428,30 @@
                     {:models {:gemini-imagery {:displayName "Imagery"}}
                      :imageGenerationModelIds []})
                    "gemini-imagery"))))
+
+(deftest configured-model-ids-test
+  (is (= #{"gemini-4-neon-high" "gemini-4-neon-low"}
+         (#'m.antigravity/configured-model-ids {:defaultModel "antigravity/gemini-4-neon-high"
+                                                :agent {"code" {:defaultModel "gemini-4-neon-low"}
+                                                        "plan" {:defaultModel "anthropic/claude-sonnet-5-5"}
+                                                        "other" {}}}
+                                               "antigravity")))
+  (is (= #{} (#'m.antigravity/configured-model-ids {:defaultModel "antigravity/"} "antigravity"))))
+
+(deftest models-override-old-level-ids-test
+  (testing "a config's default model from before the levels were variants stays listed"
+    (with-redefs-fn {#'m.antigravity/fetch-available-models! (fn [_ _ _] live-models)}
+      #(let [models (#'m.antigravity/models-override {:provider "antigravity"
+                                                     :config {:defaultModel "antigravity/gemini-4-neon-high"}
+                                                     :auth-type :auth/oauth
+                                                     :api-key "tok"
+                                                     :provider-auth {:project-id "p"}})]
+        (is (match? {"gemini-4-neon-high" {:limit {:output 262144}
+                                            :discovered-reason? true
+                                            :discovered-variants m/absent}
+                     "gemini-4-neon" {:discovered-variants {"default" {:model "gemini-4-neon-high"}}}}
+                    models))
+        (is (not (contains? models "gemini-4-neon-low")))))))
 
 (deftest default-model-test
   (let [db (fn [models] {:auth {"antigravity" {:type :auth/oauth}}
