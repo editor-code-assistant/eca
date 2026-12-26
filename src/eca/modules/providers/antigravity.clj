@@ -12,9 +12,11 @@
    [clojure.java.io :as io]
    [clojure.string :as string]
    [eca.client-http :as client]
+   [eca.llm-api.auth :as llm-api.auth]
    [eca.llm-util :as llm-util]
    [eca.logger :as logger]
    [eca.message-sanitize :as message-sanitize]
+   [eca.messenger :as messenger]
    [eca.oauth :as oauth]
    [eca.shared :as shared :refer [assoc-some deep-merge]]
    [hato.client :as http]
@@ -670,21 +672,34 @@
 
 (defn ^:private start-login!
   "Starts a browser login, calling `done!` once it's saved, and `on-failure`
-   with the reason when it fails: the browser URL. The login's callback
-   server stops when the login leaves its `:login/waiting-browser` step
-   (e.g. a cancel), or after `login-timeout-ms` without a redirect."
+   with the reason when it fails: the browser URL. Until then the provider's
+   auth is in its `:login/waiting-browser` step. The login's callback server
+   stops when the login leaves that step (e.g. a cancel), or after
+   `login-timeout-ms` without a redirect. A login that doesn't succeed gives
+   back the login there was before it, if any."
   [provider db* config done! on-failure]
   (let [{:keys [verifier state url]} (oauth-url)
         finished* (atom false)
         watch-key [::login state]
-        waiting? #(= :login/waiting-browser (get-in % [:auth provider :step]))
+        waiting? #(= :login/waiting-browser (:step %))
+        current (get-in @db* [:auth provider])
+        ;; a newer attempt replaces this one's server (see
+        ;; `oauth/start-oauth-server!`): the earlier one stops watching, and
+        ;; its login to give back is this one's
+        previous-attempt (get (first (swap-vals! current-logins* dissoc provider)) provider)
+        previous-auth (if (and previous-attempt (waiting? current))
+                        (:previous-auth previous-attempt)
+                        (when (:api-key current) current))
         finish! (fn [] (when (compare-and-set! finished* false true)
                          (remove-watch db* watch-key)
                          true))
-        ;; a newer attempt replaces this one's server (see
-        ;; `oauth/start-oauth-server!`): this one stops watching
-        _ (when-let [finish-previous! (get (first (swap-vals! current-logins* assoc provider finish!)) provider)]
+        give-back! (fn []
+                     (swap! db* update-in [:auth provider]
+                            #(if (or (empty? %) (waiting? %)) (or previous-auth {}) %)))
+        _ (when-let [finish-previous! (:finish! previous-attempt)]
             (finish-previous!))
+        _ (swap! current-logins* assoc provider {:finish! finish! :previous-auth previous-auth})
+        _ (swap! db* assoc-in [:auth provider] {:step :login/waiting-browser})
         stop! (start-callback-server!
                {:verifier verifier
                 :state state
@@ -695,17 +710,22 @@
                                               (done!))))
                 :on-failure (fn [error]
                               (finish!)
+                              (give-back!)
                               (on-failure error))})]
     (add-watch db* watch-key (fn [_ _ old new]
-                               (when (and (waiting? old) (not (waiting? new)) (finish!))
-                                 (logger/info logger-tag "Login no longer waiting for the browser, stopping its callback server")
-                                 (stop!))))
+                               (let [old (get-in old [:auth provider])
+                                     new (get-in new [:auth provider])]
+                                 (when (and (waiting? old) (not (waiting? new)) (finish!))
+                                   (logger/info logger-tag "Login no longer waiting for the browser, stopping its callback server")
+                                   (stop!)
+                                   ;; e.g. /login's cancel, which empties the auth
+                                   (give-back!)))))
     (future
       (Thread/sleep (long login-timeout-ms))
       (when (finish!)
         (logger/warn logger-tag "No Google login redirect came, stopping its callback server")
         (stop!)
-        (swap! db* update-in [:auth provider] #(if (waiting? {:auth {provider %}}) {} %))
+        (give-back!)
         (on-failure "the login timed out waiting for the browser: start it again.")))
     url))
 
@@ -714,7 +734,6 @@
 (defn ^:private start-google-login!
   "The `google` login method's `:start`."
   [provider db* config done!]
-  (swap! db* assoc-in [:auth provider] {:step :login/waiting-browser})
   {:action "authorize"
    :url (start-login! provider db* config done! (constantly nil))
    :message "Sign in with your Google account in the browser. ECA will finish the login automatically."})
@@ -725,15 +744,18 @@
   (str "Note: Google's Antigravity terms forbid using Antigravity's login outside Antigravity, "
        "and Google may suspend the account's Antigravity access for it."))
 
-(defn ^:private start-step [{:keys [db* chat-id provider config send-msg! login-done!]}]
+(defn ^:private start-step [{:keys [db* chat-id provider config messenger send-msg! login-done!]}]
   (swap! db* assoc-in [:chats chat-id :login-provider] provider)
-  (swap! db* assoc-in [:auth provider] {:step :login/waiting-browser})
   (let [url (start-login! provider db* config
                           (fn []
                             (send-msg! "")
                             (login-done!))
                           (fn [error]
-                            (send-msg! (str "Error logging in with Google: " error))))]
+                            ;; nothing listens for the browser anymore: the chat leaves /login
+                            (swap! db* update-in [:chats chat-id] assoc :login-provider nil :status :idle)
+                            (send-msg! (str "Error logging in with Google: " error))
+                            (when messenger
+                              (messenger/chat-status-changed messenger {:chat-id chat-id :status :idle}))))]
     (send-msg! (format "%s\n\nOpen your browser at: [Google login](%s)\n\nSign in with your Google account, then ECA will finish the login automatically."
                        terms-warning url))))
 
@@ -1315,8 +1337,16 @@
   [_opts {:keys [model flat-instructions user-messages past-messages tools max-output-tokens reason? supports-image?
                  extra-payload extra-headers api-url api-key auth-type provider provider-auth provider-config model-capabilities
                  prompt-cache-key cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
-  (when-not (and (= :auth/oauth auth-type) api-key)
-    (throw (ex-info "Antigravity needs a Google login: run /login antigravity. It never uses an API key, so unset ANTIGRAVITY_API_KEY and any `key` of the antigravity provider." {})))
+  ;; An API key also stops ECA renewing the login (see
+  ;; `llm-api.auth/api-key-overrides-login?`), which would then die within
+  ;; the hour: refuse it up front, the env var's too
+  (when-not (and (= :auth/oauth auth-type) api-key
+                 (not (llm-api.auth/api-key-overrides-login?
+                       (or provider "antigravity")
+                       {:providers {(or provider "antigravity") provider-config}})))
+    (throw (ex-info (format "Antigravity needs a Google login: run /login antigravity. It never uses an API key, so unset %s and any `key` of the antigravity provider."
+                            (llm-api.auth/->env-var-name (or provider "antigravity")))
+                    {})))
   (let [variant-model (shared/not-blank (when (string? (:model extra-payload)) (:model extra-payload)))
         user-agent (user-agent provider-config)
         ;; a URL off googleapis.com gets no project lookup: the request refuses it

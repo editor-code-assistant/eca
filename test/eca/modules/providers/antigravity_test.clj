@@ -3,6 +3,8 @@
    [cheshire.core :as json]
    [clojure.string :as string]
    [clojure.test :refer [deftest is testing]]
+   [eca.config :as config]
+   [eca.messenger :as messenger]
    [eca.modules.providers.antigravity :as m.antigravity]
    [eca.oauth :as oauth]
    [hato.client :as http]
@@ -227,11 +229,18 @@
                         (#'m.antigravity/request-opts {} {:auth-type :auth/token :api-key "AIza-key"})))
   (is (match? {:project-id "p" :api-key "tok"}
               (#'m.antigravity/request-opts {} {:auth-type :auth/oauth :api-key "tok"
-                                                :provider-auth {:project-id "p"}}))))
+                                                :provider-auth {:project-id "p"}})))
+  (testing "a login with ANTIGRAVITY_API_KEY set is refused too: ECA wouldn't renew it"
+    (with-redefs [config/get-env #(when (= "ANTIGRAVITY_API_KEY" %) "AIza-key")]
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"unset ANTIGRAVITY_API_KEY"
+                            (#'m.antigravity/request-opts {} {:auth-type :auth/oauth :api-key "tok"
+                                                              :provider "antigravity"
+                                                              :provider-auth {:project-id "p"}}))))))
 
 (def ^:private request-base
   "What ECA gives `request-opts` besides the model and login."
   {:api-url "https://cloudcode-test.googleapis.com"
+   :provider-auth {:project-id "p"}
    :user-messages [{:role "user" :content [{:type :text :text "Hi"}]}]
    :past-messages []
    :cancelled? (constantly false)})
@@ -299,6 +308,7 @@
       (fn [requests*]
         (m.antigravity/chat! (#'m.antigravity/request-opts {} (merge request-base
                                                                      {:auth-type :auth/oauth :api-key "tok" :model "m"
+                                                                      :provider-auth {:project-id "p"}
                                                                       :provider-config {:antigravityClient {:version "3.0.0"}}}))
                              (callbacks (atom [])))
         (is (match? [{:headers {"User-Agent" #"^antigravity/hub/3\.0\.0 "}}] @requests*))))))
@@ -692,6 +702,13 @@
       (let [events* (atom [])]
         (m.antigravity/chat! base-opts (callbacks events*))
         (is (match? [[:error {:status 403 :message "Antigravity response status 403: PERMISSION_DENIED: denied"}]]
+                    @events*)))))
+  (testing "nor an HTML page's"
+    (with-redefs [http/post (fn [_ _] {:status 404
+                                       :body (java.io.ByteArrayInputStream. (.getBytes "<html><body>Not Found</body></html>"))})]
+      (let [events* (atom [])]
+        (m.antigravity/chat! base-opts (callbacks events*))
+        (is (match? [[:error {:status 404 :message "Antigravity response status 404: no error details"}]]
                     @events*))))))
 
 (deftest thought-signatures-test
@@ -788,23 +805,58 @@
        (catch java.io.FileNotFoundException _ true) ;; a 404: still serving
        (catch java.io.IOException _ false)))
 
+(def ^:private good-login {:type :auth/oauth :api-key "a" :refresh-token "r" :expires-at 9999999999 :step :login/done})
+
 (deftest login-server-lifetime-test
   (let [port (oauth/get-free-port)]
     (with-redefs [m.antigravity/callback-port port]
-      (testing "cancelling the login stops its callback server"
-        (let [db* (atom {:auth {"antigravity" {:step :login/waiting-browser}}})
+      (testing "cancelling the login stops its callback server and gives back the earlier login"
+        (let [db* (atom {:auth {"antigravity" good-login}})
               failures* (atom [])]
           (#'m.antigravity/start-login! "antigravity" db* {} (fn []) #(swap! failures* conj %))
           (try
+            (is (= {:step :login/waiting-browser} (get-in @db* [:auth "antigravity"])))
             (is (serving? port))
+            ;; what /login's cancel does
             (swap! db* assoc-in [:auth "antigravity"] {})
+            (is (= good-login (get-in @db* [:auth "antigravity"])))
             (Thread/sleep 2500)
             (is (not (serving? port)))
             (is (= [] @failures*))
             (finally (oauth/stop-oauth-server! port)))))
-      (testing "with no redirect in time, it stops, and the login fails"
+      (testing "an error redirect fails the login and gives back the earlier one"
+        (let [db* (atom {:auth {"antigravity" good-login}})
+              failures* (atom [])
+              url (#'m.antigravity/start-login! "antigravity" db* {} (fn []) #(swap! failures* conj %))
+              state (get (ring.util/form-decode (second (string/split url #"\?" 2))) "state")]
+          (try
+            (oauth-callback! port (str "error=access_denied&state=" state))
+            (Thread/sleep 800)
+            (is (= ["access_denied"] @failures*))
+            (is (= good-login (get-in @db* [:auth "antigravity"])))
+            (finally (oauth/stop-oauth-server! port)))))
+      (testing "a chat /login that fails leaves the login mode"
+        (let [db* (atom {:auth {"antigravity" good-login} :chats {"c" {:status :login}}})
+              msgs* (atom [])
+              statuses* (atom [])]
+          (with-redefs [messenger/chat-status-changed (fn [_ status] (swap! statuses* conj status))]
+            (let [_ (#'m.antigravity/start-step {:db* db* :chat-id "c" :provider "antigravity" :config {}
+                                                 :messenger ::messenger
+                                                 :send-msg! #(swap! msgs* conj %)
+                                                 :login-done! (fn [])})
+                  url (some #(second (re-find #"\((https://accounts[^)]+)\)" %)) @msgs*)
+                  state (get (ring.util/form-decode (second (string/split url #"\?" 2))) "state")]
+              (try
+                (oauth-callback! port (str "error=access_denied&state=" state))
+                (Thread/sleep 800)
+                (is (match? {:login-provider nil :status :idle} (get-in @db* [:chats "c"])))
+                (is (= [{:chat-id "c" :status :idle}] @statuses*))
+                (is (some #(string/includes? % "Error logging in with Google: access_denied") @msgs*))
+                (is (= good-login (get-in @db* [:auth "antigravity"])))
+                (finally (oauth/stop-oauth-server! port)))))))
+      (testing "with no redirect in time, it stops, and the login fails, keeping none when there was none"
         (with-redefs [m.antigravity/login-timeout-ms 100]
-          (let [db* (atom {:auth {"antigravity" {:step :login/waiting-browser}}})
+          (let [db* (atom {:auth {}})
                 failures* (atom [])]
             (#'m.antigravity/start-login! "antigravity" db* {} (fn []) #(swap! failures* conj %))
             (try
