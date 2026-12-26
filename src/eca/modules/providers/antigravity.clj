@@ -137,9 +137,24 @@
    didn't make itself, e.g. one of a chat started with another model."
   "skip_thought_signature_validator")
 
-(defonce ^:private session-id
-  ;; Antigravity's sessions group a process's requests
-  (str (random-uuid)))
+(defonce ^:private process-session-seed
+  ;; A delay: a native image runs top-level forms at build time, which would
+  ;; give every binary the same seed
+  (delay (str (random-uuid))))
+
+(defn ^:private session-id
+  "Antigravity's session of a chat's requests: one per chat and process,
+   from the agent's `prompt-cache-key` and the chat's first user message (the
+   requests carry no chat id), so it's the same across the chat's turns."
+  [prompt-cache-key messages]
+  (let [first-user (some #(when (= "user" (:role %)) %) messages)
+        first-text (let [content (:content first-user)]
+                     (if (string? content)
+                       content
+                       (string/join "\n" (keep :text content))))]
+    (str (java.util.UUID/nameUUIDFromBytes
+          (.getBytes (string/join "\n" [@process-session-seed (str prompt-cache-key) (str first-text)])
+                     java.nio.charset.StandardCharsets/UTF_8)))))
 
 (def ^:private http-timeout-ms 30000)
 
@@ -170,14 +185,15 @@
 
 (defn ^:private token-error-reason
   "Google's reason for refusing a token request: its `error_description` or
-   `error`."
+   `error`. Never the body itself, which may hold tokens."
   [body]
   (let [parsed (parse-json body)]
     (or (when (map? parsed)
-          (or (:error_description parsed)
+          (or (shared/not-blank (str (:error_description parsed)))
               (when (string? (:error parsed)) (:error parsed))
-              (get-in parsed [:error :message])))
-        (pr-str body))))
+              (get-in parsed [:error :message])
+              (get-in parsed [:error :status])))
+        "no error details")))
 
 (defn ^:private token-request!
   "POSTs `params` to Google's token endpoint, as Antigravity's client: the
@@ -227,8 +243,39 @@
 
 ;; --- Cloud Code: the account's project, models and quota
 
-(defn ^:private cloud-code-url [api-url method]
-  (str (or (shared/normalize-api-url api-url) default-api-url) "/v1internal:" method))
+(defn ^:private google-api-url?
+  "Whether `url` is an https one of a googleapis.com host: the only ones the
+   login's Google token (cloud-platform scope) may go to."
+  [url]
+  (let [uri (try (java.net.URI. (str url)) (catch Exception _ nil))
+        host (some-> uri .getHost string/lower-case)]
+    (boolean (and uri
+                  (= "https" (some-> (.getScheme uri) string/lower-case))
+                  host
+                  (or (= "googleapis.com" host)
+                      (string/ends-with? host ".googleapis.com"))))))
+
+(defn ^:private cloud-code-url
+  "The URL of Cloud Code's `method` at `api-url` (Antigravity's host when
+   nil). Throws for a URL off googleapis.com: the request would hand the
+   Google token to it."
+  [api-url method]
+  (let [base (or (shared/normalize-api-url api-url) default-api-url)]
+    (when-not (google-api-url? base)
+      (throw (ex-info (format "Antigravity only sends the Google login's token to https googleapis.com hosts, not to %s: fix the antigravity provider's `url` or ANTIGRAVITY_API_URL."
+                              base)
+                      {:api-url base})))
+    (str base "/v1internal:" method)))
+
+(defn ^:private error-summary
+  "A Cloud Code error body's status and message, never the body itself."
+  [body]
+  (let [parsed (parse-json body)
+        error (:error (if (sequential? parsed) (first parsed) parsed))]
+    (or (when (map? error)
+          (shared/not-blank (string/join ": " (keep shared/not-blank [(some-> (:status error) str)
+                                                                    (some-> (:message error) str)]))))
+        "no error details")))
 
 (defn ^:private endpoint
   "Where and as whom Cloud Code calls go: the provider's URL (or Antigravity's)
@@ -255,8 +302,7 @@
                                 :as :string})]
     (if (= 200 status)
       (parse-json body)
-      (throw (ex-info (format "Antigravity %s failed (%s): %s" method status
-                              (or (get-in (parse-json body) [:error :message]) body))
+      (throw (ex-info (format "Antigravity %s failed (%s): %s" method status (error-summary body))
                       {:status status})))))
 
 (defn ^:private project-id
@@ -296,27 +342,50 @@
         :else nil))))
 
 (defn ^:private account-project!
-  "The account's Cloud Code project, onboarding it when it has none, and its
-   tiers, e.g. `:paid-tier` `g1-ultra-tier` with an AI Ultra plan. Never
-   throws: without a project, requests use Antigravity's fallback one."
-  [provider config access-token]
-  (let [endpoint (endpoint provider config)
-        loaded (try
-                 (cloud-code-post! endpoint access-token "loadCodeAssist" {:metadata {:ideType "ANTIGRAVITY"}})
-                 (catch Exception e
-                   (logger/warn logger-tag "Could not load the account's project:" (ex-message e))
-                   nil))
+  "The account's Cloud Code project and its tiers, e.g. `:paid-tier`
+   `g1-ultra-tier` with an AI Ultra plan. With `onboard?`, an account with no
+   tier yet is onboarded (onboardUser), as Antigravity does; one with a tier
+   but no project gets none, so requests use Antigravity's fallback one.
+   Throws when loadCodeAssist fails: without its answer, onboarding could
+   put the account on the wrong tier."
+  [endpoint access-token {:keys [onboard? ide-version]}]
+  (let [loaded (cloud-code-post! endpoint access-token "loadCodeAssist" {:metadata {:ideType "ANTIGRAVITY"}})
         project (or (project-id (:cloudaicompanionProject loaded))
-                    (try
-                      (onboard-user! endpoint access-token (onboard-tier-id loaded)
-                                     (:version (client-version (get-in config [:providers provider]))))
-                      (catch Exception e
-                        (logger/warn logger-tag "Could not onboard the account:" (ex-message e))
-                        nil)))]
+                    (when (and onboard? (not (:currentTier loaded)))
+                      (try
+                        (onboard-user! endpoint access-token (onboard-tier-id loaded)
+                                       (or ide-version default-client-version))
+                        (catch Exception e
+                          (logger/warn logger-tag "Could not onboard the account:" (ex-message e))
+                          nil))))]
     (assoc-some {}
                 :project-id project
                 :tier (get-in loaded [:currentTier :id])
                 :paid-tier (get-in loaded [:paidTier :id]))))
+
+(defonce ^:private project-lookups*
+  ;; provider → a delay of the project loadCodeAssist gives, nil if none: a
+  ;; login without a project looks it up once per process, outside the
+  ;; token renewal's cross-process lock
+  (atom {}))
+
+(defn ^:private auth-project-id
+  "The project of `provider-auth`: the one its login got, else the one
+   loadCodeAssist gives now, looked up once per process (no onboarding: the
+   login did that), nil if none."
+  [provider endpoint {:keys [project-id api-key]}]
+  (or project-id
+      (when api-key
+        (let [provider (or provider "antigravity")
+              lookup (delay
+                       (try
+                         (:project-id (account-project! endpoint api-key {:onboard? false}))
+                         (catch Exception e
+                           (logger/warn logger-tag "Could not look up the account's project, using Antigravity's fallback one:"
+                                        (ex-message e))
+                           nil)))]
+          @(get (swap! project-lookups* #(if (contains? % provider) % (assoc % provider lookup)))
+                provider)))))
 
 (defn ^:private fetch-available-models!
   "The account's models (Cloud Code's fetchAvailableModels), with their
@@ -446,10 +515,12 @@
   [{:keys [provider config auth-type api-key api-url provider-auth]}]
   (when (= :auth/oauth auth-type)
     (or (try
-          (not-empty (parse-models (fetch-available-models! (cond-> (endpoint provider config)
-                                                              api-url (assoc :api-url api-url))
-                                                            api-key
-                                                            (:project-id provider-auth))))
+          (let [endpoint (cond-> (endpoint provider config)
+                           api-url (assoc :api-url api-url))]
+            (not-empty (parse-models (fetch-available-models! endpoint
+                                                              api-key
+                                                              (auth-project-id provider endpoint
+                                                                               (assoc provider-auth :api-key api-key))))))
           (catch Exception e
             (logger/warn logger-tag "Could not fetch the account's models:" (ex-message e))
             nil))
@@ -493,20 +564,27 @@
    and a 5h limit) of each group of models sharing a quota, as Cloud Code
    names them (e.g. `Gemini Models`, `Claude and GPT models`)."
   [{:keys [groups]}]
-  (vec (for [group groups
-             :when (map? group)
-             bucket (:buckets group)
-             :when (map? bucket)
-             :let [window (bucket->window group bucket)]
-             :when window]
-         window)))
+  (let [windows (for [group groups
+                      :when (map? group)
+                      bucket (:buckets group)
+                      :when (map? bucket)
+                      :let [window (bucket->window group bucket)]
+                      :when window]
+                  window)]
+    ;; ids made of a group's name and window can repeat: number the repeats
+    (first (reduce (fn [[acc used] {:keys [id] :as window}]
+                     (let [unique-id (first (remove used (cons id (map #(str id "-" %) (iterate inc 2)))))]
+                       [(conj acc (assoc window :id unique-id)) (conj used unique-id)]))
+                   [[] #{}]
+                   windows))))
 
 (defn ^:private fetch-quota
   "`:quota :fetch`: the account's quota windows."
   [{:keys [provider-auth config provider]}]
-  (let [project (:project-id provider-auth)]
+  (let [endpoint (endpoint provider config)
+        project (auth-project-id provider endpoint provider-auth)]
     (quota-summary->windows
-     (cloud-code-post! (endpoint (or provider "antigravity") config)
+     (cloud-code-post! endpoint
                        (:api-key provider-auth)
                        "retrieveUserQuotaSummary"
                        (if project {:project project} {})))))
@@ -522,11 +600,22 @@
       (catch Exception e
         (logger/error logger-tag "Finishing the login failed:" (ex-message e))))))
 
+(def ^:private login-timeout-ms
+  "How long a login waits for the browser's redirect before its callback
+   server stops."
+  (* 10 60 1000))
+
+(defonce ^:private current-logins*
+  ;; provider → the `finish!` of its latest login attempt
+  (atom {}))
+
 (defn ^:private start-callback-server!
   "Serves the browser redirect of a login started with `verifier` and
    `state`: the code is exchanged before the browser gets its page, so the
    page tells whether the login worked. `on-login` gets the tokens,
-   `on-failure` the reason. Throws when the port can't be listened on."
+   `on-failure` the reason. A redirect of another attempt changes nothing.
+   Returns a fn stopping the server (after a pause letting the browser render
+   the page). Throws when the port can't be listened on."
   [{:keys [verifier state on-login on-failure]}]
   (let [server* (promise)
         stop! #(future
@@ -538,9 +627,8 @@
                {:port callback-port
                 :callback-path callback-path
                 :sync-success? true
-                :on-success (fn [{:keys [code] :as callback}]
-                              (when (not= state (:state callback))
-                                (throw (ex-info "This browser tab belongs to an earlier login attempt: finish the login in the tab ECA opened last, or start it again." {})))
+                :state state
+                :on-success (fn [{:keys [code]}]
                               (try
                                 (on-login (oauth-authorize code verifier))
                                 (catch Exception e
@@ -552,15 +640,26 @@
                 :on-error (fn [error]
                             (logger/error logger-tag "OAuth error:" error)
                             (on-failure error)
-                            (stop!))})))))
+                            (stop!))})))
+    stop!))
 
 (defn ^:private save-login!
-  "Saves the login's tokens and the account's project under `provider`."
+  "Saves the login's tokens and the account's project under `provider`. A
+   project lookup failing leaves the login without one: requests look it up
+   again (see `auth-project-id`)."
   [provider db* config {:keys [access-token refresh-token expires-at]}]
-  (let [project (account-project! provider config access-token)]
-    (logger/info logger-tag (format "Logged in, tier %s, paid tier %s, %s project"
-                                    (:tier project "unknown") (:paid-tier project "none")
-                                    (if (:project-id project) "with a" "without a")))
+  (let [project (try
+                  (account-project! (endpoint provider config) access-token
+                                    {:onboard? true
+                                     :ide-version (:version (client-version (get-in config [:providers provider])))})
+                  (catch Exception e
+                    (logger/warn logger-tag "Logged in, but could not load the account's project:" (ex-message e))
+                    nil))]
+    (when project
+      (logger/info logger-tag (format "Logged in, tier %s, paid tier %s, %s project"
+                                      (:tier project "unknown") (:paid-tier project "none")
+                                      (if (:project-id project) "with a" "without a"))))
+    (swap! project-lookups* dissoc provider)
     (swap! db* assoc-in [:auth provider]
            (merge {:step :login/done
                    :type :auth/oauth
@@ -571,17 +670,43 @@
 
 (defn ^:private start-login!
   "Starts a browser login, calling `done!` once it's saved, and `on-failure`
-   with the reason when it fails: the browser URL."
+   with the reason when it fails: the browser URL. The login's callback
+   server stops when the login leaves its `:login/waiting-browser` step
+   (e.g. a cancel), or after `login-timeout-ms` without a redirect."
   [provider db* config done! on-failure]
-  (let [{:keys [verifier state url]} (oauth-url)]
-    (start-callback-server!
-     {:verifier verifier
-      :state state
-      :on-login (fn [tokens]
-                  (in-background! (fn []
-                                    (save-login! provider db* config tokens)
-                                    (done!))))
-      :on-failure on-failure})
+  (let [{:keys [verifier state url]} (oauth-url)
+        finished* (atom false)
+        watch-key [::login state]
+        waiting? #(= :login/waiting-browser (get-in % [:auth provider :step]))
+        finish! (fn [] (when (compare-and-set! finished* false true)
+                         (remove-watch db* watch-key)
+                         true))
+        ;; a newer attempt replaces this one's server (see
+        ;; `oauth/start-oauth-server!`): this one stops watching
+        _ (when-let [finish-previous! (get (first (swap-vals! current-logins* assoc provider finish!)) provider)]
+            (finish-previous!))
+        stop! (start-callback-server!
+               {:verifier verifier
+                :state state
+                :on-login (fn [tokens]
+                            (finish!)
+                            (in-background! (fn []
+                                              (save-login! provider db* config tokens)
+                                              (done!))))
+                :on-failure (fn [error]
+                              (finish!)
+                              (on-failure error))})]
+    (add-watch db* watch-key (fn [_ _ old new]
+                               (when (and (waiting? old) (not (waiting? new)) (finish!))
+                                 (logger/info logger-tag "Login no longer waiting for the browser, stopping its callback server")
+                                 (stop!))))
+    (future
+      (Thread/sleep (long login-timeout-ms))
+      (when (finish!)
+        (logger/warn logger-tag "No Google login redirect came, stopping its callback server")
+        (stop!)
+        (swap! db* update-in [:auth provider] #(if (waiting? {:auth {provider %}}) {} %))
+        (on-failure "the login timed out waiting for the browser: start it again.")))
     url))
 
 ;; Settings-based login (providers/login flow)
@@ -617,19 +742,18 @@
 
 (defn ^:private renew-token-step
   "`:login/renew-token`: new tokens, keeping the refresh token when Google
-   sends none, and the account's project when the login got none."
-  [{:keys [db* provider config]}]
+   sends none. Only the token request: this runs under the renewal's
+   cross-process lock (see `eca.llm-api.auth`), so a login without a project
+   looks it up outside it (see `auth-project-id`)."
+  [{:keys [db* provider]}]
   (let [auth (get-in @db* [:auth provider])
-        {:keys [access-token refresh-token expires-at]} (oauth-refresh (:refresh-token auth))
-        project (when-not (:project-id auth)
-                  (account-project! provider config access-token))]
+        {:keys [access-token refresh-token expires-at]} (oauth-refresh (:refresh-token auth))]
     (swap! db* update-in [:auth provider] merge
-           (merge {:step :login/done
-                   :type :auth/oauth
-                   :api-key access-token
-                   :refresh-token refresh-token
-                   :expires-at expires-at}
-                  project))))
+           {:step :login/done
+            :type :auth/oauth
+            :api-key access-token
+            :refresh-token refresh-token
+            :expires-at expires-at})))
 
 ;; --- Errors
 
@@ -651,21 +775,30 @@
       message (assoc :message (str "Antigravity " (or status "error") ": " message)))
     error-data))
 
+(def ^:private duration-unit-ms {"h" 3600000 "m" 60000 "s" 1000 "ms" 1})
+
+(def ^:private duration-re
+  "A duration of numbers with units, e.g. `3.95s` (protobuf's) or `1h2m3s`."
+  #"(?:\d+(?:\.\d+)?(?:ms|h|m|s))+")
+
 (defn ^:private duration->ms
-  "Milliseconds of a protobuf duration, e.g. `3.95s`."
+  "Milliseconds of a duration (see `duration-re`), nil if it isn't one."
   [duration]
-  (when-let [[_ seconds] (and (string? duration) (re-matches #"\s*([0-9.]+)s\s*" duration))]
-    (some-> (parse-double seconds) (* 1000) long)))
+  (when-let [duration (and (string? duration) (re-matches duration-re (string/trim duration)))]
+    (long (reduce + (for [[_ n unit] (re-seq #"(\d+(?:\.\d+)?)(ms|h|m|s)" duration)]
+                      (* (parse-double n) (duration-unit-ms unit)))))))
 
 (defn ^:private retry-after-ms
   "`:errors :retry-after-ms`: when a 429's quota resets (epoch ms), from its
-   RetryInfo detail or its \"reset after 3s\" message."
+   RetryInfo detail or its \"reset after 1h2m3s\" message."
   [{:keys [error-data]}]
   (when-let [{:keys [details message]} (error-body (:body error-data))]
     (when-let [delay-ms (or (some #(when (string/ends-with? (str (get % (keyword "@type"))) "RetryInfo")
                                      (duration->ms (:retryDelay %)))
                                   details)
-                            (some-> (re-find #"reset after (\d+)s" (str message)) second parse-long (* 1000)))]
+                            (some-> (re-find (re-pattern (str "reset after (" duration-re ")")) (str message))
+                                    second
+                                    duration->ms))]
       (+ (System/currentTimeMillis) delay-ms))))
 
 ;; --- The API: Gemini's generateContent in Cloud Code's envelope
@@ -709,7 +842,10 @@
            schema (cond-> schema
                     (contains? schema :const) (assoc :enum [(:const schema)])
                     (and (:oneOf schema) (not (:anyOf schema))) (assoc :anyOf (:oneOf schema))
-                    (sequential? (:type schema)) (assoc :type (first types))
+                    ;; `["null"]`: no type left
+                    (sequential? (:type schema)) (as-> s (if (seq types)
+                                                           (assoc s :type (first types))
+                                                           (dissoc s :type)))
                     nullable? (assoc :nullable true)
                     (and (:format schema) (not (schema-formats (:format schema)))) (dissoc :format)
                     (:allOf schema) (as-> s (reduce (fn [acc sub]
@@ -730,7 +866,11 @@
                                                                            (vec (distinct (filter #(props (name %)) required)))))))]
        (cond-> schema
          (and (= "object" (:type schema)) (empty? (:properties schema))) (dissoc :properties :required)
-         (empty? (:required schema)) (dissoc :required))))))
+         (empty? (:required schema)) (dissoc :required)
+         ;; Gemini's enums are strings only, e.g. not a numeric `const`'s
+         (and (contains? schema :enum)
+              (not (and (sequential? (:enum schema)) (seq (:enum schema)) (every? string? (:enum schema)))))
+         (dissoc :enum))))))
 
 (defn ^:private ->function-declaration [{:keys [full-name description parameters]}]
   (let [params (clean-schema parameters)]
@@ -789,23 +929,57 @@
                        (concat calls outputs))
                      group))))))
 
+(defn ^:private claude-model?
+  "Whether `model` is an Anthropic one, as fetchAvailableModels tells
+   (`provider-data`), else by its name."
+  [model provider-data]
+  (let [{:keys [model-provider api-provider]} provider-data]
+    (if (or model-provider api-provider)
+      (boolean (some #(some-> % (string/includes? "ANTHROPIC")) [model-provider api-provider]))
+      (boolean (re-find #"(?i)claude" (str model))))))
+
+;; A thought signature only validates for the model that made it, so ECA keeps
+;; it with that model's id, `<model>|<signature>`, in the history's
+;; `:external-id` (signatures are base64: no `|`).
+
+(defn ^:private tag-signature [model signature]
+  (when signature
+    (if model (str model "|" signature) signature)))
+
+(defn ^:private signature-for
+  "The signature of a history `external-id` (see `tag-signature`) to send to
+   `model`: nil when another model made it. One saved without its model (by
+   an earlier ECA) goes as it is."
+  [external-id model]
+  (when (string? external-id)
+    (if-let [[_ made-by signature] (re-matches #"([^|]+)\|(.+)" external-id)]
+      (when (= made-by model) signature)
+      external-id)))
+
 (defn ^:private message->content
   "One ECA history message as a Gemini content, `{:role :parts}`, nil when
-   Gemini has nothing to get from it: its reasoning, other providers' server
-   tools. A call without a signature gets the sentinel with `sentinel?`."
-  [{:keys [role content]} supports-image? sentinel?]
+   Gemini has nothing to get from it: other providers' server tools, and
+   reasoning but `replay-reason?`'s (as thoughts, with their signature). A
+   call without a signature for `model` gets the sentinel with `sentinel?`."
+  [{:keys [role content]} {:keys [supports-image? sentinel? model replay-reason?]}]
   (let [foreign-api? (let [origin (:api content)]
                        (and origin (not= :antigravity origin)))]
     (case role
       "user" {:role "user" :parts (content-parts content supports-image?)}
       "system" {:role "user" :parts (content-parts content false)}
       "assistant" {:role "model" :parts (content-parts content false)}
+      "reason" (when (and replay-reason? (not foreign-api?))
+                 (when-let [signature (signature-for (:external-id content) model)]
+                   {:role "model"
+                    :parts [{:thought true
+                             :text (or (:text content) "")
+                             :thoughtSignature signature}]}))
       "tool_call" (when-not foreign-api?
                     {:role "model"
                      :parts [(assoc-some {:functionCall {:name (encode-tool-name (:full-name content))
                                                          :args (or (:arguments content) {})
                                                          :id (:id content)}}
-                                         :thoughtSignature (or (:external-id content)
+                                         :thoughtSignature (or (signature-for (:external-id content) model)
                                                                (when sentinel? skip-thought-signature)))]})
       "tool_call_output" (when-not foreign-api?
                            (let [text (llm-util/stringfy-tool-result content)
@@ -822,17 +996,31 @@
       nil)))
 
 (defn ^:private ->contents
-  "ECA's history as Gemini contents, consecutive turns of a role merged."
-  [messages supports-image? sentinel?]
-  (->> (group-parallel-tool-calls messages)
-       (keep #(message->content % supports-image? sentinel?))
-       (filter (comp seq :parts))
-       (reduce (fn [acc {:keys [role parts] :as content}]
-                 (let [prev (peek acc)]
-                   (if (= role (:role prev))
-                     (conj (pop acc) (update prev :parts into parts))
-                     (conj acc (update content :parts vec)))))
-               [])))
+  "ECA's history as Gemini contents, consecutive turns of a role merged. For
+   a Claude model, the reasoning of the latest turn (after the last user
+   message) goes back as thoughts: Anthropic wants a tool call's thinking
+   block before it."
+  [messages {:keys [model provider-data] :as opts}]
+  (let [messages (vec (group-parallel-tool-calls messages))
+        ;; the user message starting the latest turn: not one sent along
+        ;; with tool results (e.g. a steer), which joins their turn
+        turn-start? (fn [i]
+                      (and (= "user" (:role (nth messages i)))
+                           (not (and (pos? i) (= "tool_call_output" (:role (nth messages (dec i))))))))
+        latest-turn-start (or (some #(when (turn-start? %) %) (range (dec (count messages)) -1 -1))
+                              -1)
+        claude? (claude-model? model provider-data)]
+    (->> messages
+         (keep-indexed (fn [i message]
+                         (message->content message
+                                           (assoc opts :replay-reason? (and claude? (> i latest-turn-start))))))
+         (filter (comp seq :parts))
+         (reduce (fn [acc {:keys [role parts] :as content}]
+                   (let [prev (peek acc)]
+                     (if (= role (:role prev))
+                       (conj (pop acc) (update prev :parts into parts))
+                       (conj acc (update content :parts vec)))))
+                 []))))
 
 (def ^:private thinking-config
   ;; No level nor budget: a model id is one thinking level, which Cloud Code
@@ -841,19 +1029,27 @@
 
 (defn ^:private generate-request
   "The `request` of the envelope: Gemini's generateContent body."
-  [{:keys [model provider-data instructions tools max-output-tokens reason? supports-image? extra-payload]} messages]
+  [{:keys [model provider-data instructions tools max-output-tokens reason? supports-image? extra-payload
+           prompt-cache-key]} messages]
   (deep-merge
-   (assoc-some {:contents (->contents messages supports-image? (thought-signature-sentinel? model provider-data))
+   (assoc-some {:contents (->contents messages {:supports-image? supports-image?
+                                                :sentinel? (thought-signature-sentinel? model provider-data)
+                                                :model model
+                                                :provider-data provider-data})
                 :systemInstruction {:role "user"
                                     :parts [{:text (str system-instruction-prefix instructions)}]}
-                :sessionId session-id}
+                :sessionId (session-id prompt-cache-key messages)}
                :tools (when (seq tools)
                         [{:functionDeclarations (mapv ->function-declaration tools)}])
                :generationConfig (not-empty
                                   (assoc-some {}
                                               :maxOutputTokens max-output-tokens
                                               :thinkingConfig (when reason? thinking-config))))
-   extra-payload))
+   ;; ECA strips only an API's top-level `:reasoning-keys` from a variant
+   ;; when not reasoning, and the thinking config sits in generationConfig
+   (cond-> extra-payload
+     (and (not reason?) (map? (:generationConfig extra-payload)))
+     (update :generationConfig dissoc :thinkingConfig))))
 
 (defn ^:private envelope [{:keys [model project-id]} request]
   {:project (or project-id default-project-id)
@@ -888,11 +1084,11 @@
   [{:keys [rid api-url api-key user-agent body extra-headers on-data on-error on-response-headers cancelled?
            response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   (let [stream? (boolean on-data)
-        url (cloud-code-url api-url (if stream? "streamGenerateContent?alt=sse" "generateContent"))
         headers (request-headers api-key user-agent extra-headers stream?)]
-    (llm-util/log-request logger-tag rid url body headers)
     (try
-      (let [{:keys [status body] resp-headers :headers}
+      (let [url (cloud-code-url api-url (if stream? "streamGenerateContent?alt=sse" "generateContent"))
+            _ (llm-util/log-request logger-tag rid url body headers)
+            {:keys [status body] resp-headers :headers}
             (http/post url
                        {:headers headers
                         :body (json/generate-string body)
@@ -905,9 +1101,10 @@
         (when on-response-headers
           (on-response-headers resp-headers))
         (if (not= 200 status)
-          (let [body-str (if stream? (slurp body) body)]
-            (logger/warn logger-tag (format "Unexpected response status: %s body: %s" status body-str))
-            (on-error {:message (format "Antigravity response status: %s body: %s" status body-str)
+          (let [body-str (if stream? (slurp body) body)
+                summary (error-summary body-str)]
+            (logger/warn logger-tag (format "Unexpected response status: %s, %s" status summary))
+            (on-error {:message (format "Antigravity response status %s: %s" status summary)
                        :status status
                        :body body-str
                        :headers resp-headers}))
@@ -942,9 +1139,11 @@
                 (finally
                   (stop-fn)))))))
       (catch clojure.lang.ExceptionInfo e
-        (if (:silent? (ex-data e))
-          (throw e)
-          (on-error (llm-util/request-error e))))
+        (cond
+          (:silent? (ex-data e)) (throw e)
+          ;; a URL off googleapis.com (see `cloud-code-url`): nothing was sent
+          (:api-url (ex-data e)) (on-error {:message (ex-message e)})
+          :else (on-error (llm-util/request-error e))))
       (catch Exception e
         (on-error (llm-util/request-error e))))))
 
@@ -960,13 +1159,14 @@
 
 (defn ^:private stream-handler
   "A request's event handler and its state: the text, reasoning and tool
-   calls go to the callbacks as they come."
-  [{:keys [on-message-received on-reason on-prepare-tool-call]} tool-names]
+   calls go to the callbacks as they come, their thought signatures tagged
+   with `model`, which made them (see `tag-signature`)."
+  [{:keys [on-message-received on-reason on-prepare-tool-call]} tool-names model]
   (let [state* (atom {:tool-calls []})
         finish-reason! (fn [signature]
                          (when-let [id (:reason-id @state*)]
                            (on-reason (assoc-some {:status :finished :id id}
-                                                  :external-id (or (:reason-signature @state*) signature)))
+                                                  :external-id (tag-signature model (or (:reason-signature @state*) signature))))
                            (swap! state* dissoc :reason-id :reason-signature)))
         on-part (fn [{:keys [text thought thoughtSignature functionCall inlineData]}]
                   (if thought
@@ -988,7 +1188,7 @@
                               call (assoc-some {:id (or (not-empty (:id functionCall)) (str (random-uuid)))
                                                 :full-name (get tool-names encoded encoded)
                                                 :arguments arguments}
-                                               :external-id thoughtSignature)]
+                                               :external-id (tag-signature model thoughtSignature))]
                           (swap! state* update :tool-calls conj call)
                           (on-prepare-tool-call {:id (:id call)
                                                  :full-name (:full-name call)
@@ -1013,7 +1213,7 @@
                   (when usageMetadata
                     (swap! state* assoc :usage usageMetadata))
                   (when-let [blocked (:blockReason promptFeedback)]
-                    (swap! state* assoc :finish-reason blocked))
+                    (swap! state* assoc :block-reason blocked))
                   (when finishReason
                     (swap! state* assoc :finish-reason finishReason))))}))
 
@@ -1051,7 +1251,7 @@
       (letfn [(stream! [body api-key on-error]
                 ;; One HTTP attempt: its own parser state, retried from here
                 ;; while nothing streamed yet.
-                (let [{:keys [state* finish-reason! on-data]} (stream-handler callbacks @tool-names*)
+                (let [{:keys [state* finish-reason! on-data]} (stream-handler callbacks @tool-names* (:model opts))
                       error* (atom nil)
                       result (base-request! (assoc (request-opts body api-key)
                                                    :on-data on-data
@@ -1059,8 +1259,10 @@
                   (cond
                     ;; replay-safe while nothing reached the chat
                     @error* (let [{:keys [content? tool-calls]} @state*]
+                              ;; no dangling reasoning
+                              (finish-reason! nil)
                               (on-error @error* (not (or content? (seq tool-calls)))))
-                    (= :done result) (let [{:keys [tool-calls usage finish-reason content?]} @state*]
+                    (= :done result) (let [{:keys [tool-calls usage finish-reason block-reason content?]} @state*]
                                        (finish-reason! nil)
                                        (when usage (on-usage-updated (->usage usage)))
                                        (cond
@@ -1073,11 +1275,17 @@
                                          (= "MAX_TOKENS" finish-reason)
                                          (on-message-received {:type :limit-reached :tokens (->usage usage)})
 
-                                         (and (not content?) (refusal-reasons finish-reason))
-                                         (on-message-received {:type :refusal :category finish-reason})
+                                         ;; a blocked prompt (any blockReason, e.g. OTHER) fails
+                                         ;; the same way again: not a premature stop
+                                         (and (not content?) (or block-reason (refusal-reasons finish-reason)))
+                                         (on-message-received {:type :refusal :category (or block-reason finish-reason)})
+
+                                         ;; no finishReason: the stream was cut, ECA continues it
+                                         (and content? (nil? finish-reason))
+                                         (on-message-received {:type :finish :finish-reason "STOP" :premature? true})
 
                                          content?
-                                         (on-message-received {:type :finish :finish-reason (or finish-reason "STOP")})
+                                         (on-message-received {:type :finish :finish-reason finish-reason})
 
                                          :else
                                          (on-error {:message "Antigravity stream ended without a response"
@@ -1105,11 +1313,17 @@
    variant's `:model` (see `parse-models`) is the model id to send, e.g.
    `gemini-4-neon-low` for `gemini-4-neon`'s `low` variant."
   [_opts {:keys [model flat-instructions user-messages past-messages tools max-output-tokens reason? supports-image?
-                 extra-payload extra-headers api-url api-key auth-type provider-auth provider-config model-capabilities
-                 cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
+                 extra-payload extra-headers api-url api-key auth-type provider provider-auth provider-config model-capabilities
+                 prompt-cache-key cancelled? response-headers-timeout-seconds stream-idle-timeout-seconds]}]
   (when-not (and (= :auth/oauth auth-type) api-key)
     (throw (ex-info "Antigravity needs a Google login: run /login antigravity. It never uses an API key, so unset ANTIGRAVITY_API_KEY and any `key` of the antigravity provider." {})))
-  (let [variant-model (shared/not-blank (when (string? (:model extra-payload)) (:model extra-payload)))]
+  (let [variant-model (shared/not-blank (when (string? (:model extra-payload)) (:model extra-payload)))
+        user-agent (user-agent provider-config)
+        ;; a URL off googleapis.com gets no project lookup: the request refuses it
+        project-id (if (google-api-url? (or (shared/normalize-api-url api-url) default-api-url))
+                     (auth-project-id provider {:api-url api-url :user-agent user-agent}
+                                      (assoc provider-auth :api-key api-key))
+                     (:project-id provider-auth))]
     {:model (or variant-model model)
      :provider-data (:provider-data model-capabilities)
      :instructions flat-instructions
@@ -1123,8 +1337,9 @@
      :extra-headers extra-headers
      :api-url api-url
      :api-key api-key
-     :user-agent (user-agent provider-config)
-     :project-id (:project-id provider-auth)
+     :user-agent user-agent
+     :project-id project-id
+     :prompt-cache-key prompt-cache-key
      :cancelled? cancelled?
      :response-headers-timeout-seconds response-headers-timeout-seconds
      :stream-idle-timeout-seconds stream-idle-timeout-seconds}))

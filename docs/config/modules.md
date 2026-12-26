@@ -367,7 +367,7 @@ An unknown key is ignored, with a warning in `/modules`.
 | `:errors` | `{:enrich :recoverable? :recover! :retry-after-ms}`, each `(fn [ctx])`: its error messages, recoveries and retry times. |
 | `:transcription` | `{:transcribe (fn [ctx request]) :supported? (fn [ctx])}`: speech to text, for `eca/transcription`'s `audio/transcribe`. `ctx` has `:provider`, `:auth-type`, `:api-key`, `:api-url`, `:provider-auth` and `:config`; `request` has `:audio` (bytes), `:mime-type`, `:language` and `:model` (`transcription.model`), each maybe nil. It returns `{:text}`, maybe with the `:model` that transcribed; an `ex-info` with an `:error-response` `{:message}` is the error users see. The optional `:supported?` gets `:provider`, `:auth-type`, `:config` and `:db`: whether that login or key can transcribe. Only the provider ids that declare it transcribe, not the ones inheriting them. |
 
-`:apis` maps an API name, like `"openai-chat"`, to its entry. A provider's config names it with `:api`, any module's API: `"openai-chat"`, `"openai-responses"` (also `"openai"`), `"anthropic"`, `"ollama"` and `"bedrock"` are ECA's. The request and callbacks follow ECA's own code: see [ECA's APIs](https://github.com/editor-code-assistant/eca/tree/master/src/eca/modules/providers), e.g. `openai_chat.clj`.
+`:apis` maps an API name, like `"openai-chat"`, to its entry. A provider's config names it with `:api`, any module's API: `"openai-chat"`, `"openai-responses"` (also `"openai"`), `"anthropic"`, `"ollama"`, `"bedrock"` and `"antigravity"` are ECA's. The request and callbacks follow ECA's own code: see [ECA's APIs](https://github.com/editor-code-assistant/eca/tree/master/src/eca/modules/providers), e.g. `openai_chat.clj`.
 
 | Key | |
 |-----|--|

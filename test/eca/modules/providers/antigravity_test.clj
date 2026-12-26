@@ -46,7 +46,7 @@
    :instructions "Be helpful."
    :user-messages [{:role "user" :content [{:type :text :text "Hi"}]}]
    :past-messages []
-   :api-url "https://cloudcode.test"
+   :api-url "https://cloudcode-test.googleapis.com"
    :api-key "access-token"
    :project-id "my-project"
    :reason? true
@@ -63,7 +63,7 @@
       (let [events* (atom [])]
         (m.antigravity/chat! base-opts (callbacks events*))
         (testing "the request is Cloud Code's envelope around generateContent"
-          (is (match? [{:url "https://cloudcode.test/v1internal:streamGenerateContent?alt=sse"
+          (is (match? [{:url "https://cloudcode-test.googleapis.com/v1internal:streamGenerateContent?alt=sse"
                         :headers {"Authorization" "Bearer access-token"
                                   "User-Agent" #"^antigravity/hub/"
                                   "Accept" "text/event-stream"}
@@ -82,7 +82,7 @@
         (testing "thoughts, text, usage and finish reach the callbacks in order"
           (is (match? [[:reason {:status :started :id string?}]
                        [:reason {:status :thinking :text "Thinking..."}]
-                       [:reason {:status :finished :external-id "sig-1"}]
+                       [:reason {:status :finished :external-id "gemini-4-hydrogen-xhigh|sig-1"}]
                        [:message {:type :text :text "Hello"}]
                        [:message {:type :text :text " world"}]
                        [:usage {:input-tokens 6 :input-cache-read-tokens 4 :output-tokens 5}]
@@ -120,7 +120,7 @@
           (is (match? [{:id string?
                         :full-name "eca__read_file"
                         :arguments {"path" "/a" "opts" {"n" 1}}
-                        :external-id "call-sig"}]
+                        :external-id "gemini-4-hydrogen-xhigh|call-sig"}]
                       @called*)))
         (testing "tools go as function declarations Gemini takes"
           (is (= [{:functionDeclarations [{:name "eca__read_file"
@@ -152,23 +152,23 @@
                   {:role "tool_call_output" :content {:id "1" :full-name "a" :output {:contents []}}}
                   {:role "tool_call" :content {:id "2" :full-name "b" :arguments {}}}
                   {:role "tool_call_output" :content {:id "2" :full-name "b" :output {:contents []}}}]
-                 false true))))
+                 {:sentinel? true}))))
   (testing "a call without a signature gets the skip sentinel when the model takes it"
     (is (match? [{:role "model" :parts [{:thoughtSignature "skip_thought_signature_validator"}]}]
                 (#'m.antigravity/->contents
                  [{:role "tool_call" :content {:id "1" :full-name "a" :arguments {}}}]
-                 false true)))
+                 {:sentinel? true})))
     (is (match? [{:role "model" :parts [(m/equals {:functionCall map?})]}]
                 (#'m.antigravity/->contents
                  [{:role "tool_call" :content {:id "1" :full-name "a" :arguments {}}}]
-                 false false))))
+                 {:sentinel? false}))))
   (testing "reasoning and other APIs' entries are dropped"
     (is (= [{:role "user" :parts [{:text "q"}]}]
            (#'m.antigravity/->contents
             [{:role "user" :content "q"}
              {:role "reason" :content {:text "hmm"}}
              {:role "tool_call" :content {:id "1" :full-name "a" :api :anthropic}}]
-            false true)))))
+            {:sentinel? true :model "gemini-3-flash"})))))
 
 (deftest thought-signature-sentinel-test
   (testing "from who serves the model, as fetchAvailableModels tells"
@@ -231,7 +231,7 @@
 
 (def ^:private request-base
   "What ECA gives `request-opts` besides the model and login."
-  {:api-url "https://cloudcode.test"
+  {:api-url "https://cloudcode-test.googleapis.com"
    :user-messages [{:role "user" :content [{:type :text :text "Hi"}]}]
    :past-messages []
    :cancelled? (constantly false)})
@@ -492,28 +492,274 @@
         (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no refresh token"
                               (#'m.antigravity/oauth-authorize "code" "verifier")))))))
 
+(defn ^:private with-cloud-code
+  "Runs `f` with Cloud Code answering each method with `(answers method)`, a
+   body or `{:status :body}`, recording `[method body]` calls."
+  [answers f]
+  (let [calls* (atom [])]
+    (with-redefs [http/post (fn [url opts]
+                              (let [method (second (re-find #"v1internal:(\w+)" url))
+                                    answer (answers method)]
+                                (swap! calls* conj [method (json/parse-string (:body opts) true)])
+                                (if (and (map? answer) (:status answer))
+                                  (update answer :body json/generate-string)
+                                  {:status 200 :body (json/generate-string answer)})))]
+      (f calls*))))
+
+(def ^:private test-endpoint {:api-url "https://cloudcode-test.googleapis.com" :user-agent "ua"})
+
 (deftest account-project-test
-  (testing "an account without a project gets onboarded to its default tier"
-    (let [calls* (atom [])]
-      (with-redefs [http/post (fn [url opts]
-                                (let [method (second (re-find #"v1internal:(\w+)" url))]
-                                  (swap! calls* conj [method (json/parse-string (:body opts) true)])
-                                  {:status 200
-                                   :body (json/generate-string
-                                          (case method
-                                            "loadCodeAssist" {:currentTier {:id "free-tier"}
-                                                              :paidTier {:id "g1-ultra-tier"}
-                                                              :allowedTiers [{:id "legacy-tier"} {:id "standard-tier" :isDefault true}]}
-                                            "onboardUser" {:done true :response {:cloudaicompanionProject {:id "proj-1"}}}))}))]
-        (is (= {:project-id "proj-1" :tier "free-tier" :paid-tier "g1-ultra-tier"}
-               (#'m.antigravity/account-project! "antigravity"
-                                                 {:providers {"antigravity" {:url "https://cloudcode.test"
-                                                                             :antigravityClient {:version "9.9.9"}}}}
-                                                 "tok")))
+  (testing "an account with no tier yet gets onboarded to its default tier"
+    (with-cloud-code
+      {"loadCodeAssist" {:paidTier {:id "g1-ultra-tier"}
+                         :allowedTiers [{:id "legacy-tier"} {:id "standard-tier" :isDefault true}]}
+       "onboardUser" {:done true :response {:cloudaicompanionProject {:id "proj-1"}}}}
+      (fn [calls*]
+        (is (= {:project-id "proj-1" :paid-tier "g1-ultra-tier"}
+               (#'m.antigravity/account-project! test-endpoint "tok" {:onboard? true :ide-version "9.9.9"})))
         (is (match? [["loadCodeAssist" {:metadata {:ideType "ANTIGRAVITY"}}]
                      ["onboardUser" {:tier_id "standard-tier" :metadata {:ide_type "ANTIGRAVITY"
                                                                          :ide_version "9.9.9"}}]]
-                    @calls*))))))
+                    @calls*)))))
+  (testing "an account with a tier but no project isn't onboarded: it uses the fallback project"
+    (with-cloud-code
+      {"loadCodeAssist" {:currentTier {:id "free-tier"} :paidTier {:id "g1-ultra-tier"}}}
+      (fn [calls*]
+        (is (= {:tier "free-tier" :paid-tier "g1-ultra-tier"}
+               (#'m.antigravity/account-project! test-endpoint "tok" {:onboard? true})))
+        (is (= ["loadCodeAssist"] (map first @calls*))))))
+  (testing "a failed loadCodeAssist throws, and nothing gets onboarded"
+    (with-cloud-code
+      {"loadCodeAssist" {:status 503 :body {:error {:status "UNAVAILABLE" :message "try later"}}}}
+      (fn [calls*]
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"loadCodeAssist failed \(503\): UNAVAILABLE: try later"
+                              (#'m.antigravity/account-project! test-endpoint "tok" {:onboard? true})))
+        (is (= ["loadCodeAssist"] (map first @calls*))))))
+  (testing "without onboard?, none either"
+    (with-cloud-code
+      {"loadCodeAssist" {:allowedTiers [{:id "standard-tier" :isDefault true}]}}
+      (fn [calls*]
+        (is (= {} (#'m.antigravity/account-project! test-endpoint "tok" {:onboard? false})))
+        (is (= ["loadCodeAssist"] (map first @calls*)))))))
+
+(deftest auth-project-id-test
+  (reset! @#'m.antigravity/project-lookups* {})
+  (testing "a login's project goes as it is, with no lookup"
+    (with-cloud-code {}
+      (fn [calls*]
+        (is (= "p" (#'m.antigravity/auth-project-id "antigravity" test-endpoint {:project-id "p" :api-key "tok"})))
+        (is (= [] @calls*)))))
+  (testing "a login without one looks it up once per process, without onboarding"
+    (with-cloud-code
+      {"loadCodeAssist" {:cloudaicompanionProject "looked-up"}}
+      (fn [calls*]
+        (is (= "looked-up" (#'m.antigravity/auth-project-id "antigravity" test-endpoint {:api-key "tok"})))
+        (is (= "looked-up" (#'m.antigravity/auth-project-id "antigravity" test-endpoint {:api-key "tok"})))
+        (is (= ["loadCodeAssist"] (map first @calls*))))))
+  (testing "a failed lookup leaves it without one, and isn't retried on every request"
+    (reset! @#'m.antigravity/project-lookups* {})
+    (with-cloud-code
+      {"loadCodeAssist" {:status 500 :body {}}}
+      (fn [calls*]
+        (is (nil? (#'m.antigravity/auth-project-id "other" test-endpoint {:api-key "tok"})))
+        (is (nil? (#'m.antigravity/auth-project-id "other" test-endpoint {:api-key "tok"})))
+        (is (= ["loadCodeAssist"] (map first @calls*))))))
+  (reset! @#'m.antigravity/project-lookups* {}))
+
+(deftest renew-token-step-test
+  (doseq [[label auth] [["with a project" {:project-id "p"}]
+                        ["without a project" {}]]]
+    (testing (str label ", a renewal only asks Google for a token: no Cloud Code call under the lock")
+      (let [urls* (atom [])
+            db* (atom {:auth {"antigravity" (merge {:type :auth/oauth :api-key "old" :refresh-token "r" :expires-at 1}
+                                                   auth)}})]
+        (with-redefs [http/post (fn [url _]
+                                  (swap! urls* conj url)
+                                  {:status 200 :body (json/generate-string {:access_token "new" :expires_in 3600})})]
+          (#'m.antigravity/renew-token-step {:db* db* :provider "antigravity" :config {}})
+          (is (= ["https://oauth2.googleapis.com/token"] @urls*))
+          (is (match? (merge {:step :login/done :type :auth/oauth :api-key "new" :refresh-token "r" :expires-at #(> % 1)}
+                             auth)
+                      (get-in @db* [:auth "antigravity"])))))))
+  (testing "a refused renewal throws Google's reason, never the body"
+    (let [db* (atom {:auth {"antigravity" {:refresh-token "r"}}})]
+      (with-redefs [http/post (fn [_ _] {:status 400 :body (json/generate-string {:error "invalid_grant"
+                                                                                  :id_token "secret-token"})})]
+        (let [e (try (#'m.antigravity/renew-token-step {:db* db* :provider "antigravity" :config {}})
+                     nil
+                     (catch clojure.lang.ExceptionInfo e e))]
+          (is (= "Google token refresh failed (400): invalid_grant" (ex-message e)))
+          (is (= {:status 400} (ex-data e))))))))
+
+(deftest token-request-errors-test
+  (testing "a non-200 answer reports only its status and error fields"
+    (doseq [[body reason] [[{:error "invalid_grant" :error_description "Token has been expired or revoked."}
+                            "Token has been expired or revoked."]
+                           [{:error {:status "PERMISSION_DENIED" :message "nope"}} "nope"]
+                           [{:access_token "leaked"} "no error details"]
+                           ["<html>access_token=leaked</html>" "no error details"]]]
+      (with-redefs [http/post (fn [_ _] {:status 401 :body (if (string? body) body (json/generate-string body))})]
+        (let [message (try (#'m.antigravity/oauth-refresh "r") nil
+                           (catch clojure.lang.ExceptionInfo e (ex-message e)))]
+          (is (= (str "Google token refresh failed (401): " reason) message))
+          (is (not (string/includes? message "leaked"))))))))
+
+(deftest api-url-refusal-test
+  (testing "only https googleapis.com hosts get the token"
+    (doseq [url ["https://daily-cloudcode-pa.googleapis.com" "https://cloudcode-pa.googleapis.com/" "https://GOOGLEAPIS.com"]]
+      (is (#'m.antigravity/google-api-url? url) url))
+    (doseq [url ["http://daily-cloudcode-pa.googleapis.com" "https://evil.com" "https://googleapis.com.evil.com"
+                 "https://evilgoogleapis.com" "https://x.googleapis.com@evil.com" "localhost:8080" "" nil]]
+      (is (not (#'m.antigravity/google-api-url? url)) (pr-str url))))
+  (testing "Cloud Code calls to another host fail before sending anything"
+    (let [sent* (atom 0)]
+      (with-redefs [http/post (fn [_ _] (swap! sent* inc) {:status 200 :body "{}"})]
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"only sends the Google login's token to https googleapis.com hosts, not to https://evil.example"
+                              (#'m.antigravity/cloud-code-post! {:api-url "https://evil.example"} "tok" "loadCodeAssist" {})))
+        (testing "and so do chat requests, as an error"
+          (let [events* (atom [])]
+            (m.antigravity/chat! (assoc base-opts :api-url "http://localhost:9999") (callbacks events*))
+            (is (match? [[:error {:message #"not to http://localhost:9999"}]] @events*))))
+        (is (= 0 @sent*))))))
+
+(deftest session-id-test
+  (let [chat-a [{:role "user" :content [{:type :text :text "Fix the bug"}]}]
+        chat-b [{:role "user" :content "Write docs"}]
+        id #(#'m.antigravity/session-id %1 %2)]
+    (testing "the same across a chat's requests"
+      (is (= (id "u@ECA/code" chat-a)
+             (id "u@ECA/code" (into chat-a [{:role "assistant" :content "ok"} {:role "user" :content "more"}])))))
+    (testing "another for another chat or agent"
+      (is (not= (id "u@ECA/code" chat-a) (id "u@ECA/code" chat-b)))
+      (is (not= (id "u@ECA/code" chat-a) (id "u@ECA/plan" chat-a))))
+    (testing "a UUID, made at run time"
+      (is (uuid? (parse-uuid (id nil []))))
+      (is (delay? @#'m.antigravity/process-session-seed)))
+    (testing "requests send it"
+      (with-responses
+        [[{:candidates [{:content {:role "model" :parts [{:text "Hi"}]} :finishReason "STOP"}]}]]
+        (fn [requests*]
+          (m.antigravity/chat! (assoc base-opts :prompt-cache-key "u@ECA/code") (callbacks (atom [])))
+          (is (= (id "u@ECA/code" (:user-messages base-opts))
+                 (get-in (first @requests*) [:body :request :sessionId]))))))))
+
+(deftest finish-test
+  (testing "a stream with content but no finishReason was cut: a premature finish, so ECA continues"
+    (with-responses
+      [[{:candidates [{:content {:role "model" :parts [{:text "Hel"}]}}]}]]
+      (fn [_]
+        (let [events* (atom [])]
+          (m.antigravity/chat! base-opts (callbacks events*))
+          (is (match? [[:message {:type :text :text "Hel"}]
+                       [:message {:type :finish :finish-reason "STOP" :premature? true}]]
+                      @events*))))))
+  (testing "with a finishReason, a normal finish"
+    (with-responses
+      [[{:candidates [{:content {:role "model" :parts [{:text "Hello"}]} :finishReason "STOP"}]}]]
+      (fn [_]
+        (let [events* (atom [])]
+          (m.antigravity/chat! base-opts (callbacks events*))
+          (is (match? [[:message {:type :text}] [:message (m/equals {:type :finish :finish-reason "STOP"})]]
+                      @events*))))))
+  (testing "a prompt blocked for any reason, OTHER too, is a refusal"
+    (with-responses
+      [[{:promptFeedback {:blockReason "OTHER"}}]]
+      (fn [_]
+        (let [events* (atom [])]
+          (m.antigravity/chat! base-opts (callbacks events*))
+          (is (= [[:message {:type :refusal :category "OTHER"}]] @events*))))))
+  (testing "a stream error after thoughts closes the reasoning first"
+    (with-redefs [http/post (fn [_ _]
+                              {:status 200
+                               :body (java.io.ByteArrayInputStream.
+                                      (.getBytes (str (sse [{:candidates [{:content {:parts [{:thought true :text "hmm"}]}}]}])
+                                                      "data: {\"error\":{\"code\":500,\"message\":\"boom\"}}\n\n")))})]
+      (let [events* (atom [])]
+        (m.antigravity/chat! base-opts (callbacks events*))
+        (is (match? [[:reason {:status :started}]
+                     [:reason {:status :thinking}]
+                     [:reason {:status :finished}]
+                     [:error {:status 500}]]
+                    @events*))))))
+
+(deftest non-200-test
+  (testing "a non-200 answer reports its status and error, not its body"
+    (with-redefs [http/post (fn [_ _] {:status 403
+                                       :body (java.io.ByteArrayInputStream.
+                                              (.getBytes (json/generate-string {:error {:status "PERMISSION_DENIED"
+                                                                                        :message "denied"
+                                                                                        :details [{:token "secret"}]}})))})]
+      (let [events* (atom [])]
+        (m.antigravity/chat! base-opts (callbacks events*))
+        (is (match? [[:error {:status 403 :message "Antigravity response status 403: PERMISSION_DENIED: denied"}]]
+                    @events*))))))
+
+(deftest thought-signatures-test
+  (testing "signatures are kept with the model that made them"
+    (with-responses
+      [[{:candidates [{:content {:parts [{:thought true :text "plan" :thoughtSignature "thought-sig"}
+                                         {:functionCall {:name "eca__read_file" :args {}} :thoughtSignature "call-sig"}]}
+                       :finishReason "STOP"}]}]]
+      (fn [_]
+        (let [events* (atom [])
+              called* (atom nil)]
+          (m.antigravity/chat! (assoc base-opts :model "claude-opus-4-6-thinking")
+                               (assoc (callbacks events*) :on-tools-called #(do (reset! called* %) nil)))
+          (is (match? (m/embeds [[:reason {:status :finished :external-id "claude-opus-4-6-thinking|thought-sig"}]])
+                      @events*))
+          (is (match? [{:external-id "claude-opus-4-6-thinking|call-sig"}] @called*))))))
+  (let [history [{:role "user" :content "q"}
+                 {:role "reason" :content {:text "plan" :external-id "claude-opus-4-6-thinking|thought-sig"}}
+                 {:role "tool_call" :content {:id "1" :full-name "a" :arguments {} :external-id "claude-opus-4-6-thinking|call-sig"}}
+                 {:role "tool_call_output" :content {:id "1" :full-name "a" :output {:contents []}}}]]
+    (testing "a Claude model gets the latest turn's thoughts back, before its calls, with their signatures"
+      (is (match? [{:role "user"}
+                   {:role "model" :parts [{:thought true :text "plan" :thoughtSignature "thought-sig"}
+                                          {:functionCall {:name "a"} :thoughtSignature "call-sig"}]}
+                   {:role "user" :parts [{:functionResponse {:id "1"}}]}]
+                  (#'m.antigravity/->contents history {:model "claude-opus-4-6-thinking"
+                                                       :provider-data {:model-provider "MODEL_PROVIDER_ANTHROPIC"}}))))
+    (testing "earlier turns' thoughts aren't sent"
+      (is (match? [{:role "user"} {:role "model" :parts [(m/equals {:functionCall map? :thoughtSignature "call-sig"})]}
+                   {:role "user"} {:role "model" :parts [{:text "done"}]} {:role "user" :parts [{:text "next"}]}]
+                  (#'m.antigravity/->contents (into history [{:role "assistant" :content "done"}
+                                                             {:role "user" :content "next"}])
+                                              {:model "claude-opus-4-6-thinking"}))))
+    (testing "after a /model switch, another model's signatures are dropped: a Gemini 3 model gets the sentinel"
+      (is (match? [{:role "user"}
+                   {:role "model" :parts [(m/equals {:functionCall map? :thoughtSignature "skip_thought_signature_validator"})]}
+                   {:role "user"}]
+                  (#'m.antigravity/->contents history {:model "gemini-3-pro-high" :sentinel? true})))
+      (testing "and another Claude model gets neither the thoughts nor the call's signature"
+        (is (match? [{:role "user"}
+                     {:role "model" :parts [(m/equals {:functionCall map?})]}
+                     {:role "user"}]
+                    (#'m.antigravity/->contents history {:model "claude-sonnet-4-6"})))))
+    (testing "a signature saved without its model goes as it is"
+      (is (match? [{:role "model" :parts [{:thoughtSignature "legacy"}]}]
+                  (#'m.antigravity/->contents [{:role "tool_call" :content {:id "1" :full-name "a" :external-id "legacy"}}]
+                                              {:model "gemini-3-pro-high" :sentinel? true}))))))
+
+(deftest variant-thinking-config-test
+  (testing "with reasoning off, a variant's thinkingConfig is dropped, its other generationConfig kept"
+    (let [request #(#'m.antigravity/generate-request
+                    (assoc base-opts :reason? %
+                           :extra-payload {:generationConfig {:temperature 0.2 :thinkingConfig {:thinkingLevel "high"}}})
+                    [])]
+      (is (= {:maxOutputTokens 1000 :temperature 0.2} (:generationConfig (request false))))
+      (is (match? {:temperature 0.2 :thinkingConfig {:includeThoughts true :thinkingLevel "high"}}
+                  (:generationConfig (request true)))))))
+
+(deftest duration-test
+  (is (= 3950 (#'m.antigravity/duration->ms "3.95s")))
+  (is (= 3723000 (#'m.antigravity/duration->ms "1h2m3s")))
+  (is (= 90500 (#'m.antigravity/duration->ms "1m30s500ms")))
+  (is (nil? (#'m.antigravity/duration->ms "soon")))
+  (let [now (System/currentTimeMillis)
+        reset-ms (#'m.antigravity/retry-after-ms
+                  {:error-data {:status 429
+                                :body (json/generate-string {:error {:message "Your quota will reset after 1h2m3s."}})}})]
+    (is (<= (+ now 3723000) reset-ms (+ now 3724000)))))
 
 (defn ^:private oauth-callback!
   [port query]
@@ -536,3 +782,64 @@
           (is (= [{:access-token "a"}] @logins)))
         (finally
           (oauth/stop-oauth-server! port))))))
+
+(defn ^:private serving? [port]
+  (try (oauth-callback! port "") true
+       (catch java.io.FileNotFoundException _ true) ;; a 404: still serving
+       (catch java.io.IOException _ false)))
+
+(deftest login-server-lifetime-test
+  (let [port (oauth/get-free-port)]
+    (with-redefs [m.antigravity/callback-port port]
+      (testing "cancelling the login stops its callback server"
+        (let [db* (atom {:auth {"antigravity" {:step :login/waiting-browser}}})
+              failures* (atom [])]
+          (#'m.antigravity/start-login! "antigravity" db* {} (fn []) #(swap! failures* conj %))
+          (try
+            (is (serving? port))
+            (swap! db* assoc-in [:auth "antigravity"] {})
+            (Thread/sleep 2500)
+            (is (not (serving? port)))
+            (is (= [] @failures*))
+            (finally (oauth/stop-oauth-server! port)))))
+      (testing "with no redirect in time, it stops, and the login fails"
+        (with-redefs [m.antigravity/login-timeout-ms 100]
+          (let [db* (atom {:auth {"antigravity" {:step :login/waiting-browser}}})
+                failures* (atom [])]
+            (#'m.antigravity/start-login! "antigravity" db* {} (fn []) #(swap! failures* conj %))
+            (try
+              (Thread/sleep 2700)
+              (is (not (serving? port)))
+              (is (match? [#"timed out"] @failures*))
+              (is (= {} (get-in @db* [:auth "antigravity"])))
+              (finally (oauth/stop-oauth-server! port)))))))))
+
+(deftest stale-redirect-test
+  (let [port (oauth/get-free-port)
+        logins (atom [])]
+    (with-redefs [m.antigravity/callback-port port
+                  m.antigravity/oauth-authorize (fn [_ _] {:access-token "a"})]
+      (#'m.antigravity/start-callback-server! {:verifier "v" :state "s"
+                                               :on-login #(swap! logins conj %)
+                                               :on-failure #(swap! logins conj [:failure %])})
+      (try
+        (is (string/includes? (oauth-callback! port "error=access_denied&state=old") "earlier login attempt"))
+        (is (string/includes? (oauth-callback! port "code=c&state=old") "earlier login attempt"))
+        (Thread/sleep 700)
+        (is (= [] @logins) "another attempt's redirect neither logs in nor fails this one")
+        (finally
+          (oauth/stop-oauth-server! port))))))
+
+(deftest clean-schema-edge-test
+  (testing "a type of only null leaves no type"
+    (is (= {:nullable true} (#'m.antigravity/clean-schema {:type ["null"]}))))
+  (testing "a const that isn't a string gives no enum"
+    (is (= {:type "integer"} (#'m.antigravity/clean-schema {:type "integer" :const 3})))
+    (is (= {:type "string" :enum ["a"]} (#'m.antigravity/clean-schema {:type "string" :const "a"})))))
+
+(deftest quota-unique-ids-test
+  (is (= ["models-5h" "models-5h-2" "models-5h-3"]
+         (map :id (#'m.antigravity/quota-summary->windows
+                   {:groups [{:displayName "Models" :buckets [{:window "5h" :remainingFraction 0.5}
+                                                              {:window "5h" :remainingFraction 0.4}]}
+                             {:displayName "Models" :buckets [{:window "5h" :remainingFraction 0.3}]}]})))))

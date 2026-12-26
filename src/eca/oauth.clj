@@ -28,6 +28,14 @@
         ;; Change fill color to white for display on colored background
         (string/replace #"fill:#f8f8f8" "fill:#ffffff"))))
 
+(defn ^:private web-uri
+  "`uri` when it's an http(s) one, the only kind the page may link to: the
+   redirect's `error_uri` comes from whoever sent the browser there."
+  [uri]
+  (when (and (string? uri)
+             (re-find #"(?i)^https?://" uri))
+    uri))
+
 (defn ^:private render-oauth-page
   "Render the OAuth HTML page with success or error state."
   [{:keys [success? error-code error-description error-uri]}]
@@ -36,7 +44,7 @@
                        :error (not success?)
                        :error-code (or error-code "unknown_error")
                        :error-description error-description
-                       :error-uri error-uri
+                       :error-uri (web-uri error-uri)
                        :logo-svg @logo-svg}))
 
 (defn get-free-port []
@@ -79,13 +87,18 @@
   (-> (response/response (render-oauth-page page-opts))
       (response/content-type "text/html")))
 
-(defn ^:private oauth-handler [request on-success on-error sync-success?]
+(def ^:private stale-state-message
+  "This browser tab belongs to an earlier login attempt: finish the login in the tab ECA opened last, or start it again.")
+
+(defn ^:private oauth-handler [request on-success on-error sync-success? expected-state]
   ;; The HTML response is built and returned synchronously, but on-success/on-error
   ;; run on a background thread after a brief delay so Jetty has time to flush the
   ;; page to the browser. This lets callers safely call stop-oauth-server! from
   ;; their callbacks without racing the response write.
   ;; With sync-success?, on-success runs first instead (e.g. to exchange the code),
   ;; so the page reports whether the login worked rather than claiming success.
+  ;; With expected-state, a redirect of another attempt (or a forged one) calls
+  ;; neither callback: the attempt keeps waiting for its own.
   (let [{:keys [code error error_description error_uri state]} (:params request)
         defer-callback! (fn [f]
                           (future
@@ -94,6 +107,13 @@
                                  (catch Exception e
                                    (logger/error logger-tag "OAuth callback error:" (ex-message e))))))]
     (cond
+      (and expected-state (not= expected-state state))
+      (do
+        (logger/warn logger-tag "Ignoring an OAuth redirect whose state isn't the login attempt's")
+        (html-response {:success? false
+                        :error-code "stale_login"
+                        :error-description stale-state-message}))
+
       (and code sync-success?)
       (let [failure (try
                       (on-success {:code code :state state})
@@ -191,11 +211,14 @@
    then reports the failure if it throws; it must not stop the server itself
    synchronously.
 
+   With `:state`, only a redirect carrying that OAuth state calls them: other
+   ones get an error page, and the server keeps waiting.
+
    When :ssl? is true, starts HTTPS using the bundled localhost certificate.
    `:callback-path`, `/auth/callback` by default, is the path the redirect
    comes back on: some OAuth clients only accept the one they registered.
    Throws an ex-info with an `:error-response` when the server can't start."
-  [{:keys [on-error on-success port ssl? sync-success? callback-path]
+  [{:keys [on-error on-success port ssl? sync-success? callback-path state]
     :or {callback-path "/auth/callback"}}]
   (locking oauth-server-by-port*
     (let [port (or port (get-free-port))]
@@ -203,7 +226,7 @@
         (logger/info logger-tag (format "Replacing the OAuth server on port %d with a newer login attempt" port))
         (stop-oauth-server! port))
       (let [handler (-> (fn [request]
-                          (oauth-handler request on-success on-error sync-success?))
+                          (oauth-handler request on-success on-error sync-success? state))
                         wrap-keyword-params
                         wrap-params)
             request-handler (fn [request]
