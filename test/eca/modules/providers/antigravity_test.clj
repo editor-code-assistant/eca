@@ -251,8 +251,10 @@
    :past-messages []
    :cancelled? (constantly false)})
 
-(deftest request-opts-variant-model-test
+(defn ^:private request-opts-variant-model-cases []
   (let [base {:auth-type :auth/oauth :api-key "tok" :model "gemini-4-neon"
+              :api-url (:api-url request-base)
+              :provider-auth (:provider-auth request-base)
               :model-capabilities {:provider-data {:model-provider "MODEL_PROVIDER_GOOGLE" :thinking? true}}}]
     (testing "a variant's model id replaces the model's, and stays out of the request body"
       (is (match? {:model "gemini-4-neon-low"
@@ -299,6 +301,15 @@
                                  :request {:contents [{:role "user" :parts [{:text "Hi"}]}]}}}]
                         @requests*))
             (is (not (contains? (get-in (first @requests*) [:body :request]) :model)))))))))
+
+(deftest request-opts-variant-model-test
+  ;; the login has its project, and nothing but the stubbed chat requests goes out
+  (let [stray-urls* (atom [])]
+    (with-redefs [http/post (fn [url _]
+                              (swap! stray-urls* conj url)
+                              (throw (ex-info "No network in this test" {:url url})))]
+      (request-opts-variant-model-cases))
+    (is (= [] @stray-urls*))))
 
 (deftest thinking-config-test
   (testing "a Claude model gets no budget: its model id is its level, which Cloud Code applies"
