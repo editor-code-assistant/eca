@@ -32,6 +32,20 @@ ECA support lots of providers via its supported APIs (openai-chat, openai-respon
     }
     ```
 
+=== "Antigravity (Google account)"
+
+    Uses the Gemini models of your Google AI plan (e.g. AI Pro or Ultra) through Antigravity's Google login, with no API key.
+
+    !!! warning "Against Google's terms"
+
+        Google's Antigravity terms forbid using Antigravity's login outside Antigravity, and Google may suspend your account's Antigravity access for it. Use it at your own risk.
+
+    1. Login via the chat command `/login`.
+    2. Type 'antigravity' and send it.
+    3. Sign in with your Google account in the browser ECA opens (it listens on `localhost:51121`), and done!
+
+    ECA lists the models your account gets from Antigravity and shows their quota in `/quota`. The `antigravity` provider only authenticates with this login: it ignores and refuses API keys.
+
 === "Azure OpenAI"
 
     1. Login via the chat command `/login`.

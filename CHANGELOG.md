@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New `antigravity` provider: Gemini on a Google AI plan (e.g. Ultra) via Antigravity's Google login, no API key. Note: this breaks Google's Antigravity terms.
 - Keep showing tool progress while parallel calls are running instead of switching to `Generating` as soon as one finishes.
 - Check the approval rules again when a `preToolCall` hook changes a call's arguments with `updatedInput`: the changed call skipped the `ask` and `deny` rules.
 - "Approve and remember" of a shell loop or `if` remembers the commands it runs: after one loop, any other ran without asking, whatever its commands.

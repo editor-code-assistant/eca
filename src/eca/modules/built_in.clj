@@ -24,6 +24,7 @@
    [eca.modules.otel :as m.otel]
    [eca.modules.plugins :as m.plugins]
    [eca.modules.providers.anthropic :as m.anthropic]
+   [eca.modules.providers.antigravity :as m.antigravity]
    [eca.modules.providers.azure :as m.azure]
    [eca.modules.providers.bedrock :as m.bedrock]
    [eca.modules.providers.copilot :as m.copilot]
@@ -98,6 +99,7 @@
    m.transcription/module
    ;; APIs, each in its provider's namespace
    m.anthropic/api-module
+   m.antigravity/api-module
    m.bedrock/api-module
    m.ollama/api-module
    m.openai/api-module
@@ -105,6 +107,7 @@
    ;; providers, and their logins and quotas
    m.llm-providers/module
    m.anthropic/module
+   m.antigravity/module
    m.azure/module
    m.bedrock/module
    m.copilot/module

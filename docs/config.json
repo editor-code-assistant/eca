@@ -821,7 +821,8 @@
             "openai-responses",
             "openai-chat",
             "anthropic",
-            "bedrock"
+            "bedrock",
+            "antigravity"
           ]
         },
         "inherit": {

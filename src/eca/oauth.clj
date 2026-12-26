@@ -192,8 +192,11 @@
    synchronously.
 
    When :ssl? is true, starts HTTPS using the bundled localhost certificate.
+   `:callback-path`, `/auth/callback` by default, is the path the redirect
+   comes back on: some OAuth clients only accept the one they registered.
    Throws an ex-info with an `:error-response` when the server can't start."
-  [{:keys [on-error on-success port ssl? sync-success?]}]
+  [{:keys [on-error on-success port ssl? sync-success? callback-path]
+    :or {callback-path "/auth/callback"}}]
   (locking oauth-server-by-port*
     (let [port (or port (get-free-port))]
       (when (get @oauth-server-by-port* port)
@@ -204,7 +207,7 @@
                         wrap-keyword-params
                         wrap-params)
             request-handler (fn [request]
-                              (if (= "/auth/callback" (:uri request))
+                              (if (= callback-path (:uri request))
                                 (handler request)
                                 (-> (response/response "404 Not Found")
                                     (response/status 404))))

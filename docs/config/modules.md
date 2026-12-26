@@ -61,9 +61,11 @@ You can turn any module off, and write your own in Clojure. ECA runs them with [
     | [`eca/api-openai-chat`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/openai_chat.clj) | The OpenAI Chat Completions API, which OpenAI-compatible providers speak. |
     | [`eca/api-ollama`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/ollama.clj) | The Ollama chat API. |
     | [`eca/api-bedrock`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/bedrock.clj) | The AWS Bedrock Converse API. |
+    | [`eca/api-antigravity`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/antigravity.clj) | Antigravity's Cloud Code API: Gemini's generateContent in a project envelope. |
     | **Providers** | |
     | [`eca/llm-providers`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/llm_providers.clj) | Logging into providers, with `/login` or the providers panel, and their subscription quotas (`/quota`). Requests don't need it. |
     | [`eca/anthropic`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/anthropic.clj) | Claude models from Anthropic: a Max subscription, a Console key or a pasted key. |
+    | [`eca/antigravity`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/antigravity.clj) | Gemini on a Google AI plan (e.g. Ultra), through Antigravity's Google login. |
     | [`eca/azure`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/azure.clj) | Azure OpenAI, at your resource URL. |
     | [`eca/bedrock`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/bedrock.clj) | Models on AWS Bedrock, with a bearer token. |
     | [`eca/copilot`](https://github.com/editor-code-assistant/eca/blob/master/src/eca/modules/providers/copilot.clj) | GitHub Copilot models, with your account's model list and quota. |
