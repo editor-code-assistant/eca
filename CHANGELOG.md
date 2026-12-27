@@ -8,6 +8,7 @@
 - `plan` and `explorer`: deny `find -delete` and `rm` on a later line, ask for `find -exec` and multi-line commands, and don't deny e.g. `grep touch src`.
 - Ask for shell commands with a redirection on its own, like `ls; > file`, which empties the file: once `ls` was remembered, they ran without asking.
 - Keep using a config file's last valid version while it's invalid, e.g. half-written: its `deny` rules stopped working. Show the error with several workspace folders too.
+- Run each shell command alone, in the order the model wrote the calls: an image or file it creates was often opened before it was ready.
 
 ## 0.184.2
 

@@ -16,7 +16,7 @@
 
 (deftest parallel-built-ins-test
   (is (= #{"directory_tree" "read_file" "view_image" "grep" "preview_file_change"
-           "editor_diagnostics" "editor_definition" "editor_references" "shell_command" "bg_job"
+           "editor_diagnostics" "editor_definition" "editor_references" "bg_job"
            "spawn_agent" "ask_user" "skill" "fetch_rule" "search_tools"}
          (into #{} (comp (filter :parallel-safe?) (map :name)) (#'f.tools/native-tools {} {})))))
 
