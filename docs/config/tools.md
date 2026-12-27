@@ -417,7 +417,7 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
 ### Parallel tool calls
 
-ECA groups consecutive parallel-safe calls in a model response. Each other call runs alone. ECA runs these groups in the order the model requested, waiting for each group to finish before starting the next.
+ECA groups consecutive parallel-safe calls in a model response. Each other call, like a shell command or a file edit, runs alone. ECA runs these groups in the order the model requested, waiting for each group to finish before starting the next.
 
 Within a group, an automatically approved call can start while an earlier call waits for your approval. Either call can finish first.
 
