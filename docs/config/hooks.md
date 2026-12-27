@@ -310,7 +310,7 @@ Tool hooks honor [`matcher`](#matcher) to target specific tools.
 
 ### `preToolCall`
 
-Fires before a tool is invoked. Use for argument validation, security checks, or parameter rewriting.
+Fires before a tool is invoked, once the [earlier calls](./tools.md#parallel-tool-calls) it waits for finished. Use for argument validation, security checks, or parameter rewriting.
 
 - **Input adds** — `tool_name`, `server`, `tool_input`, `tool_call_id`, `approval`.
 - **Honored output**:

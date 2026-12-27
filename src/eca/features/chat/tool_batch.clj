@@ -342,27 +342,50 @@
             (swap! invalid-arguments-rounds* inc)
             (reset! invalid-arguments-rounds* 0))
           (let [blocked-tool-call-infos* (atom (sorted-map))
+                resolve-tool-call
+                (fn resolve-tool-call [idx {:keys [id full-name arguments-error] :as tool-call}]
+                  (let [{:keys [parameters] :as resolved-tool} (f.tools/resolve-tool full-name all-tools)
+                        full-name (or (:full-name resolved-tool) full-name)
+                        normalize-arguments (or (:normalize-arguments-fn resolved-tool) identity)
+                        arguments (normalize-arguments
+                                   (if parameters
+                                     (tools.util/omit-optional-empty-string-args parameters (:arguments tool-call))
+                                     (:arguments tool-call)))]
+                    (when arguments-error
+                      (logger/warn logger-tag "Tool call arguments are not valid JSON, rejecting the call"
+                                   {:tool-call-id id
+                                    :tool full-name
+                                    :error arguments-error}))
+                    ;; shown if Stop rejects it before it runs
+                    (swap! db* assoc-in [:chats chat-id :tool-calls id :arguments] arguments)
+                    {:idx idx
+                     :group (if (true? (:parallel-safe? resolved-tool)) :parallel idx)
+                     :resolved-tool resolved-tool
+                     :tool-call (assoc tool-call :full-name full-name :arguments arguments)}))
+                show-waiting!
+                (fn show-waiting! [{{:keys [origin name server]} :resolved-tool
+                                    {:keys [id full-name arguments arguments-error]} :tool-call}]
+                  (when-let [summary (when-not arguments-error
+                                       (f.tools/tool-call-summary all-tools full-name arguments config @db* true))]
+                    (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+                    ;; its label if Stop rejects it before its turn
+                    (swap! db* assoc-in [:chats chat-id :tool-calls id :summary] summary)
+                    (f.chat.lifecycle/send-content! chat-ctx :assistant
+                                                    {:type :toolCallPrepare
+                                                     :id id
+                                                     :name name
+                                                     :server (:name server)
+                                                     :origin origin
+                                                     :arguments-text ""
+                                                     :summary summary})))
                 prepare-tool-call
-                (fn prepare-tool-call [idx {:keys [id full-name] :as tool-call}]
+                (fn prepare-tool-call [{:keys [idx resolved-tool]
+                                        {:keys [id full-name arguments-error] :as tool-call} :tool-call}]
                   (let [approved?*                                                    (promise)
                         cleanup*                                                      (promise)
-                        {:keys [origin name server parameters]
-                         :as   resolved-tool}                                           (f.tools/resolve-tool full-name all-tools)
-                        full-name                                                     (or (:full-name resolved-tool) full-name)
+                        {:keys [origin name server]}                                  resolved-tool
                         server-name                                                   (:name server)
                         normalize-arguments                                           (or (:normalize-arguments-fn resolved-tool) identity)
-                        arguments                                                     (if parameters
-                                                                                        (tools.util/omit-optional-empty-string-args parameters (:arguments tool-call))
-                                                                                        (:arguments tool-call))
-                        tool-call                                                     (assoc tool-call
-                                                                                             :full-name full-name
-                                                                                             :arguments (normalize-arguments arguments))
-                        arguments-error                                               (:arguments-error tool-call)
-                        _                                                             (when arguments-error
-                                                                                        (logger/warn logger-tag "Tool call arguments are not valid JSON, rejecting the call"
-                                                                                                     {:tool-call-id id
-                                                                                                      :tool full-name
-                                                                                                      :error arguments-error}))
                         decision-plan                                                 (if arguments-error
                                                                                         ;; Nothing valid to approve or pass to hooks: reject with
                                                                                         ;; the parse error, which the LLM gets as the call's result.
@@ -384,29 +407,12 @@
                         ;; so it respects visible:false / suppressOutput and the
                         ;; hook's real id/name. No synthetic event here.
                         arguments                                                     (normalize-arguments (:arguments decision-plan))
-                        _                                                             (swap! db* assoc-in [:chats chat-id :tool-calls id :arguments] arguments)
                         tool-call                                                     (assoc tool-call :arguments arguments)
                         ask?                                                          (= :ask decision)]
                     {:id id
                      :cleanup* cleanup*
-                     :group (if (true? (:parallel-safe? resolved-tool)) :parallel idx)
                      :ask? ask?
-                     :stop-batch? (and tool-call-blocked-by-hook? stop-turn?)
-                     :show-waiting!
-                         (fn show-waiting! []
-                           (when-let [summary (when-not (= :deny decision)
-                                                (f.tools/tool-call-summary all-tools full-name arguments config @db* true))]
-                             (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
-                             ;; its label if Stop rejects it before its turn
-                             (swap! db* assoc-in [:chats chat-id :tool-calls id :summary] summary)
-                             (f.chat.lifecycle/send-content! chat-ctx :assistant
-                                                             {:type :toolCallPrepare
-                                                              :id id
-                                                              :name name
-                                                              :server server-name
-                                                              :origin origin
-                                                              :arguments-text ""
-                                                              :summary summary})))
+                     :stop-batch? stop-turn?
                      :run!
                          (fn run-tool-call! []
                            ;; An earlier call may have changed the file or granted approval.
@@ -569,29 +575,33 @@
                                                                                       :reason    {:code code}
                                                                                       :details   details
                                                                                       :summary   summary})))))}))
-                prepared (reduce (fn [acc [idx tool-call]]
-                                   (let [prepared-call (prepare-tool-call idx tool-call)]
-                                     ;; preToolCall continue:false short-circuits the rest of this batch.
-                                     (cond-> (conj acc prepared-call)
-                                       (:stop-batch? prepared-call) reduced)))
-                                 []
-                                 (map-indexed vector tool-calls))
-                groups (partition-by :group prepared)]
+                groups (into [] (comp (map-indexed resolve-tool-call) (partition-by :group)) tool-calls)]
             (doseq [group (rest groups)
-                    {:keys [show-waiting!]} group]
-              (show-waiting!))
-            (doseq [group groups]
-              (try
-                ;; Auto-decided calls start first so an approval prompt doesn't hold them back.
-                (doseq [{:keys [id run!]} (concat (remove :ask? group) (filter :ask? group))]
-                  (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
-                  ;; A call Stop already ended has no approval promise to wait for.
-                  (when-not (#{:stopping :cleanup} (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
-                    (run!)))
-                (finally
-                  (let [active (f.chat.tool-calls/get-active-tool-calls @db* chat-id)]
-                    (doseq [{:keys [id] :as call} group]
-                      (await-tool-call! chat-ctx call (get-in active [id :future])))))))
+                    call group]
+              (show-waiting! call))
+            (loop [[group & later-groups] groups]
+              ;; Prepared at its turn, so preToolCall hooks see what the earlier calls did.
+              (let [prepared (reduce (fn [acc call]
+                                       (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+                                       (let [prepared-call (prepare-tool-call call)]
+                                         ;; preToolCall continue:false short-circuits the rest of this batch.
+                                         (cond-> (conj acc prepared-call)
+                                           (:stop-batch? prepared-call) reduced)))
+                                     []
+                                     group)]
+                (try
+                  ;; Auto-decided calls start first so an approval prompt doesn't hold them back.
+                  (doseq [{:keys [id run!]} (concat (remove :ask? prepared) (filter :ask? prepared))]
+                    (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+                    ;; A call Stop already ended has no approval promise to wait for.
+                    (when-not (#{:stopping :cleanup} (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
+                      (run!)))
+                  (finally
+                    (let [active (f.chat.tool-calls/get-active-tool-calls @db* chat-id)]
+                      (doseq [{:keys [id] :as call} prepared]
+                        (await-tool-call! chat-ctx call (get-in active [id :future]))))))
+                (when (and later-groups (not-any? :stop-batch? prepared))
+                  (recur later-groups))))
             (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
             (f.tools/await-tool-servers-refresh! @db* config 5000)
             ;; Token can expire during long tool calls (e.g. spawn_agent),
