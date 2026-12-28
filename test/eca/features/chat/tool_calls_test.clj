@@ -796,7 +796,10 @@
                  (doseq [id asks :when (= :waiting-approval (get-in db [:chats "chat" :tool-calls id :status]))]
                    (deliver waiting id))))
     (with-redefs [f.tools/all-tools (constantly tools)
-                  m.approval/approval (fn [_ tool & _] (if (asks (:name tool)) :ask :allow))
+                  m.approval/approval (fn [_ tool _ _ _ _ {:keys [trust]}]
+                                        (cond (not (asks (:name tool))) :allow
+                                              trust :trust/allow
+                                              :else :ask))
                   f.tools/call-tool! (fn [_ _ _ id & _] (call! id))
                   f.chat.lifecycle/maybe-renew-auth-token (constantly nil)]
       (let [batch (future
@@ -887,8 +890,24 @@
             (f.chat/prompt-stop {:chat-id "chat"} (h/db*) (h/messenger) (h/config) (h/metrics))
             (is (= :stopped (deref batch 3000 :timeout)))
             (is (match? [{:type :toolCallPrepare}
-                         {:type :toolCallRejected :summary "Label of alone waiting"}]
+                         {:type :toolCallRejected :summary "Label of alone waiting" :arguments {"arg" "alone"}}]
                         (sent-contents "alone")))))))))
+
+(deftest before-call-at-its-turn-test
+  (testing "a call's preToolCall hooks run after the earlier groups finished"
+    (let [events (atom [])]
+      (with-redefs [m.hooks/trigger-if-matches!
+                    (fn [hook-type data & _]
+                      (when (= :preToolCall hook-type)
+                        (swap! events conj [:hook (:tool-name data)])))]
+        (with-batch ["p1" "p2" "a" "b"] #{"p1" "p2"} #{}
+          (fn [id]
+            (swap! events conj [:end id])
+            {:contents []})
+          (fn [{:keys [batch]}]
+            (is (= :done (deref batch 3000 :timeout)))
+            (is (= [[:hook "p1"] [:hook "p2"]] (take 2 @events)))
+            (is (= [[:hook "a"] [:end "a"] [:hook "b"] [:end "b"]] (drop 4 @events)))))))))
 
 (deftest alone-approval-test
   (doseq [answer [:user-approve :user-reject]]
@@ -905,6 +924,20 @@
           (answer! "ask" answer)
           (is (= :done (deref batch 3000 :timeout)))
           (is (= (if (= :user-approve answer) ["before" "ask" "after"] ["before" "after"]) @ran)))))))
+
+(deftest trust-during-batch-test
+  (testing "trust turned on while a call waits for approval covers the later groups"
+    (let [ran (atom [])]
+      (with-batch ["a" "b"] #{} #{"a" "b"}
+        (fn [id]
+          (swap! ran conj id)
+          {:contents []})
+        (fn [{:keys [waiting answer! batch]}]
+          (is (= "a" (deref waiting 3000 :timeout)))
+          (swap! (h/db*) assoc-in [:chats "chat" :trust] true)
+          (answer! "a" :user-approve)
+          (is (= :done (deref batch 3000 :timeout)))
+          (is (= ["a" "b"] @ran)))))))
 
 (deftest edit-preview-follows-previous-write-test
   (let [path (str (fs/create-temp-file {:suffix ".txt"}))
