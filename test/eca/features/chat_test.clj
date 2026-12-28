@@ -2550,7 +2550,7 @@
   "API mock for a single long turn that crosses the auto-compact threshold
    again after compacting. `respond` is called with the 1-based LLM call number
    and the helpers {:usage! :read! :compact! :blank-compact! :invalid-compact! :finish! :overflow!}
-   plus the raw `:on-reason` callback."
+   plus the raw `:on-reason` and `:on-prepare-tool-call` callbacks."
   [api-calls* respond]
   (fn [{:keys [user-messages on-first-response-received on-message-received
                on-prepare-tool-call on-tools-called on-usage-updated on-error on-reason]}]
@@ -2559,6 +2559,7 @@
     (respond
      (count @api-calls*)
      {:on-reason on-reason
+      :on-prepare-tool-call on-prepare-tool-call
       :usage! (fn [input-tokens]
                 (on-usage-updated {:input-tokens input-tokens :output-tokens 0}))
       :read! (fn [id]
@@ -5459,6 +5460,117 @@
                    :error-type :thinking-loop}
                   (:prompt-error chat)))
       (is (= :idle (:status chat))))))
+
+(def ^:private broken-tool-name
+  "What NemoChonk wrote as a tool's name, before going on until its output limit."
+  "view_image:\"/home/me/pagoda/frames/shot-12.png\"} - not a valid tool call. Let me use the correct name. \"}eca__view_image__")
+
+(def ^:private invalid-tool-name-nudge?
+  #(string/starts-with? % "Your previous response was cut off and none of its tool calls ran, because it called a tool with an invalid name: view_image:"))
+
+(defn ^:private broken-tool-names-prompt!
+  "A turn whose nth request is answered by the nth of `responses`: `:broken`
+   (text, a complete call, then one with a broken name), `:read` (a call that
+   runs) or `:done`. Returns {:chat :requests :called :after-broken}."
+  [responses]
+  (h/reset-components!)
+  (let [requests* (atom [])
+        called* (atom [])
+        after-broken* (atom 0)
+        read-tool {:name "read_file" :full-name "eca__read_file" :origin :native :server {:name "eca"}}
+        api-mock (fn api-mock [{:keys [user-messages on-first-response-received on-message-received
+                                       on-prepare-tool-call on-tools-called]}]
+                   (let [n (count (swap! requests* conj user-messages))
+                         respond! (fn respond! [n]
+                                    (case (nth responses (dec n))
+                                      :broken (do (on-message-received {:type :text :text "Looking. "})
+                                                  (on-prepare-tool-call {:id (str "ok-" n) :full-name "eca__read_file" :arguments-text "{}"})
+                                                  (on-prepare-tool-call {:id (str "broken-" n) :full-name broken-tool-name :arguments-text ""})
+                                                  (swap! after-broken* inc))
+                                      :read (let [call {:id (str "read-" n) :full-name "eca__read_file"}]
+                                              (on-prepare-tool-call (assoc call :arguments-text "{}"))
+                                              (when (on-tools-called [(assoc call :arguments {})])
+                                                ;; the tool loop's next request
+                                                (respond! (count (swap! requests* conj :tool-round)))))
+                                      :done (do (on-message-received {:type :text :text "Done"})
+                                                (on-message-received {:type :finish}))))]
+                     (on-first-response-received {:type :text})
+                     (try
+                       (respond! n)
+                       ;; as llm-api does with what aborts a stream
+                       (catch clojure.lang.ExceptionInfo e
+                         (when-not (:silent? (ex-data e)) (throw e))))))
+        {:keys [chat-id]} (prompt! {:message "Check the frames"}
+                                   {:all-tools-mock (constantly [read-tool])
+                                    :call-tool-mock (fn [tool-name & _]
+                                                      (swap! called* conj tool-name)
+                                                      {:error false :contents [{:type :text :text "ok"}]})
+                                    :api-mock api-mock})]
+    {:chat (get-in (h/db) [:chats chat-id])
+     :requests @requests*
+     :called @called*
+     :after-broken @after-broken*}))
+
+(deftest prompt-invalid-tool-name-test
+  (testing "the response ends at the broken name, which never reaches the history, and the model is asked to call again"
+    (let [{:keys [chat requests called after-broken]} (broken-tool-names-prompt! [:broken :read :done])]
+      (is (= 3 (count requests)))
+      (is (zero? after-broken) "nothing after the broken name is read")
+      (is (= ["eca__read_file"] called) "the calls of the discarded response don't run")
+      (is (match? [{:role "user" :content [{:type :text :text "Check the frames"}]}
+                   {:role "assistant" :content [{:type :text :text "Looking. "}]}
+                   {:role "user" :content [{:type :text :text invalid-tool-name-nudge?}]}
+                   {:role "tool_call" :content {:id "read-2"}}
+                   {:role "tool_call_output" :content {:id "read-2"}}
+                   {:role "assistant" :content [{:type :text :text "Done"}]}]
+                  (:messages chat)))
+      (is (not (string/includes? (pr-str (:messages chat)) broken-tool-name))
+          "the nudge shows only its start")
+      (is (match? {:chat-content-received
+                   (m/embeds [{:role :system
+                               :content {:type :text
+                                         :text "Model wrote a tool call with an invalid name. Discarded it and asked it to try again."}}
+                              {:role :assistant :content {:type :toolCallRejected :id "ok-1"}}])}
+                  (h/messages)))
+      (is (not-any? #(= "broken-1" (get-in % [:content :id])) (:chat-content-received (h/messages)))
+          "clients never see the broken call")
+      (is (= :idle (:status chat)))
+      (is (nil? (:prompt-error chat)))))
+
+  (testing "the third broken name in a row stops the turn with an error"
+    (let [{:keys [chat requests called]} (broken-tool-names-prompt! [:broken :broken :broken :done])]
+      (is (= 3 (count requests)))
+      (is (empty? called))
+      (is (match? {:message "Model keeps writing tool calls with an invalid name. Stopped."
+                   :error-type :invalid-tool-name}
+                  (:prompt-error chat)))
+      (is (= :idle (:status chat)))))
+
+  (testing "a tool round starts the count again"
+    (let [{:keys [chat requests]} (broken-tool-names-prompt! [:broken :broken :read :broken :broken :done])]
+      (is (= 6 (count requests)))
+      (is (nil? (:prompt-error chat)))
+      (is (= :idle (:status chat))))))
+
+(deftest invalid-tool-name-during-compaction-test
+  (testing "a broken name in a compaction's reply gets the module's retry prompt: the summary is written and the task resumes"
+    (let [chat-id "invalid-tool-name-compaction-chat"
+          api-calls* (atom [])]
+      (repeated-auto-compact-prompt!
+       chat-id api-calls*
+       (fn [call-number {:keys [usage! read! compact! finish! on-prepare-tool-call]}]
+         (case call-number
+           1 (do (usage! 800)
+                 (is (nil? (read! "call-1"))))
+           2 (on-prepare-tool-call {:id "broken" :full-name broken-tool-name :arguments-text ""})
+           3 (compact! "compact-1")
+           4 (finish!))))
+      (is (= 4 (count @api-calls*)) "task, compaction (broken), its retry, resumed task")
+      (is (match? [{:role "user" :content [{:type :text :text #"^Your reply was not an `eca__compact_chat` call"}]}]
+                  (nth @api-calls* 2)))
+      (is (= 1 (count (compact-markers chat-id))))
+      (is (nil? (get-in (h/db) [:chats chat-id :prompt-error])))
+      (is (= :idle (get-in (h/db) [:chats chat-id :status]))))))
 
 (deftest thinking-loop-during-compaction-test
   (testing "a loop in a compaction's reply gets the module's retry prompt: the summary is written and the task resumes"

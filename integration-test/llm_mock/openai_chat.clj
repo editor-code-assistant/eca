@@ -268,6 +268,59 @@
     (send-text-response! ch "Recovered after the loop.")
     (stream-thinking-loop! ch)))
 
+(def invalid-tool-name
+  "Not a tool's name: a call's arguments and the model's talk to itself."
+  "read_file:\"/a.txt\"} - not a valid tool call. Let me use the correct name. \"}eca__read_file__")
+
+(def invalid-tool-name-total-chunks
+  "Chunks of arguments the call with `invalid-tool-name` sends at most."
+  3000)
+
+(defonce ^:private invalid-tool-name-streams* (atom []))
+(defonce ^:private invalid-tool-name-requests* (atom []))
+
+(defn reset-invalid-tool-name!
+  "Forgets the recorded streams and requests of the invalid-tool-name case."
+  []
+  (reset! invalid-tool-name-streams* [])
+  (reset! invalid-tool-name-requests* []))
+
+(defn invalid-tool-name-streams
+  "For each broken stream that ended, the chunks of arguments it sent before
+   the client closed the connection (`invalid-tool-name-total-chunks` when it
+   never did)."
+  []
+  @invalid-tool-name-streams*)
+
+(defn invalid-tool-name-requests
+  "The raw messages of each request of the invalid-tool-name case, title
+   requests excluded."
+  []
+  @invalid-tool-name-requests*)
+
+(defn ^:private invalid-tool-name-0
+  "First a tool call with `invalid-tool-name` and arguments that go on until
+   the client closes the connection; asked again, a text answer."
+  [ch messages]
+  (if (= 1 (count (swap! invalid-tool-name-requests* conj messages)))
+    (let [chunk! (fn [function]
+                   (send-sse! ch {:choices [{:delta {:tool_calls [(merge {:index 0} function)]}}]}))]
+      (future
+        (let [sent (if (chunk! {:id "tool-1" :type "function" :function {:name invalid-tool-name :arguments ""}})
+                     (loop [n 0]
+                       (if (and (< n invalid-tool-name-total-chunks)
+                                (chunk! {:function {:arguments "I'll call `eca__read_file`. "}}))
+                         (do (Thread/sleep 2)
+                             (recur (inc n)))
+                         n))
+                     0)]
+          (swap! invalid-tool-name-streams* conj sent)
+          ;; the client never closed it: end the response properly
+          (when (= sent invalid-tool-name-total-chunks)
+            (send-sse! ch {:choices [{:delta {} :finish_reason "length"}]})
+            (hk/close ch)))))
+    (send-text-response! ch "Recovered after the broken call.")))
+
 (defn ^:private subagent-thinking-loop-0
   "The parent spawns a subagent, whose first request loops while thinking;
    nudged, the subagent answers, then so does the parent."
@@ -391,6 +444,7 @@
                              :subagent-bad-gateway-0 (subagent-bad-gateway-0 ch messages)
                              :thinking-loop-once (thinking-loop-once ch messages)
                              :subagent-thinking-loop-0 (subagent-thinking-loop-0 ch messages)
+                             :invalid-tool-name-0 (invalid-tool-name-0 ch messages)
                              :image-output-0 (image-output-0 ch)
                              :image-output-1 (send-text-response! ch "Done")
                              :stream-error-0 (stream-error-0 ch)

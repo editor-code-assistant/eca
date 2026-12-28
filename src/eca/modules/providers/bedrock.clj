@@ -14,6 +14,7 @@
    [eca.client-http :as client]
    [eca.llm-util :as llm-util]
    [eca.logger :as logger]
+   [eca.message-sanitize :as message-sanitize]
    [eca.modules.providers.variants :as m.variants]
    [eca.shared :as shared :refer [assoc-some join-api-url]]
    [hato.client :as http])
@@ -389,7 +390,7 @@
   (base-request!
    (merge base-opts
           {:rid (llm-util/gen-rid)
-           :body (assoc-some (assoc body :messages (normalize-conversation new-messages nil supports-image?))
+           :body (assoc-some (assoc body :messages (normalize-conversation (message-sanitize/sanitize-outbound-messages new-messages) nil supports-image?))
                              :toolConfig (->tool-config tools))
            :api-key (or fresh-api-key (:api-key base-opts))}
           extra-opts)))

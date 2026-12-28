@@ -18,6 +18,7 @@
    [eca.features.tools :as f.tools]
    [eca.llm-api :as llm-api]
    [eca.logger :as logger]
+   [eca.message-sanitize :as message-sanitize]
    [eca.modules.events :as events]
    [eca.shared :as shared :refer [assoc-some]]))
 
@@ -230,12 +231,95 @@
                    (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx))
       :finish (finish-response! turn msg))))
 
+(defn ^:private end-broken-response!
+  "Ends the request in the middle of a response that can't be used. Its text
+   so far is saved and its tool calls don't run, `rejection` tells clients
+   why. With `retry-text`, the turn goes on in a new request that sends it,
+   with `retry-ctx` as its chat-ctx; else the turn stops with an error."
+  [{:keys [chat-ctx] :as turn}
+   {:keys [error-type rejection retry-text retry-ctx retry-notice stop-message]}]
+  (let [{:keys [db* chat-id]} chat-ctx]
+    (save-received-text! turn)
+    (f.chat.recovery/reject-active-tool-calls! db* chat-ctx {:code :interrupted :text rejection})
+    (if retry-text
+      (do
+        (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text retry-notice})
+        (f.chat.recovery/continue-turn! chat-ctx
+                                        [(f.chat.recovery/user-message retry-text)]
+                                        error-type
+                                        retry-ctx))
+      (do
+        (swap! db* assoc-in [:chats chat-id :prompt-error] {:message stop-message
+                                                            :error-type error-type})
+        (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text stop-message})
+        (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)))
+    ;; The old stream must be closed, or the server keeps generating. A
+    ;; `:silent?` exception aborts it like `assert-chat-not-stopped!` does:
+    ;; llm-api and `request-threw!` ignore it. `continue-turn!` already set
+    ;; the next request's prompt-id, so this request's end is a no-op.
+    (throw (ex-info "Broken response, the request ends"
+                    {:silent? true :chat-id chat-id :error-type error-type}))))
+
+(defn ^:private compacting? [{:keys [db* chat-id]}]
+  (let [chat (get-in @db* [:chats chat-id])]
+    (boolean (or (:compacting? chat) (:auto-compacting? chat)))))
+
+(def ^:private max-invalid-tool-names
+  "How many responses in a row may call a tool with a name that can't be one."
+  3)
+
+(def ^:private invalid-tool-name-shown-length
+  "How many characters of a name that can't be one the model gets back."
+  100)
+
+(defn ^:private invalid-tool-name-nudge [tool-name]
+  (let [text (str tool-name)
+        shown (subs text 0 (min (count text) (long invalid-tool-name-shown-length)))]
+    (str "Your previous response was cut off and none of its tool calls ran, because it called a tool with an invalid name: "
+         shown (when (< (count shown) (count text)) "...")
+         "\nIf the call is still needed, make it again: the name must be exactly the name of an available tool, without arguments or other text.")))
+
+(defn ^:private invalid-tool-name!
+  "The model wrote `tool-name`, e.g. a sentence, as the name of a tool call.
+   The request ends here: a model that does it can go on until its output
+   limit, and providers refuse a history with such a name, so the call never
+   reaches it. The model is asked to call again; after
+   `max-invalid-tool-names` such responses in a row, or two in a compaction,
+   the turn stops."
+  [{:keys [chat-ctx invalid-tool-name-count*] :as turn} tool-name]
+  (let [{:keys [db* chat-id]} chat-ctx
+        compaction? (compacting? chat-ctx)
+        invalid-count (swap! invalid-tool-name-count* inc)
+        retry-text (if compaction?
+                     (:compaction-retry-prompt chat-ctx)
+                     (when (< invalid-count max-invalid-tool-names)
+                       (invalid-tool-name-nudge tool-name)))]
+    (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
+      (logger/warn logger-tag "Tool call with an invalid name" {:chat-id chat-id
+                                                                :name tool-name
+                                                                :count invalid-count
+                                                                :compaction? compaction?
+                                                                :action (if retry-text :retry :stop)})
+      (end-broken-response! turn {:error-type :invalid-tool-name
+                                  :rejection "Tool call interrupted because the model wrote another one with an invalid tool name"
+                                  :retry-text retry-text
+                                  :retry-ctx (-> chat-ctx
+                                                 (assoc :invalid-tool-name-count invalid-count)
+                                                 (dissoc :compaction-retry-prompt))
+                                  :retry-notice "Model wrote a tool call with an invalid name. Discarded it and asked it to try again."
+                                  :stop-message "Model keeps writing tool calls with an invalid name. Stopped."}))))
+
 (defn ^:private on-prepare-tool-call
-  [{:keys [chat-ctx all-tools]} {:keys [id full-name arguments-text]}]
-  (let [{:keys [db* config]} chat-ctx]
+  [{:keys [chat-ctx all-tools] :as turn} {:keys [id full-name arguments-text]}]
+  (let [{:keys [db* config chat-id agent]} chat-ctx]
     (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
     (let [tool (f.tools/resolve-tool full-name all-tools)
           resolved-full-name (or (:full-name tool) full-name)]
+      (when (and (nil? tool)
+                 (message-sanitize/invalid-tool-name? full-name)
+                 ;; `all-tools` are those of the start of the turn
+                 (nil? (f.tools/resolve-tool full-name (f.tools/all-tools chat-id agent @db* config))))
+        (invalid-tool-name! turn full-name))
       (when-not tool
         (logger/warn logger-tag "Tool not found for prepare"
                      {:full-name full-name
@@ -265,8 +349,9 @@
    steered message and the modules' notes (`:chat/next-round`), or nil when the turn ends
    or goes on otherwise (a `/compact` steered meanwhile, a compaction a
    module asked for)."
-  [{:keys [chat-ctx auto-continue-count* add-to-history!]} tc-all-tools tc-user-messages]
+  [{:keys [chat-ctx auto-continue-count* invalid-tool-name-count* add-to-history!]} tc-all-tools tc-user-messages]
   (reset! auto-continue-count* 0)
+  (reset! invalid-tool-name-count* 0)
   (let [{:keys [db* chat-id full-model] :as chat-ctx} (assoc chat-ctx :auto-continue-count 0)
         continue-round (fn []
                          (f.chat.steer/consume-steer-message! chat-id db* chat-ctx add-to-history!)
@@ -321,17 +406,16 @@
    new request once per turn, or once per compaction; then the turn stops."
   [{:keys [chat-ctx reasonings*] :as turn} id period]
   (let [{:keys [db* chat-id]} chat-ctx
-        chat (get-in @db* [:chats chat-id])
-        compacting? (boolean (or (:compacting? chat) (:auto-compacting? chat)))
+        compaction? (compacting? chat-ctx)
         ;; a compaction's request is its module's: it gets the module's retry
         ;; prompt, as a response that leaves it not done (`finish-response!`)
-        retry-text (if compacting?
+        retry-text (if compaction?
                      (:compaction-retry-prompt chat-ctx)
                      (when-not (:thinking-loop-nudged? chat-ctx) thinking-loop-nudge))]
     (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
       (logger/info logger-tag "Thinking loop detected" {:chat-id chat-id
                                                         :period period
-                                                        :compaction? compacting?
+                                                        :compaction? compaction?
                                                         :action (if retry-text :retry :stop)})
       (let [start-time (get-in @reasonings* [id :start-time])]
         (f.chat.lifecycle/send-content! chat-ctx :assistant
@@ -339,32 +423,14 @@
                                          :id id
                                          :total-time-ms (if start-time (- (System/currentTimeMillis) start-time) 0)}))
       (swap! reasonings* dissoc id)
-      (save-received-text! turn)
-      (f.chat.recovery/reject-active-tool-calls!
-       db* chat-ctx {:code :interrupted
-                     :text "Tool call interrupted because the model got stuck in a thinking loop"})
-      (if retry-text
-        (do
-          (f.chat.lifecycle/send-content! chat-ctx :system
-                                          {:type :text
-                                           :text "Model got stuck in a thinking loop. Discarded its thinking and asked it to continue."})
-          (f.chat.recovery/continue-turn! chat-ctx
-                                          [(f.chat.recovery/user-message retry-text)]
-                                          :thinking-loop
-                                          (-> chat-ctx
-                                              (assoc :thinking-loop-nudged? true)
-                                              (dissoc :compaction-retry-prompt))))
-        (let [message "Model got stuck in a thinking loop. Stopped."]
-          (swap! db* assoc-in [:chats chat-id :prompt-error] {:message message
-                                                              :error-type :thinking-loop})
-          (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text message})
-          (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)))
-      ;; The old stream must be closed, or the server keeps generating. A
-      ;; `:silent?` exception aborts it like `assert-chat-not-stopped!` does:
-      ;; llm-api and `request-threw!` ignore it. `continue-turn!` already set
-      ;; the next request's prompt-id, so this request's end is a no-op.
-      (throw (ex-info "Thinking loop, the request ends"
-                      {:silent? true :chat-id chat-id})))))
+      (end-broken-response! turn {:error-type :thinking-loop
+                                  :rejection "Tool call interrupted because the model got stuck in a thinking loop"
+                                  :retry-text retry-text
+                                  :retry-ctx (-> chat-ctx
+                                                 (assoc :thinking-loop-nudged? true)
+                                                 (dissoc :compaction-retry-prompt))
+                                  :retry-notice "Model got stuck in a thinking loop. Discarded its thinking and asked it to continue."
+                                  :stop-message "Model got stuck in a thinking loop. Stopped."}))))
 
 (defn ^:private on-reason
   [{:keys [chat-ctx reasonings* add-to-history!] :as turn} {:keys [status id item-id text external-id delta-reasoning? redacted? data]}]

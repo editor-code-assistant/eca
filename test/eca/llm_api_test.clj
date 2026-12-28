@@ -56,6 +56,15 @@
       (is (= 2 (count messages)))
       (is (every? #(= "user" (:role %)) messages))))
 
+  (testing "a chat saved with a tool name providers refuse can go on"
+    (is (match? {:messages [{:role "tool_call" :content {:full-name "invalid_tool_call"}}
+                            {:role "tool_call_output" :content {:full-name "invalid_tool_call"}}]
+                 :dropped-count 0}
+                (#'llm-api/sanitize-past-messages-for-api
+                 :openai-chat
+                 (for [role ["tool_call" "tool_call_output"]]
+                   {:role role :content {:id "call-1" :full-name "read: \"/a\"} - no" :api :openai-chat}})))))
+
   (testing "drops anthropic server_tool_use and server_tool_result on switch away"
     (let [past [{:role "server_tool_use" :content {:id "stu_1" :name "web_search"
                                                    :api :anthropic}}

@@ -4,6 +4,28 @@
 
 (set! *warn-on-reflection* true)
 
+(def invalid-tool-call-name
+  "The name providers get for a tool call saved with one that can't be a name."
+  "invalid_tool_call")
+
+(defn invalid-tool-name?
+  "Whether `tool-name`, of no tool ECA knows, can't be a tool's: providers
+   refuse a history with it (a 400), so every later request of the chat."
+  [tool-name]
+  (not (re-matches #"[a-zA-Z0-9_-]{1,64}" (str tool-name))))
+
+(defn ^:private with-sendable-tool-name
+  "`message` with `invalid-tool-call-name` if it's a tool call no provider
+   takes, in chats saved before ECA rejected these. Looser than
+   `invalid-tool-name?`: here the tools aren't known, and some providers take
+   longer names, dots and colons."
+  [{:keys [role content] :as message}]
+  (if (and (contains? #{"tool_call" "tool_call_output"} role)
+           (string? (:full-name content))
+           (not (re-matches #"[a-zA-Z0-9_.:-]{1,128}" (:full-name content))))
+    (assoc-in message [:content :full-name] invalid-tool-call-name)
+    message))
+
 (defn module-context?
   "Whether `block`, a message content block, is context a module added: a
    text block with the module's id, `:module`, and maybe its `:data`."
@@ -50,8 +72,14 @@
       (update-blocks (fn [blocks]
                        (map #(if (module-context? %) (dissoc % :module :data) %) blocks)))))
 
+(defn sanitize-outbound-message
+  "`message` as providers may get it: without internal ECA metadata, and with a
+   tool name they accept."
+  [message]
+  (with-sendable-tool-name (strip-internal-message-fields message)))
+
 (defn sanitize-outbound-messages
-  "Strips internal ECA message metadata from an outbound message collection
-   before provider serialization."
+  "`sanitize-outbound-message` for a message collection, before provider
+   serialization."
   [messages]
-  (mapv strip-internal-message-fields messages))
+  (mapv sanitize-outbound-message messages))
