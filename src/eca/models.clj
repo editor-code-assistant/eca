@@ -408,6 +408,7 @@
                                            :auth-type auth-type
                                            :api-key api-key
                                            :account-id (:account-id provider-auth)
+                                           :provider-auth provider-auth
                                            :extra-headers (:extraHeaders provider-config)
                                            :static-models (:models provider-config)})]
                             (cond

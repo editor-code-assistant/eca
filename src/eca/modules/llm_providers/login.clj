@@ -182,7 +182,9 @@
         providers (login-providers @db* config)]
     (if (some #{provider} providers)
       (do (swap! db* assoc-in [:chats chat-id :login-provider] provider)
-          (swap! db* assoc-in [:auth provider] {:step :login/start})
+          ;; the provider's steps may give the earlier login back if this one fails
+          (swap! db* update-in [:auth provider]
+                 #(shared/assoc-some {:step :login/start} :previous-auth (when (:api-key %) %)))
           (when-let [warning (key-auth-override-warning provider config)]
             (send-msg! warning))
           (run-login-step! (assoc ctx :provider provider)))

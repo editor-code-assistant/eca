@@ -69,6 +69,37 @@
         (finally
           (oauth/stop-oauth-server! port server)))))
 
+  (testing "with :state, a redirect of another attempt calls neither callback, its own does"
+    (let [port (oauth/get-free-port)
+          calls (atom [])
+          {:keys [server]} (oauth/start-oauth-server!
+                            {:port port
+                             :state "mine"
+                             :on-success (fn [{:keys [state]}] (swap! calls conj [:success state]))
+                             :on-error (fn [error] (swap! calls conj [:error error]))})]
+      (try
+        (is (string/includes? (callback! port "error=access_denied&state=other") "earlier login attempt"))
+        (is (string/includes? (callback! port "code=c&state=other") "earlier login attempt"))
+        (is (string/includes? (callback! port "error=access_denied") "earlier login attempt"))
+        (Thread/sleep 700)
+        (is (= [] @calls))
+        (callback! port "error=access_denied&state=mine")
+        (Thread/sleep 700)
+        (is (= [[:error "access_denied"]] @calls))
+        (finally
+          (oauth/stop-oauth-server! port server)))))
+
+  (testing "the error page links only to an http(s) error_uri"
+    (let [port (oauth/get-free-port)
+          {:keys [server]} (oauth/start-oauth-server! {:port port :on-success (fn [_]) :on-error (fn [_])})]
+      (try
+        (is (string/includes? (callback! port "error=x&error_uri=https%3A%2F%2Fexample.com%2Fhelp")
+                              "href=\"https://example.com/help\""))
+        (is (not (string/includes? (callback! port "error=x&error_uri=javascript%3Aalert(1)")
+                                   "More information")))
+        (finally
+          (oauth/stop-oauth-server! port server)))))
+
   (testing "a port it can't listen on is a clear error the client can show"
     (with-open [taken (ServerSocket. 0)]
       (let [port (.getLocalPort taken)
