@@ -11,6 +11,7 @@
 - Keep using a config file's last valid version while it's invalid, e.g. half-written: its `deny` rules stopped working. Show the error with several workspace folders too.
 - Run each shell command alone, in the order the model wrote the calls: an image or file it creates was often opened before it was ready.
 - Cut off a tool call with an invalid name, e.g. a sentence, and ask the model again: providers refused every later request of the chat. Chats stuck on one work again.
+- Reject tool call arguments with more text after their JSON, so the model sends the call again: ECA dropped the rest and ran the call.
 
 ## 0.184.2
 
