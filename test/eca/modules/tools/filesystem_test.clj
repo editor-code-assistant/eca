@@ -2,8 +2,8 @@
   (:require
    [babashka.fs :as fs]
    [clojure.java.shell :as shell]
-   [clojure.string :as string]
    [clojure.test :refer [deftest is testing]]
+   [eca.features.chat.ops :as f.chat.ops]
    [eca.features.index :as f.index]
    [eca.features.tools.util :as tools.util]
    [eca.modules :as modules]
@@ -758,24 +758,30 @@
             {"source" (h/file-path "/foo/bar/some_file.clj")
              "destination" (h/file-path "/foo/bar/other_file.clj")}
             {:db {:workspace-folders [{:uri (h/file-uri "file:///foo/bar") :name "foo"}]}})))))
-  (testing "Move successfully"
-    (is (match?
-         {:rollback-changes [{:content nil
-                              :path (h/file-path "/foo/bar/other_file.clj")}
-                             {:content "some content"
-                              :path (h/file-path "/foo/bar/some_file.clj")}]
-          :error false
-          :contents [{:type :text
-                      :text (format "Successfully moved %s to %s"
-                                    (h/file-path "/foo/bar/some_file.clj")
-                                    (h/file-path "/foo/bar/other_file.clj"))}]}
-         (with-redefs [fs/exists? (fn [path] (not (string/includes? path "other_file.clj")))
-                       fs/move (constantly true)
-                       slurp (constantly "some content")]
-           ((get-in m.filesystem/definitions ["move_file" :handler])
-            {"source" (h/file-path "/foo/bar/some_file.clj")
-             "destination" (h/file-path "/foo/bar/other_file.clj")}
-            {:db {:workspace-folders [{:uri (h/file-uri "file:///foo/bar") :name "foo"}]}}))))))
+  (testing "Moving and rolling back a binary file doesn't read it as text"
+    (fs/with-temp-dir [dir {}]
+      (let [source (str (fs/path dir "source"))
+            destination (str (fs/path dir "destination"))
+            data (byte-array [0 -1 -2])]
+        (fs/write-bytes source data)
+        (let [result (with-redefs [slurp (fn [& _] (throw (AssertionError. "Read the file")))]
+                       ((get-in m.filesystem/definitions ["move_file" :handler])
+                        {"source" source "destination" destination} {}))
+              chat {:messages [{:role "user" :content-id "u"} {:role "tool_call_output" :content {:id "t"}}]
+                    :tool-calls {"t" result}}
+              db* (atom {:chats {"c" chat}})
+              rollback! #(f.chat.ops/rollback-chat {:chat-id "c" :content-id "u" :include ["tools"]}
+                                                   db* (h/messenger) (h/metrics))]
+          (is (false? (:error result)))
+          (is (not (fs/exists? source)))
+          (spit source "new file")
+          (is (thrown? java.nio.file.FileAlreadyExistsException (rollback!)))
+          (is (= "new file" (slurp source)))
+          (fs/delete source)
+          (rollback!)
+          (is (not (fs/exists? destination)))
+          (is (= (seq data) (seq (fs/read-all-bytes source))))
+          (is (= {} (rollback!)) "Keeping the messages must not replay the move"))))))
 
 (deftest preview-file-change-test
   (testing "Preview does not modify files"

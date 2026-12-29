@@ -564,14 +564,10 @@
         (fn []
           (let [source (get arguments "source")
                 destination (get arguments "destination")
-                directory? (fs/directory? source)
-                source-content (when-not directory? (slurp source))]
+                directory? (fs/directory? source)]
             (fs/move source destination {:replace-existing false})
             (cond-> (tools.util/single-text-content (format "Successfully moved %s to %s" source destination))
-              (not directory?) (assoc :rollback-changes [{:path destination
-                                                          :content nil}
-                                                         {:path source
-                                                          :content source-content}])))))))
+              (not directory?) (assoc :rollback-changes [{:path source :move-from destination}])))))))
 
 (defn ^:private move-file-summary [{:keys [args]}]
   (let [source (get args "source")

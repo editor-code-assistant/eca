@@ -14,7 +14,9 @@
    [eca.messenger :as messenger]
    [eca.modules.data :as modules.data]
    [eca.modules.events :as events]
-   [eca.shared :as shared :refer [assoc-some]]))
+   [eca.shared :as shared :refer [assoc-some]])
+  (:import
+   [java.nio.file CopyOption Files]))
 
 (set! *warn-on-reflection* true)
 
@@ -203,21 +205,23 @@
               flag? (= "flag" (:role (all-messages target-idx)))
               ;; Index of the first removed message.
               cut-idx (cond-> target-idx flag? inc)
-              tool-calls (:tool-calls chat)
               new-messages (when (contains? include "messages")
                              (into [] (take cut-idx) all-messages))
               removed-messages (when (contains? include "tools")
-                                 (subvec all-messages cut-idx))
-              rollback-changes (->> removed-messages
-                                    (filter #(= "tool_call_output" (:role %)))
-                                    (keep #(get-in tool-calls [(:id (:content %)) :rollback-changes]))
-                                    flatten
-                                    reverse)]
-          (doseq [{:keys [path content]} rollback-changes]
-            (logger/info logger-tag (if content "Restoring file" "Deleting file") path "during rollback")
-            (if content
-              (spit path content)
-              (io/delete-file path true)))
+                                 (subvec all-messages cut-idx))]
+          (doseq [msg (reverse removed-messages)
+                  :when (= "tool_call_output" (:role msg))
+                  :let [call-path [:chats chat-id :tool-calls (get-in msg [:content :id])]
+                        changes (:rollback-changes (get-in @db* call-path))]
+                  :when (seq changes)]
+            (doseq [{:keys [path content move-from]} (reverse changes)]
+              (logger/info logger-tag (if (or content move-from) "Restoring file" "Deleting file") path "during rollback")
+              (cond
+                move-from (Files/move (.toPath (io/file move-from)) (.toPath (io/file path)) (make-array CopyOption 0))
+                content (spit path content)
+                :else (Files/deleteIfExists (.toPath (io/file path)))))
+            ;; A tools-only rollback or a retry after a conflict can revisit the same messages.
+            (swap! db* update-in call-path dissoc :rollback-changes))
           (when new-messages
             (swap! db* update-in [:chats chat-id]
                    #(-> %

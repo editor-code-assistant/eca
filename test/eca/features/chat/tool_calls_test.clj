@@ -1215,7 +1215,7 @@
    approval of the calls with valid arguments; `chat` and `ctx` are added to
    the chat's state and to the chat-ctx.
    Returns {:results :called-arguments :approval-count :hook-types}."
-  [{:keys [rounds approval chat ctx] :or {approval :allow}}]
+  [{:keys [rounds approval chat ctx call!] :or {approval :allow}}]
   (h/reset-components!)
   (let [chat-id "test-chat"
         db* (h/db*)
@@ -1249,7 +1249,7 @@
                                                 nil)
                   f.tools/call-tool! (fn [_ arguments & _]
                                        (swap! called-arguments* conj arguments)
-                                       {:contents [{:text "ok" :type :text}]})
+                                       (if call! (call!) {:contents [{:text "ok" :type :text}]}))
                   f.tools/tool-call-details-before-invocation (fn [_ arguments & _]
                                                                 (when (empty? arguments)
                                                                   (throw (ex-info "details need valid arguments" {}))))
@@ -1261,6 +1261,27 @@
          :called-arguments @called-arguments*
          :approval-count @approval-count*
          :hook-types @hook-types*}))))
+
+(deftest tool-worker-failure-after-result-test
+  (with-redefs [f.chat.lifecycle/send-content! (fn [_ _ {:keys [type]}]
+                                                (when (= :toolCalled type)
+                                                  (throw (ex-info "Notification failed" {}))))]
+    (let [{:keys [results]} (run-tool-rounds! {:rounds [[(valid-call "call-1")]]})]
+      (is (match? [{:new-messages [{:role "tool_call"}
+                                   {:role "tool_call_output" :content {:output {:contents [{:text "ok"}]}}}]}]
+                  results)))))
+
+(deftest tool-worker-failure-before-result-stops-turn-test
+  (let [{:keys [results called-arguments]}
+        (run-tool-rounds! {:rounds [[(valid-call "call-1") (valid-call "call-2")]]
+                           :call! #(throw (OutOfMemoryError.))})]
+    (is (= [nil] results) "Don't request another response without a tool result")
+    (is (= 1 (count called-arguments)) "Don't run the next tool")
+    (is (match? {:status :idle
+                 :prompt-error {:message #"OutOfMemoryError"}
+                 :tool-calls {"call-1" {:status :completed :error true}
+                              "call-2" {:status :completed}}}
+                (get-in (h/db) [:chats "test-chat"])))))
 
 (deftest on-tools-called!-invalid-arguments-test
   (testing "a call with invalid JSON arguments is rejected with the error as its result, and the turn goes on"
