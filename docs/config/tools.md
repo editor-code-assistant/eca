@@ -261,7 +261,7 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
 === "Flatkey"
 
-    [Flatkey](https://flatkey.ai/mcp?utm_source=eca&utm_medium=docs&utm_campaign=own_eca): image and video generation with models such as Seedream, Seedance, Kling and Wan, for example a product image or a short clip for the page you're building.
+    [Flatkey](https://flatkey.ai/mcp?utm_source=eca&utm_medium=docs&utm_campaign=own_eca): image and video generation with models such as Nano Banana 3, GPT Image, Seedance and Kling, for example a product image or a short clip for the page you're building.
 
     ```javascript title="~/.config/eca/config.json"
     {
