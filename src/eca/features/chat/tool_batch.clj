@@ -281,7 +281,7 @@
 
 (defn ^:private await-tool-call!
   "Join a call's worker `f` and finish its cleanup, including after cancellation."
-  [{:keys [db* chat-id] :as chat-ctx} {:keys [id cleanup*]} f]
+  [{:keys [db* chat-id] :as chat-ctx} {:keys [id cleanup*]} f failure*]
   (logger/with-chat-context chat-id (db/parent-chat-id @db* chat-id)
     (let [state #(f.chat.tool-calls/get-tool-call-state @db* chat-id id)]
       (when f
@@ -290,9 +290,19 @@
           (catch java.util.concurrent.CancellationException _
             ;; A cancelled worker still runs its hooks and last transition.
             @cleanup*)
-          (catch Throwable t
-            (logger/debug logger-tag "Ignoring a Throwable while deref'ing a tool call future"
-                          {:tool-call-id id :ex-data (ex-data t) :message (ex-message t) :cause (ex-cause t)})))
+          (catch java.util.concurrent.ExecutionException e
+            (let [{:keys [status name start-time] :as call} (state)
+                  cause (.getName (class (ex-cause e)))
+                  message (str "Tool worker for " name " failed: " cause)]
+              (logger/error logger-tag message {:tool-call-id id :status status})
+              ;; In :cleanup the result is already in history, even if notifying the client failed.
+              (when (= :executing status)
+                (vreset! failure* message)
+                (f.chat.tool-calls/transition-tool-call!
+                 db* chat-ctx id :execution-end
+                 (assoc (select-keys call [:full-name :name :server :origin :arguments :summary])
+                        :error true :outputs [{:type :text :text message}]
+                        :total-time-ms (- (System/currentTimeMillis) start-time)))))))
         (try
           ;; The worker ended without finishing the stopped call.
           (when (= :stopping (:status (state)))
@@ -308,6 +318,44 @@
           (catch Throwable t
             (logger/debug logger-tag "Ignoring an exception while finishing tool call"
                           {:tool-call-id id :ex-data (ex-data t) :message (ex-message t) :cause (ex-cause t)})))))))
+
+(defn ^:private run-tool-groups!
+  "Run groups in order, returning a worker failure only after joining its whole group."
+  [{:keys [db* chat-id] :as chat-ctx} groups prepare-tool-call]
+  (loop [[group & later-groups] groups]
+    ;; Prepare each group at its turn so hooks see the earlier calls' changes.
+    (let [prepared (reduce (fn [acc call]
+                             (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+                             (let [prepared-call (prepare-tool-call call)]
+                               (cond-> (conj acc prepared-call)
+                                 (:stop-batch? prepared-call) reduced)))
+                           []
+                           group)
+          failure* (volatile! nil)]
+      (try
+        ;; Auto-decided calls start first so an approval prompt doesn't hold them back.
+        (doseq [{:keys [id run!]} (concat (remove :ask? prepared) (filter :ask? prepared))]
+          (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+          ;; A call Stop already ended has no approval promise to wait for.
+          (when-not (#{:stopping :cleanup} (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
+            (run!)))
+        (finally
+          (let [active (f.chat.tool-calls/get-active-tool-calls @db* chat-id)]
+            (doseq [{:keys [id] :as call} prepared]
+              (await-tool-call! chat-ctx call (get-in active [id :future]) failure*)))))
+      (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
+      (if (and later-groups (not @failure*) (not-any? :stop-batch? prepared))
+        (recur later-groups)
+        @failure*))))
+
+(defn ^:private fail-turn! [{:keys [db* chat-id] :as chat-ctx} error-type message]
+  (swap! db* update-in [:chats chat-id]
+         #(-> %
+              (dissoc :auto-compacting? :continuing? :compacting?)
+              (assoc :prompt-error {:message message :error-type error-type})))
+  (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text message})
+  (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)
+  nil)
 
 (defn ^:private run-tool-batch!
   [{:keys [db* config chat-id agent messenger metrics] :as chat-ctx}
@@ -579,112 +627,89 @@
             (doseq [group (rest groups)
                     call group]
               (show-waiting! call))
-            (loop [[group & later-groups] groups]
-              ;; Prepared at its turn, so preToolCall hooks see what the earlier calls did.
-              (let [prepared (reduce (fn [acc call]
-                                       (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
-                                       (let [prepared-call (prepare-tool-call call)]
-                                         ;; preToolCall continue:false short-circuits the rest of this batch.
-                                         (cond-> (conj acc prepared-call)
-                                           (:stop-batch? prepared-call) reduced)))
-                                     []
-                                     group)]
-                (try
-                  ;; Auto-decided calls start first so an approval prompt doesn't hold them back.
-                  (doseq [{:keys [id run!]} (concat (remove :ask? prepared) (filter :ask? prepared))]
-                    (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
-                    ;; A call Stop already ended has no approval promise to wait for.
-                    (when-not (#{:stopping :cleanup} (:status (f.chat.tool-calls/get-tool-call-state @db* chat-id id)))
-                      (run!)))
-                  (finally
-                    (let [active (f.chat.tool-calls/get-active-tool-calls @db* chat-id)]
-                      (doseq [{:keys [id] :as call} prepared]
-                        (await-tool-call! chat-ctx call (get-in active [id :future]))))))
-                (when (and later-groups (not-any? :stop-batch? prepared))
-                  (recur later-groups))))
-            (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
-            (f.tools/await-tool-servers-refresh! @db* config 5000)
-            ;; Token can expire during long tool calls (e.g. spawn_agent),
-            ;; so renew before any continuation branch.
-            (f.chat.lifecycle/maybe-renew-auth-token chat-ctx)
-            (let [all-tools (f.tools/all-tools chat-id agent @db* config)
-                  refreshed-provider-auth (get-in @db* [:auth (:provider chat-ctx)])
-                  [_ refreshed-api-key] (llm-util/provider-api-key (:provider chat-ctx)
-                                                                   refreshed-provider-auth
-                                                                   (config/all @db*))
-                  with-fresh-auth #(some-> % (assoc :fresh-api-key refreshed-api-key
-                                                    :provider-auth refreshed-provider-auth))]
-              (if-let [blocked-info (let [blocked-infos (vals @blocked-tool-call-infos*)]
-                                      ;; A real rejection in the batch decides over calls with invalid arguments.
-                                      (or (last (remove #(= :invalid-arguments (:code %)) blocked-infos))
-                                          (last blocked-infos)))]
-                (let [reason-code
-                      (if (map? blocked-info) (:code blocked-info) blocked-info)
-                      stop-turn?
-                      (when (map? blocked-info) (:stop-turn? blocked-info))
-                      stop-reason
-                      (when (map? blocked-info) (:stop-reason blocked-info))
-                      ended-by
-                      (when (map? blocked-info) (:ended-by blocked-info))]
-                  (if (contains? #{:hook-rejected :hook-stopped :invalid-arguments} reason-code)
-                    (cond
-                      ;; Turn stop: stopReason is user-only; tool_call_output stays neutral.
-                      stop-turn?
-                      (do (f.chat.lifecycle/send-ended! chat-ctx "Turn stopped" ended-by stop-reason)
-                          (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)
-                          nil)
+            (if-let [message (run-tool-groups! chat-ctx groups prepare-tool-call)]
+              (do
+                ;; Later groups have no workers to finish their cleanup.
+                (doseq [[id call] (f.chat.tool-calls/get-active-tool-calls @db* chat-id)
+                        :when (= :preparing (:status call))]
+                  (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :stop-requested {:reason {:code :interrupted}})
+                  (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :cleanup-finished))
+                (fail-turn! chat-ctx :tool-error message))
+              (let [_ (f.tools/await-tool-servers-refresh! @db* config 5000)
+                    ;; Token can expire during long tool calls (e.g. spawn_agent),
+                    ;; so renew before any continuation branch.
+                    _ (f.chat.lifecycle/maybe-renew-auth-token chat-ctx)
+                    all-tools (f.tools/all-tools chat-id agent @db* config)
+                    refreshed-provider-auth (get-in @db* [:auth (:provider chat-ctx)])
+                    [_ refreshed-api-key] (llm-util/provider-api-key (:provider chat-ctx)
+                                                                     refreshed-provider-auth
+                                                                     (config/all @db*))
+                    with-fresh-auth #(some-> % (assoc :fresh-api-key refreshed-api-key
+                                                      :provider-auth refreshed-provider-auth))]
+                (if-let [blocked-info (let [blocked-infos (vals @blocked-tool-call-infos*)]
+                                        ;; A real rejection in the batch decides over calls with invalid arguments.
+                                        (or (last (remove #(= :invalid-arguments (:code %)) blocked-infos))
+                                            (last blocked-infos)))]
+                  (let [reason-code
+                        (if (map? blocked-info) (:code blocked-info) blocked-info)
+                        stop-turn?
+                        (when (map? blocked-info) (:stop-turn? blocked-info))
+                        stop-reason
+                        (when (map? blocked-info) (:stop-reason blocked-info))
+                        ended-by
+                        (when (map? blocked-info) (:ended-by blocked-info))]
+                    (if (contains? #{:hook-rejected :hook-stopped :invalid-arguments} reason-code)
+                      (cond
+                        ;; Turn stop: stopReason is user-only; tool_call_output stays neutral.
+                        stop-turn?
+                        (do (f.chat.lifecycle/send-ended! chat-ctx "Turn stopped" ended-by stop-reason)
+                            (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)
+                            nil)
 
-                      ;; The LLM keeps sending invalid arguments: end the turn as failed.
-                      (and (= :invalid-arguments reason-code)
-                           (>= @invalid-arguments-rounds* max-invalid-arguments-rounds))
-                      (let [message (format "The model sent tool calls with invalid JSON arguments %d times in a row, so the turn was stopped."
-                                            max-invalid-arguments-rounds)]
-                        (logger/warn logger-tag "Stopping the turn, tool call arguments are invalid again" {:chat-id chat-id})
-                        (swap! db* update-in [:chats chat-id]
-                               #(-> %
-                                    (dissoc :auto-compacting? :continuing? :compacting?)
-                                    (assoc :prompt-error {:message message
-                                                          :error-type :invalid-tool-arguments})))
-                        (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text message})
+                        ;; The LLM keeps sending invalid arguments: end the turn as failed.
+                        (and (= :invalid-arguments reason-code)
+                             (>= @invalid-arguments-rounds* max-invalid-arguments-rounds))
+                        (let [message (format "The model sent tool calls with invalid JSON arguments %d times in a row, so the turn was stopped."
+                                              max-invalid-arguments-rounds)]
+                          (logger/warn logger-tag "Stopping the turn, tool call arguments are invalid again" {:chat-id chat-id})
+                          (fail-turn! chat-ctx :invalid-tool-arguments message))
+
+                        :else
+                        (with-fresh-auth
+                          {:tools all-tools
+                           :new-messages (shared/messages-after-last-compact-marker
+                                          (get-in @db* [:chats chat-id :messages]))}))
+                      (if (get-in @db* [:chats chat-id :subagent])
+                        ;; Subagent: user can't provide rejection input directly, so continue
+                        ;; the LLM loop with a rejection message letting the subagent adapt
+                        (do (add-to-history! {:role "user"
+                                              :content [{:type :text
+                                                         :text "I rejected one or more tool calls; they did not run and nothing was changed. Try a different approach to complete the task."}]})
+                            (with-fresh-auth
+                              {:tools all-tools
+                               :new-messages (shared/messages-after-last-compact-marker
+                                              (get-in @db* [:chats chat-id :messages]))}))
+                        (do (f.chat.lifecycle/send-content! chat-ctx :system {:type :text
+                                                                              :text "Tell ECA what to do differently for the rejected tool(s)"})
+                            (add-to-history! {:role "user"
+                                              :content [{:type :text
+                                                         :text "I rejected one or more tool calls with the following reason"}]})
+                            (f.chat.lifecycle/finish-chat-prompt! :idle chat-ctx)
+                            nil))))
+                  (let [{:keys [stop-turn? stop-reason ended-by]}
+                        (post-tool-call-stop-info (get-in @db* [:chats chat-id :tool-calls] {})
+                                                  (:prompt-id chat-ctx))]
+                    (if stop-turn?
+                      (do
+                        (f.chat.lifecycle/send-ended! chat-ctx "Turn stopped" ended-by stop-reason)
                         (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)
                         nil)
-
-                      :else
                       (with-fresh-auth
-                        {:tools all-tools
-                         :new-messages (shared/messages-after-last-compact-marker
-                                        (get-in @db* [:chats chat-id :messages]))}))
-                    (if (get-in @db* [:chats chat-id :subagent])
-                      ;; Subagent: user can't provide rejection input directly, so continue
-                      ;; the LLM loop with a rejection message letting the subagent adapt
-                      (do (add-to-history! {:role "user"
-                                            :content [{:type :text
-                                                       :text "I rejected one or more tool calls; they did not run and nothing was changed. Try a different approach to complete the task."}]})
-                          (with-fresh-auth
-                            {:tools all-tools
-                             :new-messages (shared/messages-after-last-compact-marker
-                                            (get-in @db* [:chats chat-id :messages]))}))
-                      (do (f.chat.lifecycle/send-content! chat-ctx :system {:type :text
-                                                                            :text "Tell ECA what to do differently for the rejected tool(s)"})
-                          (add-to-history! {:role "user"
-                                            :content [{:type :text
-                                                       :text "I rejected one or more tool calls with the following reason"}]})
-                          (f.chat.lifecycle/finish-chat-prompt! :idle chat-ctx)
-                          nil))))
-                (let [{:keys [stop-turn? stop-reason ended-by]}
-                      (post-tool-call-stop-info (get-in @db* [:chats chat-id :tool-calls] {})
-                                                (:prompt-id chat-ctx))]
-                  (if stop-turn?
-                    (do
-                      (f.chat.lifecycle/send-ended! chat-ctx "Turn stopped" ended-by stop-reason)
-                      (f.chat.lifecycle/finish-chat-prompt-stopped! :idle chat-ctx)
-                      nil)
-                    (with-fresh-auth
-                      (if-let [continue-fn (:continue-fn chat-ctx)]
-                        (continue-fn all-tools user-messages)
-                        {:tools all-tools
-                         :new-messages (shared/messages-after-last-compact-marker
-                                        (get-in @db* [:chats chat-id :messages]))}))))))))))))
+                        (if-let [continue-fn (:continue-fn chat-ctx)]
+                          (continue-fn all-tools user-messages)
+                          {:tools all-tools
+                           :new-messages (shared/messages-after-last-compact-marker
+                                          (get-in @db* [:chats chat-id :messages]))})))))))))))))
 
 (defn on-tools-called! [{:keys [invalid-arguments-rounds* db* chat-id prompt-id]
                          :or {invalid-arguments-rounds* (atom 0)}
