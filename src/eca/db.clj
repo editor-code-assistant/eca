@@ -157,8 +157,8 @@
                                       :start-time :long
                                       :future :future
                                       :resources ::any-map
-                                      :rollback-changes [{:path :string
-                                                          :content (or :string nil)}]}}}}
+                                      :rollback-changes [(or {:path :string :content (or :string nil)}
+                                                             {:path :string :move-from :string})]}}}}
    :auth {"<provider-name>" {:step (or :login/start :login/waiting-login-method
                                        :login/waiting-provider-code :login/waiting-api-key
                                        :login/waiting-user-confirmation :login/done :login/renew-token)
