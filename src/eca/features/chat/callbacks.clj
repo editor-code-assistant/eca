@@ -107,6 +107,8 @@
     (doseq [message user-messages]
       (add-to-history!
        (assoc message :content-id (:user-content-id chat-ctx))))
+    ;; Stop may have finished the prompt while saving the history.
+    (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
     (swap! db* assoc-in [:chats chat-id :last-api] (:api (llm-api/provider->api-handler provider model model-capabilities config)))
     (f.chat.lifecycle/send-content! chat-ctx :system {:type :progress
                                                       :state :running

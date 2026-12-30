@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Don't show `Generating` again when a prompt is stopped while saving chat history.
 - Move files without loading them into memory for rollback. Stop the turn if a tool worker crashes before recording a result.
 - Keep showing tool progress while parallel calls are running instead of switching to `Generating` as soon as one finishes.
 - Check the approval rules again when a `preToolCall` hook changes a call's arguments with `updatedInput`: the changed call skipped the `ask` and `deny` rules.
