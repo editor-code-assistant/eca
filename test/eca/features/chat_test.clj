@@ -435,6 +435,17 @@
              (:name content))))
     (is (= :idle (:status chat)))))
 
+(deftest stop-during-first-response-test
+  (let [api-mock (fn [{:keys [on-first-response-received]}]
+                   (with-redefs [db.chats/save-chat!
+                                 (fn [_ chat-id _]
+                                   (f.chat/prompt-stop {:chat-id chat-id} (h/db*) (h/messenger) (h/config) (h/metrics)))]
+                     (on-first-response-received)))]
+    (prompt! {:message "Start"} {:all-tools-mock (constantly []) :api-mock api-mock})
+    (is (match? [{:type :text :text "Prompt stopped"}
+                 {:type :progress :state :finished}]
+                (take-last 2 (map :content (:chat-content-received (h/messages))))))))
+
 (deftest stop-during-provider-start-test
   (doseq [callback [:on-server-web-search :on-server-image-generation]
           at [:before-registration :first-notification]]
