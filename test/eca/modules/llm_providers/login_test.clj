@@ -324,3 +324,42 @@
       (let [{:keys [texts]} (ask-login! [""])]
         (is (= "Inform the provider:\n\n- anthropic\n- deepseek\n\n\nFor other providers, configure manually in your ECA config."
                (last texts)))))))
+
+(deftest preserve-previous-auth-test
+  (let [existing {:type :auth/oauth :api-key "old-token" :step :login/done}
+        messenger (h/stub-messenger {})]
+    (testing "picking a provider keeps existing credentials as :previous-auth, even across restarts"
+      (let [db* (atom {:auth {"anthropic" existing} :chats {"c1" {}}})]
+        (with-redefs [login/run-login-step! (fn [_])]
+          (login/login-step {:step :login/start :input "anthropic" :chat-id "c1" :db* db* :send-msg! (fn [_])})
+          (is (= {:step :login/start :previous-auth existing} (get-in @db* [:auth "anthropic"])))
+
+          ;; Restarting /login while already at :login/start keeps the original credentials
+          (login/login-step {:step :login/start :input "anthropic" :chat-id "c1" :db* db* :send-msg! (fn [_])})
+          (is (= {:step :login/start :previous-auth existing} (get-in @db* [:auth "anthropic"])))
+
+          ;; Restarting /login while a provider stored :previous-auth in step metadata keeps it too
+          (swap! db* assoc-in [:auth "anthropic"] (with-meta {:step :login/waiting-browser} {:previous-auth existing}))
+          (login/login-step {:step :login/start :input "anthropic" :chat-id "c1" :db* db* :send-msg! (fn [_])})
+          (is (= {:step :login/start :previous-auth existing} (get-in @db* [:auth "anthropic"]))))))
+
+    (testing "cancelling /login restores previous credentials instead of wiping them"
+      (doseq [pending [{:step :login/start :previous-auth existing}
+                       (with-meta {:step :login/waiting-browser} {:previous-auth existing})]]
+        (let [db* (atom {:auth {"anthropic" pending}
+                         :chats {"c1" {:status :login :login-provider "anthropic"}}})]
+          (login/handle-step {:message "cancel" :chat-id "c1"} db* messenger {:env "test"} nil)
+          (is (= existing (get-in @db* [:auth "anthropic"])))
+          (is (= :idle (get-in @db* [:chats "c1" :status])))))
+
+      (let [db* (atom {:auth {"anthropic" {:step :login/start}}
+                       :chats {"c1" {:status :login :login-provider "anthropic"}}})]
+        (login/handle-step {:message "cancel" :chat-id "c1"} db* messenger {:env "test"} nil)
+        (is (= {} (get-in @db* [:auth "anthropic"])))))
+
+    (testing "a failed /login step can restore :previous-auth"
+      (let [db* (atom {:auth {"anthropic" existing} :chats {"c1" {:status :login}}})]
+        (with-redefs [login/run-login-step! (fn [{:keys [db* provider]}]
+                                              (swap! db* update-in [:auth provider] :previous-auth))]
+          (login/handle-step {:message "anthropic" :chat-id "c1"} db* messenger {:env "test"} nil)
+          (is (= existing (get-in @db* [:auth "anthropic"]))))))))

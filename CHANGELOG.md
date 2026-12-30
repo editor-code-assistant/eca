@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OAuth and `/login`: reject stale OAuth redirects with mismatched `state`, allow only `http(s)` `error_uri` links, support custom callback paths, and keep previous credentials when a `/login` attempt fails or is cancelled.
 - Move files without loading them into memory for rollback. Stop the turn if a tool worker crashes before recording a result.
 - Keep showing tool progress while parallel calls are running instead of switching to `Generating` as soon as one finishes.
 - Check the approval rules again when a `preToolCall` hook changes a call's arguments with `updatedInput`: the changed call skipped the `ask` and `deny` rules.

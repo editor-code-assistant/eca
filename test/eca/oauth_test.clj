@@ -3,6 +3,7 @@
    [clojure.string :as string]
    [clojure.test :refer [deftest is testing]]
    [eca.oauth :as oauth]
+   [hato.client :as http]
    [matcher-combinators.test :refer [match?]])
   (:import
    [java.net ServerSocket]))
@@ -24,8 +25,10 @@
 
 (defn ^:private callback!
   "What the browser gets when the OAuth redirect hits the server on `port`."
-  [port query]
-  (slurp (str "http://127.0.0.1:" port "/auth/callback?" query)))
+  ([port query]
+   (callback! port "/auth/callback" query))
+  ([port path query]
+   (slurp (str "http://127.0.0.1:" port path "?" query))))
 
 (deftest start-oauth-server!-test
   (testing "a newer login attempt on the same port replaces the earlier one's server"
@@ -66,6 +69,68 @@
           (is (string/includes? page "Authentication Failed"))
           (is (string/includes? page "OpenAI token exchange failed: invalid_grant"))
           (is (not (string/includes? page "Authentication Successful"))))
+        (finally
+          (oauth/stop-oauth-server! port server)))))
+
+  (testing "respects a custom :callback-path and returns 404 on the default path"
+    (let [port (oauth/get-free-port)
+          received* (atom nil)
+          {:keys [server]} (oauth/start-oauth-server!
+                            {:port port
+                             :callback-path "/oauth-callback"
+                             :sync-success? true
+                             :on-success #(reset! received* %)
+                             :on-error (fn [_])})]
+      (try
+        (is (= 404 (:status (http/get (str "http://127.0.0.1:" port "/auth/callback?code=c")
+                                      {:throw-exceptions? false}))))
+        (is (nil? @received*))
+        (is (string/includes? (callback! port "/oauth-callback" "code=c&state=s")
+                              "Authentication Successful"))
+        (is (= {:code "c" :state "s"} @received*))
+        (finally
+          (oauth/stop-oauth-server! port server)))))
+
+  (testing "with :state, a redirect of another attempt calls neither callback, its own does"
+    (let [port (oauth/get-free-port)
+          calls (atom [])
+          error-seen (promise)
+          {:keys [server]} (oauth/start-oauth-server!
+                            {:port port
+                             :state "mine"
+                             :sync-success? true
+                             :on-success (fn [{:keys [state]}] (swap! calls conj [:success state]))
+                             :on-error (fn [error]
+                                         (swap! calls conj [:error error])
+                                         (deliver error-seen error))})]
+      (try
+        (doseq [query ["error=access_denied&state=other"
+                       "code=c&state=other"
+                       "error=access_denied"]]
+          (is (string/includes? (callback! port query) "earlier login attempt")))
+        (is (= [] @calls))
+        (is (string/includes? (callback! port "code=c&state=mine") "Authentication Successful"))
+        (is (string/includes? (callback! port "error=access_denied&state=mine") "access_denied"))
+        (is (= "access_denied" (deref error-seen 3000 ::timeout)))
+        (is (= [[:success "mine"] [:error "access_denied"]] @calls))
+        (finally
+          (oauth/stop-oauth-server! port server)))))
+
+  (testing "the error page links only to an http(s) error_uri"
+    (let [port (oauth/get-free-port)
+          {:keys [server]} (oauth/start-oauth-server!
+                            {:port port
+                             :on-success (fn [_])
+                             :on-error (fn [_])})]
+      (try
+        (is (string/includes? (callback! port "error=x&error_uri=https%3A%2F%2Fexample.com%2Fhelp")
+                              "href=\"https://example.com/help\""))
+        (is (string/includes? (callback! port "error=x&error_uri=HTTP%3A%2F%2Fexample.com%2Fhelp")
+                              "href=\"HTTP://example.com/help\""))
+        (doseq [bad ["javascript%3Aalert(1)" "data%3Atext%2Fhtml%2C%3Cscript%3E"]]
+          (let [page (callback! port (str "error=x&error_uri=" bad))]
+            (is (not (string/includes? page "More information")))
+            (is (not (string/includes? page "href=")))))
         (finally
           (oauth/stop-oauth-server! port server)))))
 

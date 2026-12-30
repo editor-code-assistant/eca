@@ -46,10 +46,19 @@
 (defn ^:private ask-question-supported? [db]
   (boolean (get-in db [:client-capabilities :code-assistant :chat-capabilities :ask-question])))
 
+(defn ^:private previous-auth
+  "Existing login credentials in `auth`, if any: `auth` itself when it has an
+   `:api-key`, or a `:previous-auth` carried from an earlier attempt (in the
+   map or its metadata)."
+  [auth]
+  (or (when (:api-key auth) auth)
+      (not-empty (:previous-auth auth))
+      (not-empty (:previous-auth (meta auth)))))
+
 (defn ^:private cancel-login! [{:keys [db* chat-id messenger send-msg!]}]
   (let [provider (get-in @db* [:chats chat-id :login-provider])]
     (when provider
-      (swap! db* assoc-in [:auth provider] {}))
+      (swap! db* update-in [:auth provider] #(or (previous-auth %) {})))
     (swap! db* assoc-in [:chats chat-id :login-provider] nil)
     (swap! db* assoc-in [:chats chat-id :status] :idle)
     (send-msg! "Login cancelled")
@@ -182,7 +191,10 @@
         providers (login-providers @db* config)]
     (if (some #{provider} providers)
       (do (swap! db* assoc-in [:chats chat-id :login-provider] provider)
-          (swap! db* assoc-in [:auth provider] {:step :login/start})
+          ;; Keep the earlier login as :previous-auth so a failed or cancelled
+          ;; attempt can restore it instead of wiping existing credentials.
+          (swap! db* update-in [:auth provider]
+                 #(shared/assoc-some {:step :login/start} :previous-auth (previous-auth %)))
           (when-let [warning (key-auth-override-warning provider config)]
             (send-msg! warning))
           (run-login-step! (assoc ctx :provider provider)))
