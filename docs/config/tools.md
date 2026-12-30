@@ -351,6 +351,22 @@ Ready-to-use configs for some third-party MCP servers. Most remote servers work 
 
     [Docs](https://serply.io/docs).
 
+=== "Skip The Rest"
+
+    [Skip The Rest](https://skiptherest.com): which online software fits a team and what it costs for exactly that many people (booking, CRM, help desk, invoicing, newsletters, time tracking and more), each price with the maker's own page and the day it was last seen there.
+
+    ```javascript title="~/.config/eca/config.json"
+    {
+      "mcpServers": {
+        "skip-the-rest": {
+          "url": "https://skiptherest.com/mcp"
+        }
+      }
+    }
+    ```
+
+    No account or API key needed. [Docs](https://skiptherest.com/api).
+
 === "Sofya"
 
     [Sofya](https://sofya.co): web search, page fetch as markdown, AI extraction from a page and multi-source research with citations.
