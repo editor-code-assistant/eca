@@ -3,6 +3,7 @@
    [clojure.string :as string]
    [eca.db :as db]
    [eca.db.chats :as db.chats]
+   [eca.db.images :as db.images]
    [eca.llm-api.auth :as llm-api.auth]
    [eca.llm-util :as llm-util]
    [eca.logger :as logger]
@@ -505,7 +506,8 @@
                (cond-> (dissoc chat :unsent-user-messages)
                  record?
                  (update :messages (fnil into [])
-                         (map #(assoc % :content-id content-id :created-at (System/currentTimeMillis)))
+                         (map #(assoc (db.images/prepare-message chat-id %)
+                                      :content-id content-id :created-at (System/currentTimeMillis)))
                          user-messages)
 
                  ;; The attached contexts in these messages reach the history too. #683

@@ -2,8 +2,10 @@
   "Chat files: each chat in a file of its own in its workspace's cache, and
    an index to list them; saving, loading, deleting and cleaning them up."
   (:require
+   [clojure.java.io :as io]
    [babashka.fs :as fs]
    [eca.cache :as cache]
+   [eca.db.images :as db.images]
    [eca.db.io :as db.io]
    [eca.logger :as logger]
    [eca.modules.data :as modules.data]
@@ -70,26 +72,53 @@
               :compaction-request :compaction-blocked-prompt-id)
       (assoc :id chat-id)))
 
+(defn ^:private read-history [file version metrics]
+  ;; Distinguish a vanished file from an unreadable one. Only the former
+  ;; can safely become an empty live chat.
+  (when (fs/exists? file)
+    (or (:chat (db.io/read-cache file version metrics))
+        (throw (ex-info "Could not read chat history" {:file file})))))
+
 (defn read-chat-file
-  "Reads a chat's own cache file, returning the chat map or nil."
+  "Read a chat with inline images, or nil if it no longer exists."
   [workspaces chat-id metrics]
-  (:chat (db.io/read-cache (db.io/chat-file workspaces chat-id) db.io/chats-version metrics)))
+  (let [dir (db.io/chats-dir workspaces)]
+    (db.io/with-chat-lock dir chat-id
+      (fn [_]
+        (let [[file version] (db.io/existing-chat-file dir chat-id)]
+          (when-let [chat (read-history file version metrics)]
+            (db.images/restore dir chat-id chat)))))))
+
+(defn ^:private commit-chat! [dir chat-id chat locked? metrics]
+  (let [dest (db.io/chat-file dir chat-id)
+        [history unused] (db.images/externalize! dir (normalize-chat-for-write chat-id chat))]
+    (when (db.io/upsert-cache! {:version db.io/chat-version :chat history} dest metrics)
+      (db.io/record-workspace-write-attrs! dest)
+      (fs/delete-if-exists (db.io/flat-chat-file dir chat-id))
+      ;; Only the committed history decides which files may be unlinked.
+      (when locked?
+        (doseq [file unused] (fs/delete-if-exists file)))
+      true)))
 
 (defn write-chat-file!
-  "Writes `chat` to its cache file, unless the on-disk copy is strictly newer:
-   when the file changed on disk since this process last wrote it (peer
-   process sharing the cache dir, #558), the disk copy is read and kept if its
-   recency wins. Chat-level recency with ties keeping this process's copy
-   mirrors the old whole-blob merge semantics; the check is attrs-based so the
-   hot save path does no extra reads."
-  [workspaces chat-id chat metrics]
-  (let [dest (db.io/chat-file workspaces chat-id)
-        chat (normalize-chat-for-write chat-id chat)
-        disk-chat (when (db.io/workspace-cache-changed-on-disk? dest)
-                    (:chat (db.io/read-cache dest db.io/chats-version metrics)))]
-    (when-not (and disk-chat (> (db.io/chat-recency disk-chat) (db.io/chat-recency chat)))
-      (db.io/upsert-cache! {:version db.io/chats-version :chat chat} dest metrics)
-      (db.io/record-workspace-write-attrs! dest))))
+  "Save a chat unless a peer advanced it. Migration also keeps the disk copy on ties."
+  ([workspaces chat-id chat metrics] (write-chat-file! workspaces chat-id chat metrics nil))
+  ([workspaces chat-id chat metrics mode]
+   (logger/with-chat-context chat-id (:parent-chat-id chat)
+     (let [dir (db.io/chats-dir workspaces)]
+       (try
+         (db.io/with-chat-lock dir chat-id
+           (fn [locked?]
+             (let [[file version] (db.io/existing-chat-file dir chat-id)
+                   disk (when (or (= mode :migrate) (:index-only? chat) (db.io/workspace-cache-changed-on-disk? file))
+                          (read-history file version metrics))]
+               (cond
+                 (and disk (= mode :migrate) (>= (db.io/chat-recency disk) (db.io/chat-recency chat))) true
+                 (and disk (> (db.io/chat-recency disk) (db.io/chat-recency chat))) false
+                 :else (commit-chat! dir chat-id (if (hydrated? chat) chat (merge disk chat)) locked? metrics)))))
+         (catch Exception e
+           (logger/warn logger-tag (str "Could not save chat " chat-id) e)
+           false))))))
 
 (defn db->index-entries [db]
   (stamp-chat-ids (update-vals (:chats db) chat-list-meta)))
@@ -146,27 +175,12 @@
       (.put last-index-state k state))))
 
 (defn save-chat!
-  "Persists one chat to its own cache file and refreshes the chats index: the
-   cost of saving a history mutation is O(this chat) plus a metadata-only
-   index refresh, not O(all workspace history) (#557). Hydration-safe: when
-   the in-memory copy is index-only, its metadata is merged over the on-disk
-   chat so messages are never clobbered (e.g. renaming a chat that was never
-   opened this session); if that on-disk chat exists but cannot be read, the
-   file write is skipped instead of replacing history with a message-less
-   chat."
+  "Save one chat and refresh the index. Returns true only if the chat was saved."
   [db chat-id metrics]
   (when-let [chat (get-in db [:chats chat-id])]
-    (let [workspaces (db.io/db-workspaces db)]
-      (if (hydrated? chat)
-        (write-chat-file! workspaces chat-id chat metrics)
-        (let [disk-chat (read-chat-file workspaces chat-id metrics)]
-          (if (and (nil? disk-chat) (fs/exists? (db.io/chat-file workspaces chat-id)))
-            (logger/warn logger-tag (str "Skipping cache save of chat " chat-id ": existing chat file is unreadable"))
-            (write-chat-file! workspaces chat-id
-                              (merge disk-chat
-                                     (apply dissoc chat :index-only? chat-computed-meta-keys))
-                              metrics))))
-      (update-chats-index! db metrics))))
+    (when (write-chat-file! (db.io/db-workspaces db) chat-id chat metrics)
+      (update-chats-index! db metrics)
+      true)))
 
 (defn save-all-chats!
   "Persists every hydrated in-memory chat plus the chats index. Used as a
@@ -179,20 +193,25 @@
       (write-chat-file! workspaces chat-id chat metrics))
     (update-chats-index! db metrics)))
 
-(defn ^:private delete-chat-file! [workspaces chat-id]
-  (let [f (db.io/chat-file workspaces chat-id)]
-    (try
-      (when (fs/exists? f)
-        (fs/delete f))
-      (catch Throwable e
-        (logger/warn logger-tag (str "Could not delete chat cache file " f) e)))))
+(defn ^:private delete-chat-file! [workspaces chat-id parent-chat-id]
+  (logger/with-chat-context chat-id parent-chat-id
+    (let [dir (db.io/chats-dir workspaces)]
+      (try
+        (db.io/with-chat-lock dir chat-id
+          (fn [locked?]
+            (fs/delete-if-exists (db.io/flat-chat-file dir chat-id))
+            ;; Remove history first so a partial delete can't strand it without images.
+            (fs/delete-if-exists (db.io/chat-file dir chat-id))
+            (if locked?
+              (fs/delete-tree (io/file dir (db.io/chat-stem chat-id)))
+              (logger/warn logger-tag "Could not lock chat for image cleanup"))))
+        (catch Exception e
+          (logger/warn logger-tag (str "Could not delete chat cache for " chat-id) e))))))
 
 (defn delete-chat-from-cache!
-  "Deletes a chat's cache file and drops it from the chats index. The caller
-   must have removed the chat from (:chats db) and tombstoned the id in
-   :deleted-chat-ids so peer-process index merges cannot resurrect it."
-  [db chat-id metrics]
-  (delete-chat-file! (db.io/db-workspaces db) chat-id)
+  "Delete a chat's files and refresh the index after the caller tombstoned its id."
+  [db chat-id parent-chat-id metrics]
+  (delete-chat-file! (db.io/db-workspaces db) chat-id parent-chat-id)
   (update-chats-index! db metrics))
 
 (defn hydrate-chat!
@@ -247,18 +266,12 @@
   (when (pos? retention-days)
     (let [retention-ms (* retention-days 24 60 60 1000)
           cutoff (- (System/currentTimeMillis) retention-ms)
-          removed-ids* (atom #{})]
-      (swap! db* update :chats
-             (fn [chats]
-               (into {}
-                     (filter (fn [[id chat]]
-                               (let [recency (or (:updated-at chat) (:created-at chat))]
-                                 (if (or (and recency (< recency cutoff))
-                                         (never-prompted? chat))
-                                   (do (swap! removed-ids* conj id) false)
-                                   true))))
-                     chats)))
-      (when-let [removed-ids (not-empty @removed-ids*)]
+          expired? (fn [[_ chat]]
+                     (let [recency (or (:updated-at chat) (:created-at chat))]
+                       (or (and recency (< recency cutoff)) (never-prompted? chat))))
+          [before after] (swap-vals! db* update :chats #(into {} (remove expired?) %))
+          removed (apply dissoc (:chats before) (keys (:chats after)))]
+      (when-let [removed-ids (not-empty (set (keys removed)))]
         ;; Tombstone the ids so the index merge-on-write does not resurrect
         ;; them from an index file shared with another live server.
         (swap! db* update :deleted-chat-ids (fnil into #{}) removed-ids)
@@ -267,7 +280,7 @@
         (let [db @db*
               workspaces (db.io/db-workspaces db)]
           (doseq [chat-id removed-ids]
-            (delete-chat-file! workspaces chat-id)
+            (delete-chat-file! workspaces chat-id (:parent-chat-id (get removed chat-id)))
             ;; and the modules' files for it (eca.api/data-dir)
             (try
               (modules.data/delete-chat-dirs! db chat-id)

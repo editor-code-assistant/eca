@@ -6,9 +6,9 @@ description: "Stream raw ECA chat history from the DB cache as JSONL: list chats
 
 Inspect ECA's chat database offline by reading the workspace chat cache directly. No running server is required.
 
-`--db-cache-path` takes the workspace cache dir (e.g. `~/.cache/eca/myproj_a1b2C3d4`, holding `chats/index.transit.json` plus one `chats/<chat-id>.transit.json` per chat) and also accepts a legacy `db.transit.json` file written by older ECA versions.
+`--db-cache-path` takes the workspace cache dir (e.g. `~/.cache/eca/myproj_a1b2C3d4`), with `chats/index.transit.json` and one directory per chat. Keep `chats/<chat-id>/chat.transit.json` together with its `images/` directory, if present. Older flat chat files and legacy `db.transit.json` files are also supported.
 
-Output is always **raw JSONL** (one JSON object per line) in the persisted internal shape, making it suitable for debugging, export, and programmatic processing.
+Output is **raw JSONL** (one JSON object per line), with image payloads restored inline as base64.
 
 ## Quick start
 

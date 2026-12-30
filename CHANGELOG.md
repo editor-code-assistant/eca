@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Store each image once per chat instead of rewriting it on every history save. Existing chats switch on their next save.
 - Don't show `Generating` again when a prompt is stopped while saving chat history.
 - Move files without loading them into memory for rollback. Stop the turn if a tool worker crashes before recording a result.
 - Keep showing tool progress while parallel calls are running instead of switching to `Generating` as soon as one finishes.

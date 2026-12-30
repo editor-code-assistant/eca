@@ -5088,6 +5088,21 @@
     (is (= {} (f.chat.ops/fork-chat {:chat-id "c1" :content-id "nope"}
                                 (h/db*) (h/messenger) (h/metrics))))))
 
+(deftest fork-keeps-images-after-source-deletion-test
+  (h/reset-components!)
+  (let [ws (db.io/db-workspaces (h/db))
+        message {:role "user" :content-id "m1" :content [{:type :image :media-type "image/png" :base64 "YWJj"}]}
+        fork! #(:chat-id (f.chat.ops/fork-chat {:chat-id "original" :content-id "m1"}
+                                              (h/db*) (h/messenger) (h/metrics)))]
+    (db.chats/write-chat-file! ws "original" {:messages [message]} (h/metrics))
+    (swap! (h/db*) assoc-in [:chats "original"] {:id "original" :index-only? true})
+    (let [fork (fork!)
+          copy (with-redefs [fs/create-link (fn [& _] (throw (UnsupportedOperationException.)))] (fork!))]
+      (f.chat.ops/delete-chat {:chat-id "original"} (h/db*) (h/messenger) {} (h/metrics))
+      (is (not (fs/exists? (fs/path (db.io/chats-dir ws) "original"))))
+      (doseq [id [fork copy]]
+        (is (= [message] (:messages (db.chats/read-chat-file ws id (h/metrics)))))))))
+
 (deftest messages->contents-merges-adjacent-reasons-test
   (let [reason (fn [id text ms] {:role "reason" :content {:id id :external-id (str "enc-" id) :text text :total-time-ms ms}})
         assistant {:role "assistant" :content [{:type :text :text "Hi"}]}

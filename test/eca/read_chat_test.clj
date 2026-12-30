@@ -474,9 +474,9 @@
   (let [dir (fs/create-temp-dir {:prefix "eca-cache-dir"})]
     (try
       (doseq [[id chat] (:chats db)]
-        (write-transit-file (str (doto (io/file (str dir) "chats" (db.io/chat-file-name id))
+        (write-transit-file (str (doto (db.io/flat-chat-file (io/file (str dir) "chats") id)
                                    io/make-parents))
-                            {:version db.io/chats-version :chat chat}))
+                            {:version 7 :chat chat}))
       (write-transit-file (str (doto (io/file (str dir) "chats" "index.transit.json")
                                  io/make-parents))
                           {:version db.io/chats-version
@@ -498,6 +498,13 @@
         (let [records (parse-jsonl (with-out-str (read-chat/run {:db-cache-path dir :chat-id "chat-1"})))]
           (is (= 5 (count records)))
           (is (every? #(contains? % :role) records))))))
+  (testing "detail mode restores image payloads from the chat directory"
+    (with-tmp-per-chat-layout sample-db
+      (fn [dir]
+        (let [message {:role "image_generation_call" :content {:id "img" :base64 "YWJj"}}]
+          (with-redefs [db.io/chats-dir (constantly (io/file dir "chats"))]
+            (db.chats/write-chat-file! [] "image-chat" {:messages [message]} nil))
+          (is (= [message] (parse-jsonl (with-out-str (read-chat/run {:db-cache-path dir :chat-id "image-chat"})))))))))
   (testing "unknown chat-id throws chat-not-found"
     (with-tmp-per-chat-layout sample-db
       (fn [dir]

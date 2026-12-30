@@ -6,6 +6,7 @@
    [cheshire.core :as cheshire]
 
    [eca.cache :as cache]
+   [eca.db.images :as db.images]
    [eca.db.io :as db.io]
    [eca.shared :as shared])
   (:import
@@ -205,17 +206,21 @@
 (defn ^:private run-per-chat!
   [dir {:keys [chat-id] :as opts} workspace-inputs]
   (if chat-id
-    (let [chat-f (io/file dir "chats" (db.io/chat-file-name chat-id))
-          payload (try
-                    (read-db chat-f)
-                    (catch clojure.lang.ExceptionInfo e
-                      (if (= (:type (ex-data e)) ::file-not-found)
-                        (throw (ex-info (str "Chat not found: " chat-id)
-                                        {:chat-id chat-id :type ::chat-not-found}
-                                        e))
-                        (throw e))))
-          _ (check-version! (:version payload) db.io/chats-version)
-          {:keys [messages warnings]} (chat-messages {:chats {chat-id (:chat payload)}} chat-id opts)]
+    (let [chats-dir (io/file dir "chats")
+          chat (try
+                 (db.io/with-chat-lock chats-dir chat-id
+                   (fn [_]
+                     (let [[file version] (db.io/existing-chat-file chats-dir chat-id)
+                           payload (read-db file)]
+                       (check-version! (:version payload) version)
+                       (db.images/restore chats-dir chat-id (:chat payload)))))
+                 (catch clojure.lang.ExceptionInfo e
+                   (if (= (:type (ex-data e)) ::file-not-found)
+                     (throw (ex-info (str "Chat not found: " chat-id)
+                                     {:chat-id chat-id :type ::chat-not-found}
+                                     e))
+                     (throw e))))
+          {:keys [messages warnings]} (chat-messages {:chats {chat-id chat}} chat-id opts)]
       (doseq [w warnings] (warn! w))
       (emit-jsonl! messages))
     (let [index-f (io/file dir "chats" "index.transit.json")

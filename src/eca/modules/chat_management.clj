@@ -11,6 +11,7 @@
    [eca.cache :as cache]
    [eca.config :as config]
    [eca.db.chats :as db.chats]
+   [eca.db.images :as db.images]
    [eca.db.io :as db.io]
    [eca.db.migration :as db.migration]
    [eca.features.chat.history :as f.chat.history]
@@ -148,15 +149,13 @@
         (swap! db* assoc-in [:chats chat-id] (assoc chat :id chat-id))
         (swap! db* update-in [:chats chat-id] dissoc :prompt-finished? :auto-compacting? :continuing? :compacting?)
         (swap! db* assoc-in [:chats chat-id :prompt-id] (:prompt-id chat-ctx))
-        ;; The resumed content now lives under chat-id; drop the
-        ;; old id from memory and cache, tombstoning it so peer
-        ;; index merges cannot resurrect it.
-        (swap! db* (fn [db]
-                     (-> db
-                         (update :chats dissoc selected-chat-id)
-                         (update :deleted-chat-ids (fnil conj #{}) selected-chat-id))))
-        (db.chats/save-chat! @db* chat-id metrics)
-        (db.chats/delete-chat-from-cache! @db* selected-chat-id metrics)
+        ;; Only retire the source once the destination owns a durable copy.
+        (when (db.chats/save-chat! @db* chat-id metrics)
+          (swap! db* (fn [db]
+                       (-> db
+                           (update :chats dissoc selected-chat-id)
+                           (update :deleted-chat-ids (fnil conj #{}) selected-chat-id))))
+          (db.chats/delete-chat-from-cache! @db* selected-chat-id (:parent-chat-id chat) metrics))
         ;; Align the client's selected model with the resumed chat
         ;; so the LLM call keeps using the chat's original model. #417
         (config/notify-selected-model-changed! (:model chat) db* messenger config (:variant chat) chat-id)
@@ -554,6 +553,7 @@
             imported-chat (-> chat
                               (dissoc :prompt-finished? :auto-compacting? :continuing? :compacting?
                                       :tool-calls :last-status-payload)
+                              (cond-> (:messages chat) (update :messages #(mapv (partial db.images/prepare-message imported-id) %)))
                               (assoc :status :idle :prompt-finished? true))
             summary (multi-str
                      (str "Imported chat: " (or (:title imported-chat) imported-id))

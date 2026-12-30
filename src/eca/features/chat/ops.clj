@@ -102,7 +102,7 @@
                        (update :deleted-chat-ids (fnil conj #{}) chat-id))))
       (messenger/chat-deleted messenger {:chat-id chat-id})
       ;; Delete the chat's cache file and drop it from the chats index
-      (db.chats/delete-chat-from-cache! @db* chat-id metrics)
+      (db.chats/delete-chat-from-cache! @db* chat-id (db/parent-chat-id db chat-id) metrics)
       ;; and the modules' files for it (eca.api/data-dir)
       (try
         (modules.data/delete-chat-dirs! @db* chat-id)

@@ -27,8 +27,7 @@
     (transit/write (transit/writer os :json) data)))
 
 (defn ^:private chat-cache-file ^File [workspaces chat-id]
-  (io/file (cache/workspace-cache-dir workspaces shared/uri->filename)
-           "chats" (db.io/chat-file-name chat-id)))
+  (db.io/chat-file (db.io/chats-dir workspaces) chat-id))
 
 (defn ^:private chats-index-file ^File [workspaces]
   (io/file (cache/workspace-cache-dir workspaces shared/uri->filename)
@@ -40,20 +39,15 @@
 (defn ^:private read-chat-cache [workspaces chat-id]
   (:chat (read-transit-file (chat-cache-file workspaces chat-id))))
 
-(deftest chat-file-name-test
+(deftest chat-stem-test
   (testing "uuid-like ids are used as-is"
-    (is (= "aaaaaaaa-1111-2222-3333-444444444444.transit.json"
-           (db.io/chat-file-name "aaaaaaaa-1111-2222-3333-444444444444"))))
+    (let [id "aaaaaaaa-1111-2222-3333-444444444444"]
+      (is (= id (db.io/chat-stem id)))))
   (testing "path-hostile, short, uppercase, or index-colliding ids fall back to a digest"
-    (is (re-matches #"[0-9a-f]{64}\.transit\.json" (db.io/chat-file-name "../../evil")))
-    (is (re-matches #"[0-9a-f]{64}\.transit\.json" (db.io/chat-file-name "short")))
-    (is (re-matches #"[0-9a-f]{64}\.transit\.json" (db.io/chat-file-name "MyChat-12345"))
-        "uppercase would collide on case-insensitive filesystems")
-    (is (re-matches #"[0-9a-f]{64}\.transit\.json" (db.io/chat-file-name "index-collision")))
-    (is (re-matches #"[0-9a-f]{64}\.transit\.json" (db.io/chat-file-name nil))
-        "non-string ids never throw"))
+    (doseq [id ["../../evil" "short" "MyChat-12345" "index-collision" nil]]
+      (is (re-matches #"[0-9a-f]{64}" (db.io/chat-stem id)))))
   (testing "the same id always yields the same file name"
-    (is (= (db.io/chat-file-name "../../evil") (db.io/chat-file-name "../../evil")))))
+    (is (= (db.io/chat-stem "../../evil") (db.io/chat-stem "../../evil")))))
 
 (deftest chat-list-meta-test
   (testing "hydrated chats compute message-derived fields"
@@ -102,12 +96,65 @@
           (db.chats/save-chat! db "a" nil)
           (let [chat (read-chat-cache workspaces "a")]
             (is (= "A" (:title chat)))
+            (is (not (fs/exists? (fs/path (fs/parent (chat-cache-file workspaces "a")) "images"))))
             (is (= 1 (count (:messages chat))))
             (is (not (contains? chat :tool-calls)) ":tool-calls runtime state is stripped"))
           (is (= {"a" {:id "a" :title "A" :updated-at 100
                        :message-count 1 :user-message-count 1 :flags []}}
                  (read-index workspaces))))
         (finally (fs/delete-tree tmpdir))))))
+
+(deftest chat-images-test
+  (fs/with-temp-dir [root {}]
+    (with-redefs [cache/global-dir (constantly (fs/file root))]
+      (let [ws [{:uri (h/file-uri "file:///project")}]
+            id "image-chat"
+            dir (db.io/chats-dir ws)
+            flat (db.io/flat-chat-file dir id)
+            images (io/file dir id "images")
+            image {:type :image :media-type "image/png" :base64 "YWJj"}
+            messages [{:role "user" :content [image]}
+                      {:role "compact_marker" :content {}}
+                      {:role "tool_call_output" :content {:output {:contents [(assoc image :type "image")]}}}
+                      {:role "image_generation_call" :content {:id "generated" :base64 "ZGVm"}}]
+            db* (atom {:workspace-folders ws})
+            save! #(db.chats/save-chat! @db* id nil)]
+        (testing "an old flat file is converted only on successful save"
+          (write-transit! flat {:version 7 :chat {:id id :messages messages}})
+          (db.migration/load-db-from-cache! db* {} nil)
+          (db.chats/hydrate-chat! db* id nil)
+          (is (= messages (get-in @db* [:chats id :messages])))
+          (is (not (fs/exists? images)))
+          (with-redefs [db.io/upsert-cache! (constantly false)] (is (not (save!))))
+          (is (fs/exists? flat))
+          (is (save!))
+          (is (not (fs/exists? flat))))
+        (testing "images deduplicate across roles and survive compaction"
+          (is (= #{"abc" "def"} (set (map #(slurp (fs/file %)) (fs/list-dir images)))))
+          (is (not (re-find #"YWJj|ZGVm" (slurp (chat-cache-file ws id)))))
+          (is (= messages (:messages (db.chats/read-chat-file ws id nil)))))
+        (testing "missing files leave readable history and recoverable references"
+          (let [backup (fs/path root "offline")]
+            (fs/move images backup)
+            (let [chat (db.chats/read-chat-file ws id nil)]
+              (is (= "[Image unavailable]" (get-in chat [:messages 0 :content 0 :text])))
+              (is (= "assistant" (get-in chat [:messages 3 :role])))
+              (is (db.chats/write-chat-file! ws id chat nil)))
+            (fs/move backup images)
+            (is (= messages (:messages (db.chats/read-chat-file ws id nil))))))
+        (testing "only committed changes can release the last reference"
+          (swap! db* assoc-in [:chats id :messages] (subvec messages 0 1))
+          (with-redefs [db.io/upsert-cache! (constantly false)] (is (not (save!))))
+          (is (= messages (:messages (db.chats/read-chat-file ws id nil))))
+          (is (save!))
+          (is (= ["abc"] (map #(slurp (fs/file %)) (fs/list-dir images))))
+          (swap! db* assoc-in [:chats id :messages] [])
+          (with-redefs [db.io/with-os-file-lock-fn (fn [& _] (throw (java.io.IOException. "no locks")))]
+            (is (save!))
+            (is (= [] (:messages (db.chats/read-chat-file ws id nil))))
+            (is (seq (fs/list-dir images)) "no pruning without an OS lock"))
+          (is (save!))
+          (is (empty? (fs/list-dir images))))))))
 
 (deftest save-chat!-peer-recency-guard-test
   (testing "a stale save never clobbers a chat file a peer process advanced (#558)"
@@ -121,7 +168,7 @@
             (db.chats/save-chat! db "a" nil)
             ;; peer process advances the chat on disk
             (write-transit! (chat-cache-file workspaces "a")
-                            {:version db.io/chats-version
+                            {:version db.io/chat-version
                              :chat {:id "a" :title "peer" :updated-at 200
                                     :messages [{:role "user" :content "hi"}
                                                {:role "assistant" :content "newer"}]}})
@@ -131,7 +178,7 @@
               (is (= 2 (count (:messages chat)))))
             ;; on equal recency this process's copy wins (mid-prompt mutations)
             (write-transit! (chat-cache-file workspaces "a")
-                            {:version db.io/chats-version
+                            {:version db.io/chat-version
                              :chat {:id "a" :title "peer-tie" :updated-at 100 :messages []}})
             (db.chats/save-chat! db "a" nil)
             (is (= "mem" (:title (read-chat-cache workspaces "a")))))
@@ -159,10 +206,11 @@
     (let [tmpdir (str (fs/create-temp-dir))]
       (with-redefs [cache/global-dir (constantly (io/file tmpdir))]
         (try
-          (let [workspaces [{:uri "file:///home/user/hydration-safe"}]]
+          (let [workspaces [{:uri "file:///home/user/hydration-safe"}]
+                messages [{:role "user" :content [{:type :image :base64 "YWJj"}]}]]
             (db.chats/save-chat! {:workspace-folders workspaces
                                   :chats {"a" {:id "a" :title "A" :updated-at 100
-                                               :messages [{:role "user" :content "hi"}]}}}
+                                               :messages messages}}}
                                  "a" nil)
             ;; a later session renames the chat without ever loading its messages
             (db.chats/save-chat! {:workspace-folders workspaces
@@ -170,9 +218,9 @@
                                                :index-only? true
                                                :message-count 1 :user-message-count 1 :flags []}}}
                                  "a" nil)
-            (let [chat (read-chat-cache workspaces "a")]
+            (let [chat (db.chats/read-chat-file workspaces "a" nil)]
               (is (= "Renamed" (:title chat)))
-              (is (= 1 (count (:messages chat))) "messages survive a meta-only save")
+              (is (= messages (:messages chat)) "images survive a meta-only save")
               (is (not (contains? chat :message-count)) "computed index fields never leak into the chat file")))
           (finally (fs/delete-tree tmpdir)))))))
 
@@ -259,7 +307,7 @@
           (let [db (-> db
                        (update :chats dissoc "b")
                        (assoc :deleted-chat-ids #{"b"}))]
-            (db.chats/delete-chat-from-cache! db "b" nil))
+            (db.chats/delete-chat-from-cache! db "b" nil nil))
           (is (not (fs/exists? (chat-cache-file workspaces "b"))))
           (is (fs/exists? (chat-cache-file workspaces "a")))
           (is (= #{"a"} (set (keys (read-index workspaces))))))
@@ -467,7 +515,7 @@
               db* (atom {:workspace-folders workspaces
                          :chats {"old-chat" {:id "old-chat"
                                              :created-at fifteen-days-ago
-                                             :messages [{:role "user" :content "hi"}]}
+                                             :messages [{:role "user" :content [{:type :image :base64 "YWJj"}]}]}
                                  "recent-chat" {:id "recent-chat"
                                                 :created-at two-days-ago
                                                 :messages [{:role "user" :content "hello"}]}
@@ -497,8 +545,8 @@
                 "Chat without created-at should be kept")
             (is (= #{"old-chat" "stale-updated"} (:deleted-chat-ids @db*))
                 "Removed chat ids are tombstoned so index merges cannot resurrect them")
-            (is (not (fs/exists? (chat-cache-file workspaces "old-chat")))
-                "old chat's cache file is deleted")
+            (is (not (fs/exists? (fs/parent (chat-cache-file workspaces "old-chat"))))
+                "retention deletes the entire chat directory, including images")
             (is (not (fs/exists? (chat-cache-file workspaces "stale-updated")))
                 "stale chat's cache file is deleted")
             (is (fs/exists? (chat-cache-file workspaces "recent-chat")))

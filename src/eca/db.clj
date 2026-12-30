@@ -250,8 +250,8 @@
    ;; Chats only their owner may prompt (not cached), see _db-spec.
    :managed-chats {}
 
-   ;; cacheable; bump `chats-version` when changing :chats shape, `version`
-   ;; when changing :auth/:mcp-auth shape
+   ;; Cache schemas: `chat-version` for histories, `chats-version` for the index,
+   ;; `version` for :auth/:mcp-auth.
    :chats {}
    ;; provider → its login state, e.g. tokens
    :auth {}

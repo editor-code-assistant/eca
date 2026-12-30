@@ -30,10 +30,14 @@
   6)
 
 (def chats-version
-  "Schema version of the per-chat layout files (`chats/index.transit.json` and
-   `chats/<chat-id>.transit.json`). Successor of the version 6 whole-workspace
-   blob (#557); older ECA versions never read these files."
+  "Schema of `chats/index.transit.json`."
   7)
+
+(def flat-chat-version 7)
+
+(def chat-version
+  "Schema of `chats/<id>/chat.transit.json`, with images stored separately."
+  8)
 
 (defn ^:private no-flush-output-stream [^OutputStream os]
   (proxy [java.io.BufferedOutputStream] [os]
@@ -68,24 +72,27 @@
   ^java.io.File [workspaces]
   (io/file (chats-dir workspaces) "index.transit.json"))
 
-(defn chat-file-name
-  "Filesystem-safe file name for `chat-id`. Server-generated ids (lowercase
-   UUIDs) are used as-is; anything else falls back to a digest: client-supplied
-   ids may contain path separators or filesystem-hostile characters, uppercase
-   would collide on case-insensitive filesystems, and ids prefixed `index`
-   could collide with the index file name. Public so `read-chat` can locate a
-   chat's file inside a cache dir."
+(defn chat-stem
+  "Filesystem-safe name shared by a chat's directory and legacy file."
   ^String [chat-id]
+  ;; Client ids may contain separators, collide with the index or differ only in case.
   (let [chat-id (str chat-id)]
-    (str (if (and (re-matches #"[a-z0-9][a-z0-9_-]{7,127}" chat-id)
-                  (not (string/starts-with? chat-id "index")))
-           chat-id
-           (digest/sha-256-hex chat-id))
-         ".transit.json")))
+    (if (and (re-matches #"[a-z0-9][a-z0-9_-]{7,127}" chat-id)
+             (not (string/starts-with? chat-id "index")))
+      chat-id
+      (digest/sha-256-hex chat-id))))
 
-(defn chat-file
-  ^java.io.File [workspaces chat-id]
-  (io/file (chats-dir workspaces) (chat-file-name chat-id)))
+(defn flat-chat-file ^java.io.File [dir chat-id]
+  (io/file dir (str (chat-stem chat-id) ".transit.json")))
+
+(defn chat-file ^java.io.File [dir chat-id]
+  (io/file dir (chat-stem chat-id) "chat.transit.json"))
+
+(defn existing-chat-file [dir chat-id]
+  (let [file (chat-file dir chat-id)]
+    (if (fs/exists? file)
+      [file chat-version]
+      [(flat-chat-file dir chat-id) flat-chat-version])))
 
 (defn read-transit-file
   "Read and return the transit+json data from a cache file.
@@ -135,49 +142,41 @@
         (let [o (Object.)]
           (or (.putIfAbsent m k o) o)))))
 
-(defn upsert-cache!
-  "Persist `cache` to `cache-file` durably.
+(defn atomic-write!
+  "Write to a unique sibling temp file and replace `dest` only after a successful close."
+  [^java.io.File dest write!]
+  (io/make-parents dest)
+  (let [tmp (.toFile (Files/createTempFile (.toPath (.getParentFile dest))
+                                           (str (.getName dest) ".") ".tmp"
+                                           (make-array FileAttribute 0)))]
+    (try
+      (write! tmp)
+      (atomic-move! tmp dest)
+      true
+      (finally
+        (when (.exists tmp)
+          (.delete tmp))))))
 
-   The payload is written to a unique sibling temp file first and then
-   renamed atomically over the destination. If the JVM/process dies
-   mid-write the original file stays intact, so we never trade a corrupted
-   cache for a more frequent save cadence. Concurrent writers in the same
-   process targeting the same `cache-file` are serialized on `file-lock`
-   so they cannot race on the rename."
-  [cache cache-file metrics]
+(defn upsert-cache!
+  "Persist `cache` atomically, returning true only after the rename."
+  [cache ^java.io.File cache-file metrics]
   (try
     (metrics/debug-task metrics :db/upsert-cache
-      (io/make-parents cache-file)
-      (let [dest ^java.io.File cache-file]
-        ;; `file-lock` interns the lock object in `file-locks`, so it is
-        ;; not actually local to this scope; suppress the false positive.
-        #_{:clj-kondo/ignore [:locking-suspicious-lock]}
-        (locking (file-lock dest)
-          ;; Best-effort cleanup of the legacy fixed-name `<dest>.tmp` left by
-          ;; pre-unique-tmp versions of ECA. Safe to delete because new code
-          ;; only ever creates random-suffixed temps via Files/createTempFile.
-          (let [legacy-tmp ^java.io.File (io/file (str (.getPath dest) ".tmp"))]
-            (when (.exists legacy-tmp)
-              (try (.delete legacy-tmp) (catch Throwable _))))
-          (let [parent ^java.io.File (.getParentFile dest)
-                prefix (str (.getName dest) ".")
-                tmp ^java.io.File (.toFile
-                                   (Files/createTempFile
-                                    (.toPath parent)
-                                    prefix
-                                    ".tmp"
-                                    (make-array FileAttribute 0)))]
-            (try
-              ;; https://github.com/cognitect/transit-clj/issues/43
-              (with-open [os ^OutputStream (no-flush-output-stream (io/output-stream tmp))]
-                (let [writer (transit/writer os :json)]
-                  (transit/write writer cache)))
-              (atomic-move! tmp dest)
-              (finally
-                (when (.exists tmp)
-                  (.delete tmp))))))))
+      ;; `file-lock` interns the lock object in `file-locks`.
+      #_{:clj-kondo/ignore [:locking-suspicious-lock]}
+      (locking (file-lock cache-file)
+        ;; Clean up fixed-name temps from before we used unique names.
+        (let [legacy-tmp (io/file (str (.getPath cache-file) ".tmp"))]
+          (when (.exists legacy-tmp)
+            (try (.delete legacy-tmp) (catch Throwable _))))
+        (atomic-write! cache-file
+                       (fn [tmp]
+                         ;; https://github.com/cognitect/transit-clj/issues/43
+                         (with-open [os ^OutputStream (no-flush-output-stream (io/output-stream tmp))]
+                           (transit/write (transit/writer os :json) cache))))))
     (catch Throwable e
-      (logger/error logger-tag (str "Could not upsert db cache to " cache-file) e))))
+      (logger/error logger-tag (str "Could not upsert db cache to " cache-file) e)
+      false)))
 
 (defn read-global-cache [metrics]
   (read-cache (transit-global-db-file) version metrics))
@@ -230,6 +229,23 @@
 
 (defn workspace-cache-lock-file ^java.io.File [^java.io.File cache-file]
   (io/file (str (.getPath cache-file) ".lock")))
+
+(defn with-chat-lock
+  "Call `f` with whether a cross-process lock was acquired. Never prune without it."
+  [dir chat-id f]
+  ;; Never unlink a locked file: a peer may already be waiting on it. Use a
+  ;; bounded set of locks outside the directories we delete.
+  (let [stripe (mod (hash (chat-stem chat-id)) 64)
+        lock-file (io/file dir (str ".chat-" stripe ".lock"))
+        acquired? (volatile! false)]
+    (try
+      (with-os-file-lock-fn lock-file #(do (vreset! acquired? true) (f true)))
+      (catch java.io.IOException e
+        ;; Read-only caches and filesystems without advisory locks. Never retry f.
+        (if @acquired?
+          (throw e)
+          #_{:clj-kondo/ignore [:locking-suspicious-lock]}
+          (locking (file-lock lock-file) (f false)))))))
 
 (defonce ^:private ^ConcurrentHashMap last-workspace-write-attrs (ConcurrentHashMap.))
 

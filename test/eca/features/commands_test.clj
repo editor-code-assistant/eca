@@ -571,6 +571,7 @@
       (with-redefs [db.chats/save-chat! (fn [& _])
                     db.chats/delete-chat-from-cache! (fn [& _])]
         (f.commands/handle-command! "resume" ["1"] (command-context "chat-b")))
+      (is (contains? (:chats (h/db)) "chat-a") "a failed save keeps the source chat")
       (is (= [{:chat-id "chat-b"
                :chat {:select-model "anthropic/claude-sonnet-4-5"
                       :variants ["high" "low"]
