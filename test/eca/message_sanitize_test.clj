@@ -30,6 +30,28 @@
             {:role "assistant" :content [{:type :text :text "Done"}] :created-at 1
              :turn-usage {:model "openai/gpt-5.2" :total-time-ms 900 :input-tokens 10 :output-tokens 5}})))))
 
+(deftest invalid-tool-name?-test
+  (doseq [tool-name ["eca__read_file" "mcp-server__do-it" (apply str (repeat 64 "a"))]]
+    (is (not (message-sanitize/invalid-tool-name? tool-name)) tool-name))
+  (doseq [tool-name [nil "" "view_image:\"/a.png\"} - not a valid tool call." "eca__read file" (apply str (repeat 65 "a"))]]
+    (is (message-sanitize/invalid-tool-name? tool-name) (pr-str tool-name))))
+
+(deftest sanitize-outbound-messages-tool-name-test
+  (let [call (fn [role tool-name]
+               {:role role :content {:id "t1" :full-name tool-name :arguments {"path" "/a.png"}}})
+        broken "view_image:\"/a.png\"} - not a valid tool call. \"}eca__view_image__"]
+    (testing "a saved call no provider takes gets a name they do, with its result"
+      (is (= [(call "tool_call" "invalid_tool_call") (call "tool_call_output" "invalid_tool_call")]
+             (message-sanitize/sanitize-outbound-messages
+              [(call "tool_call" broken) (call "tool_call_output" broken)]))))
+    (testing "names some provider may take stay, as the call may be of a real tool"
+      (doseq [tool-name ["eca__read_file" "my.server__do:it" (str "server__" (apply str (repeat 80 "a")))]]
+        (is (= [(call "tool_call" tool-name)]
+               (message-sanitize/sanitize-outbound-messages [(call "tool_call" tool-name)])))))
+    (testing "other messages stay"
+      (is (= [{:role "user" :content "hi"}]
+             (message-sanitize/sanitize-outbound-messages [{:role "user" :content "hi" :created-at 1}]))))))
+
 (deftest without-image-payloads-test
   (testing "text estimates keep image metadata and unrelated data"
     (doseq [type [:image "image"]]

@@ -13,12 +13,14 @@
      recoveries tried once per prompt;
    - `:thinking-loop-nudged?`: the model was asked to go on after a thinking
      loop (`f.chat.callbacks`), once per turn;
+   - `:invalid-tool-name-count`: responses in a row cut at a tool call with an
+     invalid name (`f.chat.callbacks`);
    - `:auto-compactions`, `:auto-compacted?` (a compaction was blocked: no more in
      the turn), `:post-compact-guard*`, `:compact-trigger`: `f.chat.compaction`'s;
    - `:compaction?`: a `/compact` prompt, not a user request; `:compaction-done?`:
      the module's `done?`, a function saying whether a compaction's request is
      done; `:compaction-retry-prompt`: sent once when a response leaves it not
-     done or is discarded in a thinking loop;
+     done or is discarded, e.g. in a thinking loop;
    - `:on-finished-side-effect`, `:on-after-finish!`: what finishing the request
      runs (compaction, commands, `continue-turn!`); `:skip-post-request-hooks?`."
   (:require
@@ -260,7 +262,8 @@
    `:db` (the db when the request started), `:model-capabilities`,
    `:provider-auth`, `:all-tools`, `:auto-continue-limit` and the request's
    state: `:auto-continue-count*` (consecutive recoveries; reset when a
-   response completes and its tools run), `:received-msgs*` (the streamed
+   response completes and its tools run), `:invalid-tool-name-count*` (the
+   same for tool calls with an invalid name), `:received-msgs*` (the streamed
    answer text not in the history yet), `:response-text*` (all the answer
    text since the last tools ran, saved or not), `:reasonings*`,
    `:pending-server-tool-uses*` and `:add-to-history!`."
@@ -271,6 +274,7 @@
         all-tools (f.tools/all-tools chat-id agent @db* config {:full-model full-model})
         auto-continue-limit (f.chat.recovery/provider-max-auto-continues config provider)
         auto-continue-count* (atom (:auto-continue-count chat-ctx 0))
+        invalid-tool-name-count* (atom (:invalid-tool-name-count chat-ctx 0))
         received-msgs* (atom "")
         response-text* (atom "")
         reasonings* (atom {})
@@ -284,6 +288,7 @@
      :all-tools all-tools
      :auto-continue-limit auto-continue-limit
      :auto-continue-count* auto-continue-count*
+     :invalid-tool-name-count* invalid-tool-name-count*
      :received-msgs* received-msgs*
      :response-text* response-text*
      :reasonings* reasonings*

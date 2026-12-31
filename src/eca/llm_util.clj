@@ -206,15 +206,26 @@
   "How many characters from the end of invalid tool call arguments the LLM gets back."
   200)
 
+(defn ^:private parse-single-json
+  "The one JSON value of `text`, nil when blank. Throws when more follows:
+   `json/parse-string` would drop it without a word."
+  [text]
+  (with-open [reader (java.io.StringReader. (str text))]
+    (let [[value & more] (json/parsed-seq reader)]
+      (when more
+        (throw (ex-info "More text after the end of the JSON" {})))
+      value)))
+
 (defn parse-tool-call-arguments
   "Parses the JSON `arguments-text` of a tool call sent by the LLM, returning
    {:arguments ...}. Never throws: for text that is not valid JSON, returns
    empty :arguments and an :arguments-error telling the LLM what failed and how
    its text ended, so the chat can reject only that call with the error as its
-   result, the same way for every provider."
+   result, the same way for every provider. Text after the JSON is an error
+   too: the call isn't what the LLM meant to send."
   [arguments-text]
   (try
-    {:arguments (json/parse-string arguments-text)}
+    {:arguments (parse-single-json arguments-text)}
     (catch Exception e
       (let [text (str arguments-text)
             tail-start (max 0 (- (count text) (long tool-call-arguments-tail-length)))]

@@ -186,8 +186,8 @@
 
 (defn ^:private sanitize-past-messages-for-api
   "Drops history entries whose opaque provider-specific ids would make the
-   request invalid under `target-api`, then strips internal-only top-level
-   message metadata before provider serialization. Returns a map:
+   request invalid under `target-api`, then makes the rest ready to send
+   (`message-sanitize/sanitize-outbound-message`). Returns a map:
      :messages      - sanitized past-messages vector
      :dropped-count - number of entries removed
      :dropped-apis  - set of origin apis whose entries were dropped
@@ -196,7 +196,7 @@
   [target-api past-messages]
   (let [past (vec past-messages)
         incompatible? (partial entry-incompatible-with-api? target-api)
-        kept (into [] (comp (remove incompatible?) (map message-sanitize/strip-internal-message-fields)) past)
+        kept (into [] (comp (remove incompatible?) (map message-sanitize/sanitize-outbound-message)) past)
         dropped (filterv incompatible? past)]
     {:messages kept
      :dropped-count (count dropped)

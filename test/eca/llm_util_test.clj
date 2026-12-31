@@ -145,6 +145,17 @@
       (is (string/ends-with? arguments-error (str "The arguments ended with: " text)))
       (is (not (string/includes? arguments-error "\n"))
           "only the first line of the parser message, without its source location")))
+  (testing "text after the JSON is an error, not dropped"
+    (doseq [text ["{\"path\":\"/a\"} - invalid. Let me call it properly."
+                  "{\"path\":\"/a\"}{\"path\":\"/b\"}"
+                  "{} {\"path\":\"/a\"}"
+                  "{\"path\":\"/a\"}}"]]
+      (is (match? {:arguments {} :arguments-error string?}
+                  (llm-util/parse-tool-call-arguments text))
+          text)))
+  (testing "blank space around the JSON is fine"
+    (is (= {:arguments {"path" "/a"}} (llm-util/parse-tool-call-arguments " {\"path\":\"/a\"}\n")))
+    (is (= {:arguments nil} (llm-util/parse-tool-call-arguments " \n"))))
   (testing "only the end of long arguments is returned"
     (let [text (str "{\"content\":\"" (apply str (repeat 500 "a")) " the end")
           {:keys [arguments-error]} (llm-util/parse-tool-call-arguments text)]
