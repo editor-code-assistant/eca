@@ -126,10 +126,12 @@
     (get-in @db* [:chats chat-id :messages])))
 
 (deftest failed-summary-request-is-dropped-from-history-test
-  (testing "a reply and its reasoning are dropped"
+  (testing "a reply, its reasoning and web searches are dropped"
     (is (= task-messages
            (fail-summary-request! (concat summary-prompt
                                           [{:role "reason" :content {:id "r1" :text "Thinking"}}
+                                           {:role "server_tool_use" :content {:id "ws" :name "web_search" :input {:query "eca"}}}
+                                           {:role "server_tool_result" :content {:tool-use-id "ws" :raw-content []}}
                                            {:role "assistant" :content [{:type :text :text "<eca__compact_chat> summary> ..."}]}]))))))
 
 (deftest failed-summary-request-is-kept-in-history-test
