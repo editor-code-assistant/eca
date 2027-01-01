@@ -12,7 +12,7 @@
        (some? (:module block))
        (contains? #{:text "text"} (:type block))))
 
-(defn ^:private update-blocks
+(defn update-blocks
   "`message` with `f` applied to its content blocks: its content, when a
    vector of blocks, or a tool call's output contents."
   [message f]

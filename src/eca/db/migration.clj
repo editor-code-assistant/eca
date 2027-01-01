@@ -17,19 +17,16 @@
 (def ^:private logger-tag "[DB]")
 
 (defn ^:private chat-files-on-disk
-  "The per-chat cache files inside the workspace's chats dir (excluding the
-   index)."
+  "Map safe chat names to [file version], preferring committed directories over flat files."
   [workspaces]
   (let [dir (db.io/chats-dir workspaces)]
-    (if (fs/exists? dir)
-      (into []
-            (comp (map fs/file)
-                  (filter (fn [^java.io.File f]
-                            (and (.isFile f)
-                                 (string/ends-with? (.getName f) ".transit.json")
-                                 (not= "index.transit.json" (.getName f))))))
-            (fs/list-dir dir))
-      [])))
+    (into {}
+          (for [path (when (fs/exists? dir) (fs/list-dir dir))
+                :let [stem (string/replace (fs/file-name path) #"\.transit\.json$" "")]
+                :when (not (string/starts-with? stem "."))
+                :let [[file :as existing] (db.io/existing-chat-file dir stem)]
+                :when (fs/regular-file? file)]
+            [stem existing]))))
 
 (defn ^:private reconcile-index-with-chat-files
   "Self-heals index `entries` against the actual per-chat files: files missing
@@ -40,25 +37,15 @@
    cannot resurrect them from the on-disk index."
   [entries workspaces metrics]
   (let [files (chat-files-on-disk workspaces)
-        file-names (into #{} (map (fn [^java.io.File f] (.getName f))) files)
-        indexed-file-names (into #{} (map db.io/chat-file-name) (keys entries))
-        [entries dropped-ids] (reduce-kv (fn [[entries dropped-ids] id _]
-                                           (if (contains? file-names (db.io/chat-file-name id))
-                                             [entries dropped-ids]
-                                             [(dissoc entries id) (conj dropped-ids id)]))
-                                         [entries #{}]
-                                         entries)
-        [entries added?] (reduce (fn [[entries added?] ^java.io.File f]
-                                   (if (contains? indexed-file-names (.getName f))
-                                     [entries added?]
-                                     (if-let [chat (:chat (db.io/read-cache f db.io/chats-version metrics))]
-                                       (if-let [id (:id chat)]
-                                         [(assoc entries id (db.chats/chat-list-meta chat)) true]
-                                         [entries added?])
-                                       [entries added?])))
-                                 [entries false]
-                                 files)]
-    [entries dropped-ids (boolean (or added? (seq dropped-ids)))]))
+        missing (into #{} (remove #(contains? files (db.io/chat-stem %))) (keys entries))
+        unindexed (apply dissoc files (map db.io/chat-stem (keys entries)))
+        recovered (into {}
+                        (keep (fn [[stem [file version]]]
+                                (let [{:keys [id] :as chat} (:chat (db.io/read-cache file version metrics))]
+                                  (when (and id (= stem (db.io/chat-stem id)))
+                                    [id (db.chats/chat-list-meta chat)]))))
+                        unindexed)]
+    [(merge (apply dissoc entries missing) recovered) missing (boolean (or (seq missing) (seq recovered)))]))
 
 (defn read-legacy-workspace-cache
   "Reads a pre-v7 whole-workspace chat blob, returning its stamped :chats map
@@ -95,16 +82,11 @@
             (fn []
               (let [legacy-chats (db.io/merge-chats (keep #(read-legacy-workspace-cache % metrics) legacy-files))]
                 (logger/info logger-tag (str "Migrating " (count legacy-chats) " chat(s) from legacy workspace cache(s) to per-chat files..."))
-                (doseq [[chat-id chat] legacy-chats]
-                  ;; Per-chat so one unmigratable chat cannot abort the whole
-                  ;; migration (which would leave history invisible until fixed).
-                  (try
-                    (let [existing (db.chats/read-chat-file workspaces chat-id metrics)]
-                      (when (or (nil? existing)
-                                (> (db.io/chat-recency chat) (db.io/chat-recency existing)))
-                        (db.chats/write-chat-file! workspaces chat-id chat metrics)))
-                    (catch Throwable e
-                      (logger/warn logger-tag (str "Could not migrate chat " chat-id) e))))
+                ;; Try every chat, but retain the input files for a retry if any write failed.
+                (let [results (mapv (fn [[id chat]] (db.chats/write-chat-file! workspaces id chat metrics :migrate))
+                                    legacy-chats)]
+                  (when-not (every? true? results)
+                    (throw (ex-info "Incomplete chat migration" {}))))
                 ;; Refresh the index; existing entries win over migrated meta
                 ;; when newer or tied, matching the per-chat file rule above
                 ;; (only a strictly newer legacy chat overwrote the file).

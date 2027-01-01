@@ -37,7 +37,7 @@
 (defn ^:private workspace-cache-path
   "Returns the absolute path to the workspace-specific chat DB cache as a
    string. Since the per-chat layout (#557) this is the workspace cache
-   directory (holding `chats/index.transit.json` and `chats/<id>.transit.json`)
+   directory (holding `chats/index.transit.json` and the per-chat directories)
    instead of the legacy `db.transit.json` file. Used by hooks to access the
    cached database, typically via `eca read-chat --db-cache-path`."
   [db]

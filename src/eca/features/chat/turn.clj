@@ -24,6 +24,7 @@
   (:require
    [eca.config :as config]
    [eca.db.chats :as db.chats]
+   [eca.db.images :as db.images]
    [eca.features.chat.callbacks :as f.chat.callbacks]
    [eca.features.chat.compaction :as f.chat.compaction]
    [eca.features.chat.lifecycle :as f.chat.lifecycle]
@@ -241,7 +242,8 @@
                         (#{"reason" "tool_call" "tool_call_output"
                            "server_tool_use" "server_tool_result"} role))
                  (assoc with-ts :content (assoc content :api current-api))
-                 with-ts)]
+                 with-ts)
+        tagged (db.images/prepare-message chat-id tagged)]
     (swap! db* update-in [:chats chat-id :messages] (fnil conj []) tagged)
     (f.chat.lifecycle/emit-messages-added! chat-ctx [tagged])
     ;; Persist after meaningful history mutations so a
