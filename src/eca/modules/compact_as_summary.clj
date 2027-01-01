@@ -218,7 +218,8 @@
 
 (defn ^:private summary-request-messages?
   "True if `messages` are only the summary request's own: its `prompt`, then
-   the model's text, reasoning and `compact_chat` calls, and the retry prompt."
+   the model's text, reasoning, web searches and `compact_chat` calls, and the
+   retry prompt."
   [prompt messages]
   (let [[first-message & replies] messages]
     ;; by its text: a turn's prompt recorded after an early error shares its
@@ -228,7 +229,7 @@
          (= prompt (message-text first-message))
          (every? (fn [{:keys [role content] :as message}]
                    (case role
-                     ("assistant" "reason") true
+                     ("assistant" "reason" "server_tool_use" "server_tool_result") true
                      ("tool_call" "tool_call_output") (= "eca__compact_chat" (:full-name content))
                      "user" (= retry-prompt (message-text message))
                      false))
