@@ -40,25 +40,6 @@
                   block))]
     (update-blocks message #(map strip %))))
 
-(defn drop-dangling-tool-calls
-  "Drops the tool_call and server_tool_use messages without their
-   tool_call_output or server_tool_result, which providers reject."
-  [messages]
-  (let [output-ids (into #{}
-                         (keep #(when (= "tool_call_output" (:role %))
-                                  (get-in % [:content :id])))
-                         messages)
-        result-ids (into #{}
-                         (keep #(when (= "server_tool_result" (:role %))
-                                  (get-in % [:content :tool-use-id])))
-                         messages)]
-    (filterv (fn [{:keys [role content]}]
-               (case role
-                 "tool_call" (contains? output-ids (:id content))
-                 "server_tool_use" (contains? result-ids (:id content))
-                 true))
-             messages)))
-
 (defn strip-internal-message-fields
   "Removes internal ECA metadata from a message map: the top-level
    :created-at, :content-id and :turn-usage (the record of the turn the

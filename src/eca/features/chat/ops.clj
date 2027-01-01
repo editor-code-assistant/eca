@@ -28,6 +28,27 @@
       (str base " (" (inc (parse-long n)) ")")
       (str title " (2)"))))
 
+(defn drop-dangling-tool-calls
+  "Drops tool_call/server_tool_use entries without their paired
+   tool_call_output/server_tool_result, which can exist mid-turn (outputs are
+   appended to history only after execution). A fork taken at that moment would
+   otherwise replay an unpaired tool call that providers reject."
+  [messages]
+  (let [output-ids (into #{}
+                         (keep #(when (= "tool_call_output" (:role %))
+                                  (get-in % [:content :id])))
+                         messages)
+        result-ids (into #{}
+                         (keep #(when (= "server_tool_result" (:role %))
+                                  (get-in % [:content :tool-use-id])))
+                         messages)]
+    (filterv (fn [{:keys [role content]}]
+               (case role
+                 "tool_call" (contains? output-ids (:id content))
+                 "server_tool_use" (contains? result-ids (:id content))
+                 true))
+             messages)))
+
 (defn sanitize-title
   "Clean up a chat title: take first meaningful line, strip control chars,
    markdown header prefixes, collapse whitespace, and truncate to 40 chars.

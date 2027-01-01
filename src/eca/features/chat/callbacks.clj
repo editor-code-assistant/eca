@@ -438,7 +438,7 @@
       (f.chat.tool-calls/transition-tool-call! db* chat-ctx id :cleanup-finished {:name tool-name}))))
 
 (defn ^:private on-server-web-search
-  [{:keys [chat-ctx add-to-history!] :as turn}
+  [{:keys [chat-ctx pending-server-tool-uses* add-to-history!] :as turn}
    {:keys [status id name input output raw-content]}]
   (f.chat.lifecycle/assert-chat-not-stopped! chat-ctx)
   (let [summary (format "Web searching%s"
@@ -451,13 +451,11 @@
                                               :arguments arguments
                                               :summary summary
                                               :progress-text "Searching the web"})
-      ;; Saved before its result: when the response also calls local tools,
-      ;; Anthropic runs the search in the next request, which must have it.
-      :input-ready (do (save-received-text! turn)
-                       (add-to-history! {:role "server_tool_use"
-                                         :content {:id id
-                                                   :name (:name (server-tool-state chat-ctx id))
-                                                   :input arguments}}))
+      :input-ready (swap! pending-server-tool-uses* assoc id
+                          {:role "server_tool_use"
+                           :content {:id id
+                                     :name (:name (server-tool-state chat-ctx id))
+                                     :input arguments}})
       :finished (let [outputs (when (seq output)
                                 (mapv (fn [{:keys [title url]}]
                                         {:type :text
@@ -469,6 +467,9 @@
                             :record-history!
                             (fn []
                               (save-received-text! turn)
+                              (when-let [pending-tool-use (get @pending-server-tool-uses* id)]
+                                (add-to-history! pending-tool-use)
+                                (swap! pending-server-tool-uses* dissoc id))
                               (add-to-history! {:role "server_tool_result"
                                                 :content {:tool-use-id id :raw-content raw-content}}))}))
       nil)))

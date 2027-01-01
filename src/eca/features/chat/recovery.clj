@@ -98,12 +98,13 @@
   "Rejects for clients the tools the LLM provider runs that it won't finish
    anymore, unless the request is superseded: they may be the next one's."
   [db* {:keys [chat-id prompt-id] :as chat-ctx}]
-  (when (= prompt-id (get-in @db* [:chats chat-id :prompt-id]))
-    (doseq [[tool-call-id {:keys [origin]}] (f.chat.tool-calls/get-active-tool-calls @db* chat-id)
-            :when (= :server origin)]
-      (f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :stop-requested
-                                               {:reason {:code :interrupted
-                                                         :text "Tool call interrupted because the LLM provider never finished it"}}))))
+  (let [db @db*]
+    (when (= prompt-id (get-in db [:chats chat-id :prompt-id]))
+      (doseq [[tool-call-id {:keys [origin]}] (f.chat.tool-calls/get-active-tool-calls db chat-id)
+              :when (= :server origin)]
+        (f.chat.tool-calls/transition-tool-call! db* chat-ctx tool-call-id :stop-requested
+                                                 {:reason {:code :interrupted
+                                                           :text "Tool call interrupted because the LLM provider never finished it"}})))))
 
 (defn ^:private duration-str
   "Humanizes a millis duration, e.g. 42s, 3m05s, 2h14m."

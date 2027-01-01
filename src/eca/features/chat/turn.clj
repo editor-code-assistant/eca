@@ -248,8 +248,9 @@
     ;; long-running chat is recoverable mid-loop even if
     ;; ECA dies (crash, kill, host reboot) before the
     ;; end-of-prompt save runs. tool_call and
-    ;; server_tool_use are skipped because an *_output /
-    ;; *_result entry is appended after them, which
+    ;; server_tool_use are skipped because they are
+    ;; always paired with the corresponding *_output /
+    ;; *_result entry appended right after, which
     ;; triggers the save in their place.
     (when-not (#{"tool_call" "server_tool_use"} role)
       (db.chats/save-chat! @db* chat-id metrics))))
@@ -261,8 +262,8 @@
    state: `:auto-continue-count*` (consecutive recoveries; reset when a
    response completes and its tools run), `:received-msgs*` (the streamed
    answer text not in the history yet), `:response-text*` (all the answer
-   text since the last tools ran, saved or not), `:reasonings*` and
-   `:add-to-history!`."
+   text since the last tools ran, saved or not), `:reasonings*`,
+   `:pending-server-tool-uses*` and `:add-to-history!`."
   [{:keys [db* config chat-id provider model full-model agent] :as chat-ctx} user-messages]
   (let [db @db*
         model-capabilities (get-in db [:models full-model])
@@ -273,6 +274,7 @@
         received-msgs* (atom "")
         response-text* (atom "")
         reasonings* (atom {})
+        pending-server-tool-uses* (atom {})
         current-api (:api (llm-api/provider->api-handler provider model model-capabilities config))]
     {:chat-ctx chat-ctx
      :user-messages user-messages
@@ -285,6 +287,7 @@
      :received-msgs* received-msgs*
      :response-text* response-text*
      :reasonings* reasonings*
+     :pending-server-tool-uses* pending-server-tool-uses*
      :add-to-history! (partial add-to-history! chat-ctx current-api)}))
 
 (defn ^:private request-title!

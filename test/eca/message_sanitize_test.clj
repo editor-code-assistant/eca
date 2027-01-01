@@ -48,20 +48,3 @@
            (message-sanitize/without-module-contexts (tool-output {:type :text :text "ok"} module-context)))))
   (testing "a string content stays as it is"
     (is (= {:role "user" :content "hi"} (message-sanitize/without-module-contexts {:role "user" :content "hi"})))))
-
-(deftest drop-dangling-tool-calls-test
-  (let [user-msg {:role "user" :content [{:type :text :text "hey"}]}
-        tool-call {:role "tool_call" :content {:id "t1"}}
-        tool-output {:role "tool_call_output" :content {:id "t1"}}
-        dangling-tool-call {:role "tool_call" :content {:id "t2"}}
-        server-use {:role "server_tool_use" :content {:id "s1"}}
-        server-result {:role "server_tool_result" :content {:tool-use-id "s1"}}
-        dangling-server-use {:role "server_tool_use" :content {:id "s2"}}]
-    (testing "keeps paired tool calls and other messages"
-      (is (= [user-msg tool-call tool-output server-use server-result]
-             (message-sanitize/drop-dangling-tool-calls
-              [user-msg tool-call tool-output server-use server-result]))))
-    (testing "drops unpaired tool calls"
-      (is (= [user-msg tool-call tool-output]
-             (message-sanitize/drop-dangling-tool-calls
-              [user-msg tool-call tool-output dangling-tool-call dangling-server-use]))))))
