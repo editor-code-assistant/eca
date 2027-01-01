@@ -5,7 +5,6 @@
    [clojure.test :refer [deftest is testing]]
    [eca.db :as db]
    [eca.db.chats :as db.chats]
-   [eca.features.chat.ops :as f.chat.ops]
    [eca.features.commands :as f.commands]
    [eca.modules.chat-management :as m.chat-management]
    [eca.modules.core :as m.core]
@@ -210,23 +209,6 @@
   (testing "truncates long questions"
     (is (= (str "btw: " (apply str (repeat 40 "a")) "...")
            (m.chat-management/btw-title (apply str (repeat 41 "a")))))))
-
-(deftest drop-dangling-tool-calls-test
-  (let [user-msg {:role "user" :content [{:type :text :text "hey"}]}
-        tool-call {:role "tool_call" :content {:id "t1"}}
-        tool-output {:role "tool_call_output" :content {:id "t1"}}
-        dangling-tool-call {:role "tool_call" :content {:id "t2"}}
-        server-use {:role "server_tool_use" :content {:id "s1"}}
-        server-result {:role "server_tool_result" :content {:tool-use-id "s1"}}
-        dangling-server-use {:role "server_tool_use" :content {:id "s2"}}]
-    (testing "keeps paired tool calls and other messages"
-      (is (= [user-msg tool-call tool-output server-use server-result]
-             (f.chat.ops/drop-dangling-tool-calls
-              [user-msg tool-call tool-output server-use server-result]))))
-    (testing "drops unpaired tool calls"
-      (is (= [user-msg tool-call tool-output]
-             (f.chat.ops/drop-dangling-tool-calls
-              [user-msg tool-call tool-output dangling-tool-call dangling-server-use]))))))
 
 (deftest handle-btw-command-test
   (testing "blank question returns usage notice without forking"

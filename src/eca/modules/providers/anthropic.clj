@@ -404,6 +404,22 @@
                                             c)))))))))
         past-messages))
 
+(defn ^:private drop-unpaired-searches
+  "Drops what Anthropic rejects: the searches without a result, except those
+   after the last user message, which it runs in this request, and the
+   results without their search."
+  [messages]
+  (let [[open-turn earlier] (split-with #(not= "user" (:role %)) (rseq (vec messages)))
+        messages (concat (message-sanitize/drop-dangling-tool-calls (reverse earlier))
+                         (reverse open-turn))
+        search-ids (into #{}
+                         (keep #(when (= "server_tool_use" (:role %)) (get-in % [:content :id])))
+                         messages)]
+    ;; a rollback while a search runs leaves only its result
+    (remove #(and (= "server_tool_result" (:role %))
+                  (not (contains? search-ids (get-in % [:content :tool-use-id]))))
+            messages)))
+
 (defn ^:private group-parallel-tool-calls
   "Reorder messages so that within each group of consecutive tool_call/tool_call_output
    messages, all tool_calls come before all tool_call_outputs. This ensures that after
@@ -605,6 +621,7 @@
    {:keys [on-message-received on-error on-reason on-prepare-tool-call on-tools-called on-usage-updated on-server-web-search
            on-response-headers retry-request] :as callbacks}]
   (let [messages (-> (concat past-messages (fix-non-thinking-assistant-messages user-messages))
+                     drop-unpaired-searches
                      group-parallel-tool-calls
                      (normalize-messages supports-image?)
                      merge-adjacent-assistants
@@ -761,6 +778,7 @@
                                                (when-let [{:keys [new-messages tools fresh-api-key]} (on-tools-called tool-calls)]
                                                  (let [messages (-> new-messages
                                                                     message-sanitize/sanitize-outbound-messages
+                                                                    drop-unpaired-searches
                                                                     group-parallel-tool-calls
                                                                     (normalize-messages supports-image?)
                                                                     merge-adjacent-assistants

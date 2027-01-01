@@ -654,6 +654,43 @@
                        {:type :text :text "Here are the results."}]}]
            result)))))
 
+(deftest web-search-without-result-test
+  (let [user {:role "user" :content [{:type :text :text "go"}]}
+        search (fn [id] {:role "server_tool_use" :content {:id id :name "web_search" :input {:query "q"}}})
+        tool (fn [id] [{:role "tool_call" :content {:id id :full-name "test_tool" :arguments {}}}
+                       {:role "tool_call_output" :content {:id id :output {:contents [{:type :text :text "ok"}]}}}])
+        block-ids (fn [body]
+                    (for [{:keys [role content]} (:messages (json/parse-string body true))]
+                      (into [role] (keep #(or (:id %) (:tool_use_id %))) content)))
+        request-after-tools (fn [messages]
+                              (-> (post-tool-scenario! {:new-messages messages
+                                                        :child-response (fn [_ respond] (respond final-events))})
+                                  :requests second block-ids))]
+    (testing "the request with the local tools' results keeps the search, for Anthropic to run it"
+      (is (= [["user"] ["assistant" "ws-1" "t1"] ["user" "t1"]]
+             (request-after-tools (into [user (search "ws-1")] (tool "t1"))))))
+    (testing "a user message after it ends its turn: Anthropic would reject the request"
+      (is (= [["user"] ["assistant" "t1"] ["user" "t1"] ["user"]]
+             (request-after-tools (-> [user (search "ws-1")] (into (tool "t1")) (conj user)))))
+      (is (= [["user"] ["assistant" "t1"] ["user" "t1"] ["user"] ["assistant" "ws-2" "t2"] ["user" "t2"]]
+             (request-after-tools (-> [user (search "ws-1")] (into (tool "t1"))
+                                      (conj user (search "ws-2")) (into (tool "t2")))))))
+    (testing "a result without its search, of a chat rolled back while it ran, isn't sent either"
+      (let [orphan {:role "server_tool_result" :content {:tool-use-id "ws-1" :raw-content []}}]
+        (doseq [messages [[user orphan] [orphan user]]]
+          (is (= [["user"] ["assistant" "t1"] ["user" "t1"]]
+                 (request-after-tools (into messages (tool "t1"))))))))
+    (testing "also in the first request of the next prompt"
+      (let [body* (atom nil)]
+        (with-redefs [http/post (fn [_ opts]
+                                  (reset! body* (:body opts))
+                                  {:status 200 :body {:content [{:text "ok"}]}})]
+          (m.anthropic/chat! {:model "claude-test" :api-url "http://test.invalid" :api-key "k" :instructions "test"
+                              :past-messages (into [user (search "ws-1")] (tool "t1"))
+                              :user-messages [user]}
+                             nil))
+        (is (= [["user"] ["assistant" "t1"] ["user" "t1"] ["user"]] (block-ids @body*)))))))
+
 (deftest reason-empty-thinking-test
   (testing "reason message with nil :text serializes :thinking to \"\" (not nil)"
     ;; Regression: Anthropic rejects requests where a replayed thinking block

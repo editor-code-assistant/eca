@@ -18,6 +18,7 @@
    [eca.features.tools :as f.tools]
    [eca.llm-api :as llm-api]
    [eca.logger :as logger]
+   [eca.message-sanitize :as message-sanitize]
    [eca.messenger :as messenger]
    [eca.metrics :as metrics]
    [eca.models :as models]
@@ -509,7 +510,7 @@
                                               {:chat-id chat-id :source-chat-id source-chat-id}))
                              copied (when source-chat
                                       (merge {:last-api (:last-api source-chat)
-                                              :messages (f.chat.ops/drop-dangling-tool-calls
+                                              :messages (message-sanitize/drop-dangling-tool-calls
                                                          (vec (:messages source-chat)))}
                                              (select-keys source-chat [:trust :remembered-approvals
                                                                        :prompt-cache :startup-context

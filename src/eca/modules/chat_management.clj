@@ -46,7 +46,7 @@
                          :updated-at now
                          :model (:model chat)
                          :last-api (:last-api chat)
-                         :messages (f.chat.ops/drop-dangling-tool-calls (vec (:messages chat)))
+                         :messages (message-sanitize/drop-dangling-tool-calls (vec (:messages chat)))
                          :prompt-finished? true}
                         ;; the modules' chat state goes with the chat
                         (select-keys chat (conj (vec extra-copied-keys) :modules)))
