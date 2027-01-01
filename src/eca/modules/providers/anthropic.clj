@@ -404,6 +404,24 @@
                                             c)))))))))
         past-messages))
 
+(defn ^:private add-waiting-searches
+  "Adds to `messages` the web searches of the last response, made of
+   `content-blocks`, which have no result: Anthropic runs them in this request.
+   It rejects them before a user message, which cancels them."
+  [messages content-blocks]
+  (let [finished-ids (into #{} (keep :tool_use_id) content-blocks)
+        searches (for [{:keys [type id name input]} content-blocks
+                       :when (and (= "server_tool_use" type)
+                                  (= "web_search" name)
+                                  (not (contains? finished-ids id)))]
+                   {:role "server_tool_use" :content {:id id :name name :input input}})
+        ;; in the message of the response's tool calls, before their outputs
+        [tool-messages others] (split-with #(contains? #{"tool_call" "tool_call_output"} (:role %))
+                                           (reverse messages))]
+    (if (= "user" (:role (last messages)))
+      messages
+      (concat (reverse others) searches (reverse tool-messages)))))
+
 (defn ^:private group-parallel-tool-calls
   "Reorder messages so that within each group of consecutive tool_call/tool_call_output
    messages, all tool_calls come before all tool_call_outputs. This ensures that after
@@ -553,13 +571,16 @@
    (user) turn. The cache breakpoint stays on the last real user/tool turn so
    the volatile system entry is left uncached and the stable history prefix
    keeps being cached across turns instead of being invalidated whenever
-   `dynamic` changes."
+   `dynamic` changes. Only a paused response comes after the entry, which is
+   then cached with it."
   [messages cache-control mid-system? dynamic]
-  (let [cached (add-cache-to-last-message messages cache-control)]
-    (if mid-system?
-      (conj cached {:role "system"
-                    :content [{:type "text" :text dynamic}]})
-      cached)))
+  (let [cached (add-cache-to-last-message messages cache-control)
+        system {:role "system" :content [{:type "text" :text dynamic}]}]
+    (cond
+      (not mid-system?) cached
+      ;; a paused response: Anthropic rejects the entry after a search it has to run
+      (= "assistant" (:role (peek cached))) (conj (pop cached) system (peek cached))
+      :else (conj cached system))))
 
 (defn ^:private max-tokens-input-overflow?
   "Heuristic: when stop_reason is 'max_tokens' but output was barely
@@ -577,13 +598,22 @@
    OpenAI-ism 'stop') even when the response contains complete tool_use blocks,
    which would silently drop the tool calls. Coerce to 'tool_use' in that case.
    'max_tokens' is never coerced since a truncated tool call is genuinely
-   incomplete."
+   incomplete. 'pause_turn', Anthropic's pause after 10 rounds of searches,
+   is also coerced: the response goes on as after tools, with none to run.
+   Without a search result it would send the same request again, so it ends."
   [stop-reason content-blocks]
-  (if (and (contains? #{"end_turn" "stop"} stop-reason)
-           (some #(= "tool_use" (:type %)) (vals content-blocks)))
+  (cond
+    (and (= "pause_turn" stop-reason)
+         (some #(= "web_search_tool_result" (:type %)) (vals content-blocks)))
+    "tool_use"
+
+    (and (contains? #{"end_turn" "stop"} stop-reason)
+         (some #(= "tool_use" (:type %)) (vals content-blocks)))
     (do
       (logger/warn logger-tag (format "Provider reported stop_reason '%s' with pending tool calls, coercing to 'tool_use'" stop-reason))
       "tool_use")
+
+    :else
     stop-reason))
 
 (defn ^:private start-or-delta-tokens
@@ -693,6 +723,7 @@
                                                                                      (when (= "web_search_result" type)
                                                                                        {:title title :url url}))
                                                                                    (:content content-block))]
+                                                                 (swap! content-block* assoc (:index data) content-block)
                                                                  (on-server-web-search {:status :finished
                                                                                         :id (:tool_use_id content-block)
                                                                                         :output results
@@ -733,12 +764,14 @@
                                     (case (:type content-block)
                                       "redacted_thinking" (on-reason {:status :finished
                                                                       :id @reason-id*})
-                                      "server_tool_use" (let [input (when-let [json-str (:input-json content-block)]
-                                                                      (json/parse-string json-str))]
+                                      "server_tool_use" (let [input (or (some-> (:input-json content-block) json/parse-string)
+                                                                        (:input content-block)
+                                                                        {})]
+                                                          (swap! content-block* assoc-in [(:index data) :input] input)
                                                           (on-server-web-search {:status :input-ready
                                                                                  :id (:id content-block)
                                                                                  :name (:name content-block)
-                                                                                 :input (or input (:input content-block) {})}))
+                                                                                 :input input}))
                                       nil))
               "message_delta" (do
                                 (when (-> data :delta :stop_reason)
@@ -751,16 +784,18 @@
                                                        :input-cache-read-tokens (start-or-delta-tokens (:cache-read-input-tokens ctx) (:cache_read_input_tokens usage))
                                                        :output-tokens (:output_tokens usage)})))
                                 (case (normalize-stop-reason (-> data :delta :stop_reason) @content-block*)
-                                  "tool_use" (let [tool-calls (keep
+                                  "tool_use" (let [content-blocks (map val (sort-by key @content-block*))
+                                                   tool-calls (keep
                                                                (fn [content-block]
                                                                  (when (= "tool_use" (:type content-block))
                                                                    (merge {:id (:id content-block)
                                                                            :full-name (:name content-block)}
                                                                           (llm-util/parse-tool-call-arguments (:input-json content-block)))))
-                                                               (map val (sort-by key @content-block*)))]
+                                                               content-blocks)]
                                                (when-let [{:keys [new-messages tools fresh-api-key]} (on-tools-called tool-calls)]
                                                  (let [messages (-> new-messages
                                                                     message-sanitize/sanitize-outbound-messages
+                                                                    (add-waiting-searches content-blocks)
                                                                     group-parallel-tool-calls
                                                                     (normalize-messages supports-image?)
                                                                     merge-adjacent-assistants
@@ -772,7 +807,8 @@
                                                     {:rid (llm-util/gen-rid)
                                                      :body (assoc body
                                                                   :messages messages
-                                                                  :tools (->tools tools web-search))
+                                                                  :tools (or (:tools extra-payload)
+                                                                             (->tools tools web-search)))
                                                      :api-url api-url
                                                      :api-key (or fresh-api-key api-key)
                                                      :http-client http-client

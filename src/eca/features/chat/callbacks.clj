@@ -273,8 +273,12 @@
         continue-round (fn []
                          (f.chat.steer/consume-steer-message! chat-id db* chat-ctx add-to-history!)
                          (next-round-notes! chat-ctx add-to-history!)
-                         {:tools tc-all-tools
-                          :new-messages (f.chat.recovery/messages-to-send @db* chat-id full-model)})]
+                         (let [new-messages (f.chat.recovery/messages-to-send @db* chat-id full-model)]
+                           ;; a user message cancels the searches this request was to run
+                           (when (= "user" (:role (peek new-messages)))
+                             (f.chat.recovery/reject-unfinished-server-tools! db* chat-ctx))
+                           {:tools tc-all-tools
+                            :new-messages new-messages}))]
     (cond
       ;; A compaction's request is done (the summary was written with
       ;; compact_chat): skip postRequest hooks (postCompact provides

@@ -12,6 +12,7 @@
 - Ask for shell commands with a redirection on its own, like `ls; > file`, which empties the file: once `ls` was remembered, they ran without asking.
 - Keep using a config file's last valid version while it's invalid, e.g. half-written: its `deny` rules stopped working. Show the error with several workspace folders too.
 - Run each shell command alone, in the order the model wrote the calls: an image or file it creates was often opened before it was ready.
+- Anthropic: run the web searches Claude calls with other tools; they stayed shown as running. Continue a response paused after many searches; the turn ended without an answer.
 
 ## 0.184.2
 

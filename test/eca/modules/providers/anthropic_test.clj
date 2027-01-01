@@ -34,8 +34,8 @@
    ["message_stop" {}]])
 
 (defn ^:private post-tool-scenario! [{:keys [child-response initial-response sleep-fn max-retries cancelled?
-                                            new-messages model-capabilities]
-                                    :or {max-retries 2 cancelled? (constantly false)}}]
+                                            new-messages model-capabilities model-config instructions]
+                                    :or {max-retries 2 cancelled? (constantly false) instructions "test"}}]
   (let [requests* (atom [])
         tools-called* (atom 0)
         messages* (atom [])
@@ -71,14 +71,14 @@
        {:provider "anthropic"
         :model "claude-test"
         :model-capabilities (merge {:tools true :reason? true :web-search true} model-capabilities)
-        :instructions "test"
+        :instructions instructions
         :user-messages [{:role "user" :content [{:type :text :text "hello"}]}]
         :past-messages []
         :tools [{:full-name "test_tool" :description "test" :parameters {:type "object"}}]
         :config {:providers {"anthropic" {:api "anthropic"
                                          :url "http://test.invalid"
                                          :retry {:maxRetries max-retries :prematureStopMaxRetries max-retries :baseDelayMs 0}
-                                         :models {"claude-test" {}}}}}
+                                         :models {"claude-test" (or model-config {})}}}}
         :provider-auth {:api-key "test-key"}
         :cancelled? cancelled?
         :on-message-received #(swap! messages* conj %)
@@ -653,6 +653,79 @@
                        {:type "thinking" :signature "sig2" :thinking "Now I'll summarize."}
                        {:type :text :text "Here are the results."}]}]
            result)))))
+
+(defn ^:private block-ids
+  "Each message of a request `body`, as its role and the ids of its blocks."
+  [body]
+  (for [{:keys [role content]} (:messages (json/parse-string body true))]
+    (into [role] (keep #(or (:id %) (:tool_use_id %))) content)))
+
+(defn ^:private server-tool-events [index tool-name id]
+  [["content_block_start" {:index index :content_block {:type "server_tool_use" :id id :name tool-name :input {}}}]
+   ["content_block_delta" {:index index :delta {:type "input_json_delta" :partial_json "{\"query\":\"eca\"}"}}]
+   ["content_block_stop" {:index index}]])
+
+(def ^:private waiting-search-events
+  "A response's start: the search \"done\" with its result, then two without one."
+  (concat (take 1 tool-events)
+          (server-tool-events 1 "web_search" "done")
+          [["content_block_start" {:index 2 :content_block {:type "web_search_tool_result" :tool_use_id "done" :content []}}]
+           ["content_block_stop" {:index 2}]]
+          ;; only the index tells the order, as in `tool-order-test`
+          (server-tool-events 4 "web_search" "waiting-2")
+          (server-tool-events 3 "web_search" "waiting-1")))
+
+(def ^:private waiting-search-history
+  "What the chat saved of `waiting-search-events`."
+  [{:role "user" :content [{:type :text :text "hello"}]}
+   {:role "server_tool_use" :content {:id "done" :name "web_search" :input {:query "eca"}}}
+   {:role "server_tool_result" :content {:tool-use-id "done" :raw-content []}}])
+
+(deftest waiting-web-search-test
+  (let [history (conj waiting-search-history
+                      {:role "tool_call" :content {:id "call-1" :full-name "test_tool" :arguments {}}}
+                      {:role "tool_call_output" :content {:id "call-1" :output {:contents [{:type :text :text "ok"}]}}})
+        next-request (fn [new-messages]
+                       (-> (post-tool-scenario! {:initial-response (fn [_ respond]
+                                                                     (respond (concat waiting-search-events
+                                                                                      (server-tool-events 5 "web_fetch" "fetch")
+                                                                                      (rest tool-events))))
+                                                 :new-messages new-messages
+                                                 :child-response (fn [_ respond] (respond final-events))})
+                           :requests second))]
+    (testing "searches called with a local tool are in the next request, in which Anthropic runs them"
+      (is (= [["user"] ["assistant" "done" "done" "waiting-1" "waiting-2" "call-1"] ["user" "call-1"]]
+             (block-ids (next-request history)))))
+    (testing "not before a user message, as Anthropic rejects that"
+      (is (= [["user"] ["assistant" "done" "done" "call-1"] ["user" "call-1"] ["user"]]
+             (block-ids (next-request (conj history {:role "user" :content [{:type :text :text "stop"}]}))))))))
+
+(deftest paused-response-test
+  (let [tools [{:type "web_search_20250305" :name "web_search" :allowed_domains ["eca.dev"]}]
+        paused-with (fn [events]
+                      (post-tool-scenario! {:model-capabilities {:mid-conversation-system? true}
+                                            :model-config {:extraPayload {:tools tools}}
+                                            :instructions {:static "STATIC" :dynamic "DYNAMIC"}
+                                            :initial-response (fn [_ respond]
+                                                                (respond (concat events
+                                                                                 [["message_delta" {:delta {:stop_reason "pause_turn"} :usage {:output_tokens 1}}]
+                                                                                  ["message_stop" {}]])))
+                                            :new-messages waiting-search-history
+                                            :child-response (fn [_ respond] (respond final-events))}))]
+    (testing "a response Anthropic paused goes on in the next request, without local tools to run"
+      (let [{:keys [tool-calls messages requests]} (paused-with waiting-search-events)]
+        (is (= [[]] tool-calls))
+        (is (match? [{:text "done"} {:type :finish}] messages))
+        (is (= [[["user"] ["system"]]
+                [["user"] ["system"] ["assistant" "done" "done" "waiting-1" "waiting-2"]]]
+               (map block-ids requests))
+            "Anthropic rejects a system message after a search it hasn't run")
+        (is (match? {:type "server_tool_use" :name "web_search" :input {:query "eca"}}
+                    (-> (second requests) (json/parse-string true) :messages last :content last)))
+        (is (= [tools tools] (map #(:tools (json/parse-string % true)) requests))
+            "the search keeps its configured limits")))
+    (testing "but not without a search result, which would repeat the request"
+      (is (= 1 (count (:requests (paused-with (server-tool-events 0 "web_search" "waiting")))))))))
 
 (deftest reason-empty-thinking-test
   (testing "reason message with nil :text serializes :thinking to \"\" (not nil)"
