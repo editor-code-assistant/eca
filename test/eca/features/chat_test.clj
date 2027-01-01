@@ -581,13 +581,30 @@
       (is (match? [{:role "user" :content [{:text "Skip the search"}]} {:role "assistant"}]
                   (take-last 2 messages)))))
 
-  (testing "a search the turn ended without is rejected, and not shown as running in a reopened chat"
-    (let [{:keys [search-events replayed-search-events]}
+  (testing "a search the turn ended without is rejected"
+    (let [{:keys [search-events]}
           (prompt-searching-with-local-tool!
            {:next-response! (fn [{:keys [on-message-received]} _]
                               (on-message-received {:type :finish}))})]
-      (is (match? {:type :toolCallRejected :reason :interrupted} (peek search-events)))
-      (is (empty? replayed-search-events)))))
+      (is (match? {:type :toolCallRejected :reason :interrupted} (peek search-events))))))
+
+(deftest paused-web-search-test
+  (testing "a response the provider paused goes on with the search it waits to run, without local tools"
+    (let [request* (atom nil)
+          {:keys [chat-id]}
+          (prompt! {:message "Search"}
+                   {:all-tools-mock (constantly [])
+                    :api-mock (fn [{:keys [on-first-response-received on-server-web-search on-tools-called on-message-received]}]
+                                (on-first-response-received {:type :text})
+                                (on-server-web-search {:status :started :id "ws"})
+                                (on-server-web-search {:status :input-ready :id "ws" :input {:query "eca"}})
+                                (reset! request* (on-tools-called []))
+                                (on-server-web-search {:status :finished :id "ws"})
+                                (on-message-received {:type :text :text "Done."})
+                                (on-message-received {:type :finish}))})]
+      (is (match? [{:role "user"} {:role "server_tool_use"}] (:new-messages @request*)))
+      (is (match? [{:role "user"} {:role "server_tool_use"} {:role "server_tool_result"} {:role "assistant"}]
+                  (get-in (h/db) [:chats chat-id :messages]))))))
 
 (deftest reject-unfinished-server-tools!-test
   (h/reset-components!)

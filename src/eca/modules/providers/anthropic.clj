@@ -593,13 +593,20 @@
    OpenAI-ism 'stop') even when the response contains complete tool_use blocks,
    which would silently drop the tool calls. Coerce to 'tool_use' in that case.
    'max_tokens' is never coerced since a truncated tool call is genuinely
-   incomplete."
+   incomplete. 'pause_turn', Anthropic's pause after 10 rounds of searches,
+   is also coerced: the response goes on as after tools, with none to run."
   [stop-reason content-blocks]
-  (if (and (contains? #{"end_turn" "stop"} stop-reason)
-           (some #(= "tool_use" (:type %)) (vals content-blocks)))
+  (cond
+    (= "pause_turn" stop-reason)
+    "tool_use"
+
+    (and (contains? #{"end_turn" "stop"} stop-reason)
+         (some #(= "tool_use" (:type %)) (vals content-blocks)))
     (do
       (logger/warn logger-tag (format "Provider reported stop_reason '%s' with pending tool calls, coercing to 'tool_use'" stop-reason))
       "tool_use")
+
+    :else
     stop-reason))
 
 (defn ^:private start-or-delta-tokens

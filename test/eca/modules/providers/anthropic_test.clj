@@ -666,12 +666,7 @@
                               (-> (post-tool-scenario! {:new-messages messages
                                                         :child-response (fn [_ respond] (respond final-events))})
                                   :requests second block-ids))]
-    (testing "the request with the local tools' results keeps the search, for Anthropic to run it"
-      (is (= [["user"] ["assistant" "ws-1" "t1"] ["user" "t1"]]
-             (request-after-tools (into [user (search "ws-1")] (tool "t1"))))))
-    (testing "a user message after it ends its turn: Anthropic would reject the request"
-      (is (= [["user"] ["assistant" "t1"] ["user" "t1"] ["user"]]
-             (request-after-tools (-> [user (search "ws-1")] (into (tool "t1")) (conj user)))))
+    (testing "only a search after the last user message is sent: Anthropic runs it, and rejects one before"
       (is (= [["user"] ["assistant" "t1"] ["user" "t1"] ["user"] ["assistant" "ws-2" "t2"] ["user" "t2"]]
              (request-after-tools (-> [user (search "ws-1")] (into (tool "t1"))
                                       (conj user (search "ws-2")) (into (tool "t2")))))))
@@ -690,6 +685,14 @@
                               :user-messages [user]}
                              nil))
         (is (= [["user"] ["assistant" "t1"] ["user" "t1"] ["user"]] (block-ids @body*)))))))
+
+(deftest paused-response-test
+  (testing "a response Anthropic paused goes on in the next request, without local tools to run"
+    (let [paused (assoc-in final-events [2 1 :delta :stop_reason] "pause_turn")
+          {:keys [tool-calls messages]} (post-tool-scenario! {:initial-response (fn [_ respond] (respond paused))
+                                                              :child-response (fn [_ respond] (respond final-events))})]
+      (is (= [[]] tool-calls))
+      (is (match? [{:text "done"} {:text "done"} {:type :finish}] messages)))))
 
 (deftest reason-empty-thinking-test
   (testing "reason message with nil :text serializes :thinking to \"\" (not nil)"
