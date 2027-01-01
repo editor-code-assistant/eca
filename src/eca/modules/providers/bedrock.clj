@@ -135,6 +135,9 @@
 
 (defn ^:private normalize-conversation [past-messages user-messages supports-image?]
   (->> (concat past-messages user-messages)
+       ;; The request after local tools gets the whole history, also what another
+       ;; API wrote, e.g. a web search, which Converse has no role for.
+       (filter #(contains? #{nil :bedrock} (get-in % [:content :api])))
        group-parallel-tool-calls
        (#(normalize-messages % supports-image?))
        (merge-adjacent-by-role "assistant")

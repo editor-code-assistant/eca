@@ -105,6 +105,16 @@
                   {:role "tool_call_output" :content {:id "t1" :output {:contents [{:type :text :text "sunny"}]}}}]
                  nil false))))
 
+  (testing "what another API wrote is left out, e.g. a web search, which Converse has no role for"
+    (is (match? [{:role "user" :content [{:text "hello"}]}
+                 {:role "assistant" :content [{:toolUse {:toolUseId "t1"}}]}]
+                (#'m.bedrock/normalize-conversation
+                 [{:role "user" :content "hello"}
+                  {:role "server_tool_use" :content {:id "ws" :name "web_search" :input {:query "eca"} :api :anthropic}}
+                  {:role "server_tool_result" :content {:tool-use-id "ws" :raw-content [] :api :anthropic}}
+                  {:role "tool_call" :content {:id "t1" :full-name "get_weather" :arguments {} :api :bedrock}}]
+                 nil false))))
+
   (testing "consecutive same-role messages are merged"
     (is (match? [{:role "user" :content [{:text "a"} {:text "b"}]}]
                 (#'m.bedrock/normalize-conversation
