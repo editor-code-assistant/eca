@@ -511,6 +511,94 @@
     (is (not-any? #({"server_tool_use" "server_tool_result"} (:role %))
                   (get-in (h/db) [:chats chat-id :messages])))))
 
+(defn ^:private prompt-searching-with-local-tool!
+  "Prompts with a response that calls a web search and a local tool: the
+   provider runs the search in the next request. `next-response!` gets the
+   callbacks of that request."
+  [{:keys [call-tool-mock next-response!]
+    :or {call-tool-mock (constantly {:error false :contents [{:type :text :text "/foo"}]})}}]
+  (h/reset-components!)
+  (let [tool-name "eca__list_allowed_directories"
+        {:keys [chat-id]}
+        (prompt! {:message "Search and list"}
+                 {:all-tools-mock (constantly [{:name "list_allowed_directories" :full-name tool-name :server {:name "eca"}}])
+                  :call-tool-mock call-tool-mock
+                  :api-mock (fn [{:keys [on-first-response-received on-message-received on-server-web-search
+                                         on-prepare-tool-call on-tools-called] :as callbacks}]
+                              (on-first-response-received {:type :text})
+                              (on-message-received {:type :text :text "Let me search."})
+                              (on-server-web-search {:status :started :id "ws"})
+                              (on-server-web-search {:status :input-ready :id "ws" :input {:query "eca"}})
+                              (on-prepare-tool-call {:id "call-1" :full-name tool-name :arguments-text ""})
+                              (on-tools-called [{:id "call-1" :full-name tool-name :arguments {}}])
+                              (next-response! callbacks))})]
+    {:messages (get-in (h/db) [:chats chat-id :messages])
+     :search-events (filterv #(= "ws" (:id %)) (map :content (:chat-content-received (h/messages))))}))
+
+(deftest web-search-with-local-tool-test
+  (testing "the next response brings the result, saved with its search"
+    (let [{:keys [messages search-events]}
+          (prompt-searching-with-local-tool!
+           {:next-response! (fn [{:keys [on-server-web-search on-message-received]}]
+                              (on-server-web-search {:status :finished :id "ws" :output [{:title "ECA" :url "https://eca.dev"}]})
+                              (on-message-received {:type :text :text "Done."})
+                              (on-message-received {:type :finish}))})]
+      (is (match? [{:role "user"}
+                   {:role "assistant" :content [{:text "Let me search."}]}
+                   {:role "tool_call"}
+                   {:role "tool_call_output"}
+                   {:role "server_tool_use" :content {:id "ws" :input {:query "eca"}}}
+                   {:role "server_tool_result" :content {:tool-use-id "ws"}}
+                   {:role "assistant" :content [{:text "Done."}]}]
+                  messages))
+      (is (= [:toolCallPrepare :toolCallRun :toolCallRunning :toolCalled] (mapv :type search-events)))))
+
+  (testing "a message steered meanwhile cancels the search right away"
+    (let [events-at-next-request* (atom nil)]
+      (prompt-searching-with-local-tool!
+       {:call-tool-mock (fn [_ _ chat-id & _]
+                          (swap! (h/db*) assoc-in [:chats chat-id :steer-message] "Skip the search")
+                          {:error false :contents [{:type :text :text "/foo"}]})
+        :next-response! (fn [{:keys [on-message-received]}]
+                          (reset! events-at-next-request* (map :content (:chat-content-received (h/messages))))
+                          (on-message-received {:type :finish}))})
+      (is (match? {:type :toolCallRejected :reason :interrupted}
+                  (last (filter #(= "ws" (:id %)) @events-at-next-request*))))))
+
+  (testing "a search the turn ended without is rejected"
+    (let [{:keys [search-events]}
+          (prompt-searching-with-local-tool!
+           {:next-response! (fn [{:keys [on-message-received]}]
+                              (on-message-received {:type :finish}))})]
+      (is (match? {:type :toolCallRejected :reason :interrupted} (peek search-events))))))
+
+(deftest paused-response-test
+  (testing "a response the provider paused goes on without local tools to run"
+    (let [next-request* (atom nil)]
+      (prompt! {:message "Search"}
+               {:all-tools-mock (constantly [])
+                :api-mock (fn [{:keys [on-first-response-received on-message-received on-tools-called]}]
+                            (on-first-response-received {:type :text})
+                            (on-message-received {:type :text :text "Let me search."})
+                            (reset! next-request* (on-tools-called []))
+                            (on-message-received {:type :finish}))})
+      (is (match? [{:role "user"} {:role "assistant" :content [{:text "Let me search."}]}]
+                  (:new-messages @next-request*))))))
+
+(deftest reject-unfinished-server-tools!-test
+  (h/reset-components!)
+  (swap! (h/db*) assoc-in [:chats "c1"] {:id "c1" :status :running :prompt-id "current"
+                                         :tool-calls {"ws" {:status :executing :origin :server}
+                                                      "shell" {:status :executing :origin :native}}})
+  (let [statuses-after (fn [prompt-id]
+                         (f.chat.recovery/reject-unfinished-server-tools!
+                          (h/db*) {:chat-id "c1" :prompt-id prompt-id :db* (h/db*) :messenger (h/messenger) :config (h/config)})
+                         (update-vals (get-in (h/db) [:chats "c1" :tool-calls]) :status))]
+    (testing "a superseded request leaves the tools of the one that runs now"
+      (is (= {"ws" :executing "shell" :executing} (statuses-after "superseded"))))
+    (testing "local tools aren't the provider's to finish"
+      (is (= {"ws" :completed "shell" :executing} (statuses-after "current"))))))
+
 (deftest finished-progress-without-error-test
   (testing "a turn that succeeds finishes without an error"
     (h/reset-components!)

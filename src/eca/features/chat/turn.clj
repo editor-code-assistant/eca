@@ -362,9 +362,10 @@
 
 (defn ^:private request-ended!
   "The request's worker ends: when nothing finished the request, the chat is
-   idle again."
+   idle again. The provider tools left unfinished are rejected."
   [{:keys [chat-ctx]}]
   (let [{:keys [db* chat-id metrics prompt-id]} chat-ctx]
+    (f.chat.recovery/reject-unfinished-server-tools! db* chat-ctx)
     (when (and (= prompt-id (get-in @db* [:chats chat-id :prompt-id]))
                (contains? #{:stopping :running} (get-in @db* [:chats chat-id :status])))
       (swap! db* assoc-in [:chats chat-id :status] :idle)
