@@ -885,7 +885,22 @@
           (is (re-find (re-pattern (str "workspace-root: " (java.util.regex.Pattern/quote workspace-root))) (:description fetch-tool)))
           (is (re-find (re-pattern (str "id: " (java.util.regex.Pattern/quote network-id))) (:description fetch-tool)))
           (is (re-find #"scope: global" (:description fetch-tool)))
-          (is (not (re-find #"chat-2" (:description fetch-tool)))))))))
+          (is (not (re-find #"chat-2" (:description fetch-tool))))))))
+
+  (testing "fetch_rule is available by the prompt's model, not the one the chat used last"
+    (with-redefs [m.rules/path-scoped-rules (fn [_config _roots _agent full-model]
+                                              (when (= full-model "openai/gpt-5.2")
+                                                [{:id "rule-1" :name "gpt.md" :scope :global :paths ["**/*.clj"]}]))]
+      (let [available? (fn [chat full-model]
+                         (->> (f.tools/all-tools "chat-1" "code" {:chats {"chat-1" chat}} {} {:full-model full-model})
+                              (some #(= "eca__fetch_rule" (:full-name %)))
+                              boolean))]
+        (is (true? (available? {} "openai/gpt-5.2"))
+            "first prompt, the chat has no model yet")
+        (is (true? (available? {:model "anthropic/claude-sonnet-4-20250514"} "openai/gpt-5.2"))
+            "switched to a model with rules")
+        (is (false? (available? {:model "openai/gpt-5.2"} "anthropic/claude-sonnet-4-20250514"))
+            "switched to a model without rules")))))
 
 (deftest file-tools-path-rule-enforcement-test
   (let [workspace-root (h/file-path "/workspace/a")

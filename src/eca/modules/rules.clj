@@ -437,10 +437,8 @@
                                         :description "The exact absolute file or directory path you plan to work with"}}
                    :required ["id" "path"]}
       :handler #'fetch-rule
-      :enabled-fn (fn [{:keys [db config agent chat-id]}]
-                    (let [roots (:workspace-folders db)
-                          full-model (get-in db [:chats chat-id :model])]
-                      (seq (path-scoped-rules config roots agent full-model))))
+      :enabled-fn (fn [{:keys [db config agent full-model]}]
+                    (seq (path-scoped-rules config (:workspace-folders db) agent full-model)))
       :summary-fn (fn [{:keys [args]}]
                     (if-let [rule-id (get args "id")]
                       (format "Fetching rule '%s'" rule-id)
