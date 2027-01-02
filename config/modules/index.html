@@ -2246,12 +2246,6 @@
 <td><code>:command</code>, <code>:cwd</code>, <code>:env</code></td>
 </tr>
 <tr>
-<td><code>:file/before-access</code></td>
-<td>transform</td>
-<td><code>:tool</code> (full name), <code>:path</code> (as the tool got it), <code>:access</code> (<code>:read</code> or <code>:modify</code>). Before a file tool reads or modifies a file, after it checked its arguments: <code>read_file</code> and <code>view_image</code> read, <code>write_file</code> and <code>edit_file</code> modify. <code>eca/rules</code> blocks until the chat fetched the file's path-scoped rules.</td>
-<td><code>:block</code>: the tool fails with this text for the model</td>
-</tr>
-<tr>
 <td><code>:config/resolve</code></td>
 <td>transform</td>
 <td><code>:config</code>. Runs after all config layers merge; read the config from the event, not through <code>eca.api</code>. <code>eca/agents</code> merges the agents first, at priority <code>1000</code>. The ctx's <code>:db</code> has only <code>:workspace-folders</code>.</td>
@@ -2568,7 +2562,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="January 1, 2027 16:32:06 UTC">January 1, 2027</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="January 2, 2027 17:28:39 UTC">January 2, 2027</span>
   </span>
 
     
