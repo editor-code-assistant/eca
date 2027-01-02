@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Path rules reach the model once, with its first tool call for a matching file, also through the shell or an MCP tool. `fetch_rule` and `enforce` are gone.
+- Path rules reach the model once, with its first tool call for a matching file, also via the shell or MCP. `fetch_rule`, `enforce` and the event `:file/before-access` are gone.
 - Don't show `Generating` again when a prompt is stopped while saving chat history.
 - Move files without loading them into memory for rollback. Stop the turn if a tool worker crashes before recording a result.
 - Keep showing tool progress while parallel calls are running instead of switching to `Generating` as soon as one finishes.
