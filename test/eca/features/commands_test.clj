@@ -725,13 +725,13 @@
                                                   :messenger (h/messenger)
                                                   :full-model "anthropic/claude-sonnet-4-20250514"
                                                   :agent "code"
-                                                  :all-tools [{:full-name "eca__fetch_rule"}]
+                                                  :all-tools []
                                                   :instructions "ignored"
                                                   :user-messages []
                                                   :metrics (h/metrics)})
             text (get-in result [:chats "chat-1" :messages 0 :content 0 :text])]
         (is (string/includes? text "Static rules (full content is included directly in the system prompt):"))
-        (is (string/includes? text "Path-scoped rules (only a catalog is included in the system prompt; load full content with fetch_rule using the rule id and target path):"))
+        (is (string/includes? text "Path-scoped rules (the model gets each with its first tool call for a matching file):"))
         (is (string/includes? text "### coding-style.md (project)"))
         (is (string/includes? text "Agent filter: code"))
         (is (string/includes? text "Model filter: claude-sonnet-4.*"))
@@ -764,30 +764,6 @@
             text (get-in result [:chats "chat-1" :messages 0 :content 0 :text])]
         (is (string/includes? text "Agent filter: all"))
         (is (string/includes? text "Model filter: all")))))
-
-  (testing "/rules hides path-scoped rules when fetch_rule is unavailable"
-    (with-redefs [m.rules/all-rules (constantly {:static []
-                                                 :path-scoped [{:name "format.md"
-                                                                :scope :project
-                                                                :path "/repo/.eca/rules/format.md"
-                                                                :paths ["src/**/*.clj"]
-                                                                :content "Run formatter before saving."}]})]
-      (let [result (#'f.commands/handle-command! "rules"
-                                                 []
-                                                 {:chat-id "chat-1"
-                                                  :db* (atom {:workspace-folders []
-                                                              :chats {"chat-1" {:agent "code"
-                                                                                :model "openai/gpt-4o"}}})
-                                                  :config {}
-                                                  :messenger (h/messenger)
-                                                  :full-model "openai/gpt-4o"
-                                                  :agent "code"
-                                                  :all-tools []
-                                                  :instructions "ignored"
-                                                  :user-messages []
-                                                  :metrics (h/metrics)})
-            text (get-in result [:chats "chat-1" :messages 0 :content 0 :text])]
-        (is (= "No rules available for the current agent and model." text)))))
 
   (testing "/rules reports when there are no available rules"
     (with-redefs [m.rules/all-rules (constantly {:static [] :path-scoped []})]

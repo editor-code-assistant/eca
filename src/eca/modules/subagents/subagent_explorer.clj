@@ -25,7 +25,6 @@
                                                                        "eca__editor_diagnostics" {}
                                                                        "eca__skill" {}
                                                                        "eca__search_tools" {}
-                                                                       "eca__task" {}
-                                                                       "eca__fetch_rule" {}}
+                                                                       "eca__task" {}}
                                                                :deny {"eca__shell_command"
                                                                       {:argsMatchers {"command" m.agents/dangerous-commands-regexes}}}}}}}}})

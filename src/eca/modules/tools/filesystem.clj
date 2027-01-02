@@ -29,8 +29,7 @@
 
 (defn ^:private refused-access
   "The tool's error when a module refuses its `access` (`:read` or
-   `:modify`) to `path` on `:file/before-access`, as eca/rules does until
-   the chat fetched the file's path-scoped rules; else nil."
+   `:modify`) to `path` on `:file/before-access`; else nil."
   [ctx tool path access]
   (let [event (events/emit! ctx :file/before-access {:tool tool :path path :access access})]
     (when (:block event)

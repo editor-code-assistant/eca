@@ -191,11 +191,11 @@
                                                         summary)}]
                                   :created-at now})))))
 
-  ;; Zero chat usage and clear transient per-chat rule validations.
+  ;; Zero chat usage.
   ;; Drop :last-editor-state and :sent-attached-contexts so the cursor and the
   ;; attached contexts are re-sent next turn, since the pre-marker history
   ;; holding them is no longer in context. #683
-  (swap! db* update-in [:chats chat-id] dissoc :usage :validated-path-rules :last-editor-state :sent-attached-contexts)
+  (swap! db* update-in [:chats chat-id] dissoc :usage :last-editor-state :sent-attached-contexts)
   (f.chat.lifecycle/send-content! chat-ctx :system
                                   {:type :text
                                    :text (f.chat.replay/compact-marker-text {:auto? auto-compact?})})

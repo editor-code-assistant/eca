@@ -208,7 +208,7 @@
     (swap! db* update-in [:chats chat-id]
            #(-> %
                 (update :messages (fnil into []) appended)
-                (dissoc :usage :validated-path-rules :last-editor-state :sent-attached-contexts)))
+                (dissoc :usage :last-editor-state :sent-attached-contexts)))
     (f.chat.lifecycle/emit-messages-added! chat-ctx appended)
     (f.chat.lifecycle/send-content! chat-ctx :system {:type :text :text (f.chat.replay/compact-marker-text (:content marker))})
     (when-let [usage (shared/usage-sumary chat-id (get-in @db* [:chats chat-id :model]) @db*)]

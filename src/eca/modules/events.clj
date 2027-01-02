@@ -181,8 +181,7 @@
                                  :env "Replaces the extra environment variables."}}
    :file/before-access {:kind :transform
                         :doc (str "Before a file tool reads or modifies a file, after it checked its arguments: "
-                                  "read_file and view_image read, write_file and edit_file modify. "
-                                  ":eca/rules blocks until the chat fetched the file's path-scoped rules.")
+                                  "read_file and view_image read, write_file and edit_file modify.")
                         :payload {:tool "The tool's full name." :path "The file's path, as the tool got it."
                                   :access ":read or :modify."}
                         :accepts {:block "Refuses it: the tool fails with this text for the model."}}

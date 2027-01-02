@@ -272,14 +272,3 @@
 
   (testing "nil when auto-compact is disabled"
     (is (nil? (#'m.compact-as-summary/auto-compact-threshold {} agent-name 1000000)))))
-
-(deftest write-summary-clears-validated-path-rules-test
-  (let [db* (atom {:chats {"chat-1" {:last-summary "Short summary"
-                                     :messages []
-                                     :validated-path-rules #{"/workspace/a/.eca/rules/format.md"}}}})]
-    (#'m.compact-as-summary/write-summary! {:chat-id "chat-1"
-                                            :full-model "openai/gpt-5.2"
-                                            :db* db*
-                                            :messenger (h/messenger)}
-                                           false)
-    (is (nil? (get-in @db* [:chats "chat-1" :validated-path-rules])))))
