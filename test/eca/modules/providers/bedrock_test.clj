@@ -224,7 +224,7 @@
            :body (if (= 1 @call-count*)
                    {:output {:message {:content [{:toolUse {:toolUseId "t1"
                                                             :name "get_weather"
-                                                            :input {:city "Paris"}}}]}}
+                                                            :input {:city "Paris" :days [{:from "today"}]}}}]}}
                     :stopReason "tool_use"
                     :usage {:inputTokens 5 :outputTokens 2}}
                    {:output {:message {:content [{:text "It is sunny."}]}}
@@ -235,8 +235,9 @@
                       {:model "model-x" :api-url "http://localhost:1" :api-key "k"
                        :user-messages [{:role "user" :content "weather?"}] :past-messages []}
                       nil)]
-          (is (match? [{:id "t1" :full-name "get_weather" :arguments {:city "Paris"}}]
-                      (:tools-to-call result)))
+          (is (match? [{:id "t1" :full-name "get_weather" :arguments {"city" "Paris" "days" [{"from" "today"}]}}]
+                      (:tools-to-call result))
+              "the arguments have string keys as in a stream, which the approval rules look up")
           (let [next-result ((:call-tools-fn result)
                              (constantly {:new-messages [{:role "user" :content "weather?"}]
                                           :tools nil}))]

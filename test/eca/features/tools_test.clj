@@ -1,6 +1,5 @@
 (ns eca.features.tools-test
   (:require
-   [babashka.fs :as fs]
    [babashka.process :as p]
    [clojure.string :as string]
    [clojure.test :refer [deftest is testing]]
@@ -8,7 +7,6 @@
    [eca.logger :as logger]
    [eca.modules :as modules]
    [eca.modules.mcp :as m.mcp]
-   [eca.modules.rules :as m.rules]
    [eca.modules.tools.filesystem :as m.filesystem]
    [eca.test-helper :as h]
    [matcher-combinators.matchers :as m]
@@ -17,7 +15,7 @@
 (deftest parallel-built-ins-test
   (is (= #{"directory_tree" "read_file" "view_image" "grep" "preview_file_change"
            "editor_diagnostics" "editor_definition" "editor_references" "bg_job"
-           "spawn_agent" "ask_user" "skill" "fetch_rule" "search_tools"}
+           "spawn_agent" "ask_user" "skill" "search_tools"}
          (into #{} (comp (filter :parallel-safe?) (map :name)) (#'f.tools/native-tools {} {})))))
 
 (deftest all-tools-test
@@ -162,26 +160,7 @@
                                  :prompts {:tools {"eca__spawn_agent" "Custom spawn description\n"}}})))
       (is (= "Code spawn description\n\nAvailable agents:\n- explorer: Explores codebases"
              (spawn-description {:agent (assoc agents "code" {:prompts {:tools {"eca__spawn_agent" "Code spawn description"}}})
-                                 :prompts {:tools {"eca__spawn_agent" "Global spawn description"}}})))))
-  (testing "Override keeps the fetch_rule path-scoped rules catalog after the custom description"
-    (with-redefs [m.rules/path-scoped-rules (constantly [{:id "rule-1"
-                                                          :name "format.md"
-                                                          :scope :global
-                                                          :paths ["**/*.clj"]}])]
-      (let [db {:workspace-folders []
-                :chats {"chat-1" {:agent "code"
-                                  :model "anthropic/claude-sonnet-4-20250514"}}}
-            config {:prompts {:tools {"eca__fetch_rule" "Custom fetch description"}}}
-            tool (some #(when (= "eca__fetch_rule" (:full-name %)) %)
-                       (f.tools/all-tools "chat-1" "code" db config))]
-        (is (= (str "Custom fetch description\n\n"
-                    "Available path-scoped rules for the current chat:\n"
-                    "- format.md\n"
-                    "  id: rule-1\n"
-                    "  scope: global\n"
-                    "  paths: **/*.clj\n"
-                    "  enforce: modify")
-               (:description tool)))))))
+                                 :prompts {:tools {"eca__spawn_agent" "Global spawn description"}}}))))))
 
 (deftest native-tool-schemas-test
   (testing "Native tool schemas use a single `type` and no combinators, which some servers (e.g. Apple `fm serve`) reject"
@@ -719,293 +698,6 @@
             identity
             identity
             nil))))))
-
-(deftest fetch-rule-tool-test
-  (testing "fetch_rule renders the matching path-scoped rule content for the current chat context"
-    (let [rule-id (h/file-path "/workspace/a/.eca/rules/format.md")
-          target-path (h/file-path "/workspace/a/src/nested/foo.clj")
-          workspace-root (h/file-path "/workspace/a")]
-      (with-redefs [m.rules/path-scoped-rules (constantly [{:id rule-id
-                                                            :name "format.md"
-                                                            :scope :project
-                                                            :path rule-id
-                                                            :workspace-root workspace-root
-                                                            :paths ["src/**/*.clj"]
-                                                            :content "{% if toolEnabled_eca__read_file %}Model rule{% endif %}{% if toolEnabled_eca__shell_command %} + shell enabled{% endif %}"}])]
-        (let [db {:workspace-folders []
-                  :chats {"chat-1" {:agent "code"
-                                    :model "anthropic/claude-sonnet-4-20250514"}}}
-              db* (atom db)
-              handler (some #(when (= "fetch_rule" (:name %)) %) (f.tools/all-tools "chat-1" "code" db {}))
-              result (f.tools/call-tool! "eca__fetch_rule"
-                                         {"id" rule-id
-                                          "path" target-path}
-                                         "chat-1"
-                                         "call-1"
-                                         "code"
-                                         db*
-                                         {}
-                                         (h/messenger)
-                                         (h/metrics)
-                                         identity
-                                         identity
-                                         nil)
-              text (get-in result [:contents 0 :text])]
-          (is (false? (:error result)))
-          (is (string/includes? text (str "**Rule**: format.md\n**Path**: " target-path "\n**Matched pattern**: src/**/*.clj\n")))
-          (is (string/includes? text "Model rule + shell enabled"))
-          (is (= "fetch_rule" (:name handler)))
-          (is (match? #{rule-id}
-                      (get-in @db* [:chats "chat-1" :validated-path-rules])))))))
-
-  (testing "fetch_rule rejects a path that does not match the selected rule"
-    (let [rule-id (h/file-path "/workspace/a/.eca/rules/format.md")
-          target-path (h/file-path "/workspace/a/src/foo.clj")
-          workspace-root (h/file-path "/workspace/a")
-          rule {:id rule-id
-                :name "format.md"
-                :scope :project
-                :workspace-root workspace-root
-                :paths ["src/**/*.clj"]
-                :content "Rule body"}]
-      (with-redefs [m.rules/path-scoped-rules (constantly [rule])
-                    m.rules/find-rule-by-id (constantly rule)]
-        (let [db {:workspace-folders []
-                  :chats {"chat-1" {:agent "code"
-                                    :model "anthropic/claude-sonnet-4-20250514"}}}
-              result (f.tools/call-tool! "eca__fetch_rule"
-                                         {"id" rule-id
-                                          "path" target-path}
-                                         "chat-1"
-                                         "call-mismatch"
-                                         "code"
-                                         (atom db)
-                                         {}
-                                         (h/messenger)
-                                         (h/metrics)
-                                         identity
-                                         identity
-                                         nil)
-              text (get-in result [:contents 0 :text])]
-          (is (:error result))
-          (is (string/includes? text (str "Rule id '" rule-id "' does not apply to path '" target-path "'.")))
-          (is (re-find #"Checked relative path: src[/\\]foo\.clj" text))
-          (is (string/includes? text "Allowed patterns: src/**/*.clj"))
-          (is (string/includes? text "Java NIO `PathMatcher` glob syntax"))
-          (is (string/includes? text "`src/**/*.clj` matches nested files under `src/` but not `src/foo.clj`"))))))
-
-  (testing "fetch_rule suppresses broken rendered template content"
-    (let [rule-id (h/file-path "/workspace/a/.eca/rules/broken.md")
-          target-path (h/file-path "/workspace/a/src/nested/foo.clj")
-          workspace-root (h/file-path "/workspace/a")]
-      (with-redefs [m.rules/path-scoped-rules (constantly [{:id rule-id
-                                                            :name "broken.md"
-                                                            :scope :project
-                                                            :workspace-root workspace-root
-                                                            :paths ["src/**/*.clj"]
-                                                            :content "{% if isSubagent %}BROKEN"}])]
-        (let [db {:workspace-folders []
-                  :chats {"chat-1" {:agent "code"
-                                    :model "anthropic/claude-sonnet-4-20250514"}}}
-              result (f.tools/call-tool! "eca__fetch_rule"
-                                         {"id" rule-id
-                                          "path" target-path}
-                                         "chat-1"
-                                         "call-broken"
-                                         "code"
-                                         (atom db)
-                                         {}
-                                         (h/messenger)
-                                         (h/metrics)
-                                         identity
-                                         identity
-                                         nil)
-              text (get-in result [:contents 0 :text])]
-          (is (false? (:error result)))
-          (is (string/includes? text "**Matched pattern**: src/**/*.clj"))
-          (is (string/includes? text "This rule contains no usable content for the current chat context and does not need to be loaded again in this chat."))))))
-
-  (testing "fetch_rule rejects rules outside the current filtered catalog"
-    (let [rule-id (h/file-path "/workspace/a/.eca/rules/format.md")
-          target-path (h/file-path "/workspace/a/src/foo.clj")]
-      (with-redefs [m.rules/path-scoped-rules (constantly [{:id (h/file-path "/other/rule.md")
-                                                            :name "other.md"
-                                                            :scope :project
-                                                            :paths ["**/*.rb"]}])
-                    m.rules/find-rule-by-id (constantly nil)]
-        (let [db {:workspace-folders []
-                  :chats {"chat-1" {:agent "code"
-                                    :model "openai/gpt-4o"}}}
-              result (f.tools/call-tool! "eca__fetch_rule"
-                                         {"id" rule-id
-                                          "path" target-path}
-                                         "chat-1"
-                                         "call-2"
-                                         "code"
-                                         (atom db)
-                                         {}
-                                         (h/messenger)
-                                         (h/metrics)
-                                         identity
-                                         identity
-                                         nil)]
-          (is (match? {:error true
-                       :contents [{:type :text
-                                   :text (str "Rule id '" rule-id "' not found in the current path-scoped rules catalog. Use the exact id from the catalog or /rules command.")}]}
-                      result))))))
-
-  (testing "fetch_rule tool description lists only the current chat's path-scoped rules and explains the path contract"
-    (let [format-id (h/file-path "/workspace/a/.eca/rules/format.md")
-          network-id (h/file-path "/home/user/.config/eca/rules/no-network.md")
-          workspace-root (h/file-path "/workspace/a")]
-      (with-redefs [m.rules/path-scoped-rules (fn [_config _roots agent full-model]
-                                                (if (and (= agent "code")
-                                                         (= full-model "anthropic/claude-sonnet-4-20250514"))
-                                                  [{:id format-id
-                                                    :name "format.md"
-                                                    :scope :project
-                                                    :workspace-root workspace-root
-                                                    :paths ["src/**/*.clj"]}
-                                                   {:id network-id
-                                                    :name "no-network.md"
-                                                    :scope :global
-                                                    :paths ["**/*.clj" "**/*.cljs"]}]
-                                                  []))]
-        (let [db {:workspace-folders []
-                  :chats {"chat-1" {:agent "code"
-                                    :model "anthropic/claude-sonnet-4-20250514"}
-                          "chat-2" {:agent "plan"
-                                    :model "openai/gpt-4o"}}}
-              fetch-tool (some #(when (= "fetch_rule" (:name %)) %) (f.tools/all-tools "chat-1" "code" db {}))]
-          (is (string? (:description fetch-tool)))
-          (is (re-find #"exact absolute target path" (:description fetch-tool)))
-          (is (re-find #"Java NIO `PathMatcher` glob syntax" (:description fetch-tool)))
-          (is (re-find (re-pattern (str "id: " (java.util.regex.Pattern/quote format-id))) (:description fetch-tool)))
-          (is (re-find #"scope: project" (:description fetch-tool)))
-          (is (re-find (re-pattern (str "workspace-root: " (java.util.regex.Pattern/quote workspace-root))) (:description fetch-tool)))
-          (is (re-find (re-pattern (str "id: " (java.util.regex.Pattern/quote network-id))) (:description fetch-tool)))
-          (is (re-find #"scope: global" (:description fetch-tool)))
-          (is (not (re-find #"chat-2" (:description fetch-tool)))))))))
-
-(deftest file-tools-path-rule-enforcement-test
-  (let [workspace-root (h/file-path "/workspace/a")
-        db {:workspace-folders [{:uri (h/file-uri "file:///workspace/a")}]
-            :chats {"chat-1" {:agent "code"
-                              :model "openai/gpt-5.2"}}}
-        call-tool! (fn [db* call-id tool-name args]
-                     (f.tools/call-tool! tool-name
-                                         args
-                                         "chat-1"
-                                         call-id
-                                         "code"
-                                         db*
-                                         {}
-                                         (h/messenger)
-                                         (h/metrics)
-                                         identity
-                                         identity
-                                         nil))
-        fetch-rule! (fn [db* call-id rule-id path]
-                      (call-tool! db* call-id "eca__fetch_rule" {"id" rule-id
-                                                                  "path" path}))
-        write-file! (fn [db* call-id path content]
-                      (call-tool! db* call-id "eca__write_file" {"path" path
-                                                                  "content" content}))]
-    (testing "write_file is blocked until fetch_rule validates the same path"
-      (let [rule-id (h/file-path "/workspace/a/.eca/rules/format.md")
-            target-path (h/file-path "/workspace/a/src/foo.clj")
-            rule {:id rule-id
-                  :name "format.md"
-                  :scope :project
-                  :workspace-root workspace-root
-                  :path rule-id
-                  :paths ["src/**.clj"]
-                  :content "Use the project formatter."}
-            db* (atom db)
-            writes* (atom {})]
-        (with-redefs [m.rules/path-scoped-rules (constantly [rule])
-                      m.rules/find-rule-by-id (constantly rule)
-                      fs/create-dirs (constantly nil)
-                      spit (fn [path content] (swap! writes* assoc path content))
-                      slurp (fn [path]
-                              (if (= target-path (str path))
-                                (throw (java.io.FileNotFoundException. "missing"))
-                                ""))]
-          (let [blocked (write-file! db* "call-write-1" target-path "(ns foo)")]
-            (is (:error blocked))
-            (is (string/includes? (get-in blocked [:contents 0 :text]) (str "Path-scoped rules must be fetched before modifying '" target-path "'.")))
-            (is (string/includes? (get-in blocked [:contents 0 :text]) "call `fetch_rule` with this exact `id` and `path`"))
-            (is (empty? @writes*)))
-
-          (let [fetched (fetch-rule! db* "call-fetch-1" rule-id target-path)
-                written (write-file! db* "call-write-2" target-path "(ns foo)")]
-            (is (false? (:error fetched)))
-            (is (false? (:error written)))
-            (is (= "(ns foo)" (get @writes* target-path)))))))
-
-    (testing "fetching a matching rule once satisfies modify enforcement for another matching path"
-      (let [rule-id (h/file-path "/workspace/a/.eca/rules/format.md")
-            fetched-path (h/file-path "/workspace/a/src/a/foo.clj")
-            second-path (h/file-path "/workspace/a/src/b/bar.clj")
-            rule {:id rule-id
-                  :name "format.md"
-                  :scope :project
-                  :workspace-root workspace-root
-                  :path rule-id
-                  :paths ["src/**/*.clj"]
-                  :content "Use the project formatter."}
-            db* (atom db)
-            writes* (atom {})]
-        (with-redefs [m.rules/path-scoped-rules (constantly [rule])
-                      m.rules/find-rule-by-id (constantly rule)
-                      fs/create-dirs (constantly nil)
-                      spit (fn [path content] (swap! writes* assoc path content))
-                      slurp (constantly "")]
-          (let [fetched (fetch-rule! db* "call-fetch-cross-path" rule-id fetched-path)
-                written (write-file! db* "call-write-cross-path" second-path "(ns bar)")]
-            (is (false? (:error fetched)))
-            (is (false? (:error written)))
-            (is (= "(ns bar)" (get @writes* second-path)))))))
-
-    (testing "rules with the same path but different enforce values remain independently required"
-      (let [read-rule-id (h/file-path "/workspace/a/.eca/rules/read.md")
-            modify-rule-id (h/file-path "/workspace/a/.eca/rules/modify.md")
-            target-path (h/file-path "/workspace/a/src/a/foo.clj")
-            read-rule {:id read-rule-id
-                       :name "read.md"
-                       :scope :project
-                       :workspace-root workspace-root
-                       :path read-rule-id
-                       :paths ["src/**/*.clj"]
-                       :enforce ["read"]
-                       :content "Read guidance."}
-            modify-rule {:id modify-rule-id
-                         :name "modify.md"
-                         :scope :project
-                         :workspace-root workspace-root
-                         :path modify-rule-id
-                         :paths ["src/**/*.clj"]
-                         :enforce ["modify"]
-                         :content "Modify guidance."}
-            rules [read-rule modify-rule]
-            db* (atom db)
-            writes* (atom {})]
-        (with-redefs [m.rules/path-scoped-rules (constantly rules)
-                      m.rules/find-rule-by-id (fn [_config _roots rule-id _agent _full-model]
-                                                (first (filter #(= rule-id (:id %)) rules)))
-                      fs/create-dirs (constantly nil)
-                      spit (fn [path content] (swap! writes* assoc path content))
-                      slurp (constantly "")]
-          (let [read-fetched (fetch-rule! db* "call-fetch-read-rule" read-rule-id target-path)
-                blocked-write (write-file! db* "call-write-before-modify-rule" target-path "(ns foo)")
-                modify-fetched (fetch-rule! db* "call-fetch-modify-rule" modify-rule-id target-path)
-                written (write-file! db* "call-write-after-modify-rule" target-path "(ns foo)")]
-            (is (false? (:error read-fetched)))
-            (is (:error blocked-write))
-            (is (string/includes? (get-in blocked-write [:contents 0 :text]) modify-rule-id))
-            (is (false? (:error modify-fetched)))
-            (is (false? (:error written)))
-            (is (= "(ns foo)" (get @writes* target-path)))))))))
 
 (deftest call-tool!-omits-optional-empty-string-args-test
   (testing "optional empty string args are omitted before native tool invocation"

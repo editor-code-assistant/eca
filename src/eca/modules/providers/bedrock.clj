@@ -11,6 +11,7 @@
   (:require
    [cheshire.core :as json]
    [clojure.string :as string]
+   [clojure.walk :as walk]
    [eca.client-http :as client]
    [eca.llm-util :as llm-util]
    [eca.logger :as logger]
@@ -294,7 +295,7 @@
                            (mapv (fn [{:keys [toolUseId name input]}]
                                    {:id toolUseId
                                     :full-name name
-                                    :arguments (or input {})})))]
+                                    :arguments (walk/stringify-keys (or input {}))})))]
     ;; The non-streaming sync path has no :limit-reached channel, so a
     ;; truncated/filtered response would otherwise look like a clean finish.
     (when (and stop-reason (not (contains? terminal-stop-reasons stop-reason)))

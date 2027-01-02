@@ -868,7 +868,6 @@ Globally ECA allows its read-only builtin tools and asks for everything else:
         "eca__skill": {},
         "eca__task": {},
         "eca__ask_user": {},
-        "eca__fetch_rule": {},
         "eca__spawn_agent": {}
       }
     }

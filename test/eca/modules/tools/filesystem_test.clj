@@ -6,7 +6,6 @@
    [eca.features.chat.ops :as f.chat.ops]
    [eca.features.index :as f.index]
    [eca.features.tools.util :as tools.util]
-   [eca.modules :as modules]
    [eca.modules.tools.filesystem :as m.filesystem]
    [eca.shared :as shared :refer [multi-str]]
    [eca.test-helper :as h]
@@ -272,26 +271,7 @@
     (let [require-approval-fn (get-in m.filesystem/definitions ["write_file" :require-approval-fn])
           args {"path" (h/file-path "/foo/qux/new_file.clj")}
           db {:workspace-folders [{:uri (h/file-uri "file:///foo/bar") :name "bar"}]}]
-      (is (true? (require-approval-fn args {:db db})))))
-
-  (testing "Path-scoped rules are skipped when fetch_rule is unavailable"
-    (let [writes* (atom {})
-          path (h/file-path "/project/foo/src/new_file.clj")]
-      (is (match?
-           {:error false
-            :contents [{:type :text
-                        :text (format "Successfully wrote to %s" path)}]}
-           (with-redefs [fs/create-dirs (constantly nil)
-                         spit (fn [f content] (swap! writes* assoc f content))]
-             ((get-in m.filesystem/definitions ["write_file" :handler])
-              {"path" path
-               "content" "(ns new-file)"}
-              {:db {:workspace-folders [{:uri (h/file-uri "file:///project/foo") :name "foo"}]}
-               :config {}
-               :chat-id "chat-1"
-               :agent "code"
-               :all-tools []}))))
-      (is (= "(ns new-file)" (get @writes* path))))))
+      (is (true? (require-approval-fn args {:db db}))))))
 
 (deftest grep-test
   (testing "invalid pattern"
@@ -442,31 +422,6 @@
              "original_content" "notfound"
              "new_content" "new"}
             {:db {:workspace-folders [{:uri (h/file-uri "file:///foo/bar") :name "foo"}]}})))))
-
-  (testing "Refuses the edit when a module blocks it on :file/before-access, as eca/rules does"
-    (let [path (h/file-path "/project/foo/src/my_file.clj")
-          accesses* (atom [])
-          guard {:id :acme/guard
-                 :event-handlers {:file/before-access (fn [_ctx event]
-                                                        (swap! accesses* conj (select-keys event [:tool :path :access]))
-                                                        {:block "fetch rules first"})}}]
-      (is (match?
-           {:error true
-            :contents [{:type :text
-                        :text "fetch rules first"}]}
-           (with-redefs [fs/exists? (constantly true)
-                         fs/readable? (constantly true)
-                         modules/built-in-modules (constantly (conj (h/built-in-modules-with) guard))]
-             ((get-in m.filesystem/definitions ["edit_file" :handler])
-              {"path" path
-               "original_content" "old"
-               "new_content" "new"}
-              {:db {:workspace-folders [{:uri (h/file-uri "file:///project/foo") :name "foo"}]}
-               :config {}
-               :chat-id "chat-1"
-               :agent "code"
-               :all-tools [{:full-name "eca__fetch_rule"}]}))))
-      (is (= [{:tool "eca__edit_file" :path path :access :modify}] @accesses*))))
 
   (testing "Replace first occurrence only"
     (let [file-content* (atom {})]

@@ -26,7 +26,6 @@
                                                                    "eca__skill" {}
                                                                    "eca__search_tools" {}
                                                                    "eca__task" {}
-                                                                   "eca__fetch_rule" {}
                                                                    "eca__spawn_agent" {}}
                                                            :deny {"eca__shell_command"
                                                                   {:argsMatchers {"command" m.agents/dangerous-commands-regexes}}}}}}}}})

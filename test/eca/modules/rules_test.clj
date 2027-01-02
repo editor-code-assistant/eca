@@ -447,129 +447,20 @@
         (is (= 2 (count (m.rules/path-scoped-rules config [] "plan" "anthropic/claude-sonnet-4-20250514"))))
         (is (= 2 (count (m.rules/path-scoped-rules config [] "code" "openai/gpt-4o"))))))))
 
-(deftest matching-path-scoped-rules-test
-  (testing "returns every matching path-scoped rule with match details"
-    (with-redefs [m.rules/path-scoped-rules (constantly [{:id (h/file-path "/workspace-a/.eca/rules/format.md")
-                                                          :name "format.md"
-                                                          :scope :project
-                                                          :workspace-root (h/file-path "/workspace-a")
-                                                          :paths ["src/**.clj"]}
-                                                         {:id (h/file-path "/workspace-a/.eca/rules/notes.md")
-                                                          :name "notes.md"
-                                                          :scope :project
-                                                          :workspace-root (h/file-path "/workspace-a")
-                                                          :paths ["docs/**.md"]}])]
-      (is (match? [{:rule {:id (h/file-path "/workspace-a/.eca/rules/format.md")}
-                    :match {:match? true
-                            :matched-pattern "src/**.clj"
-                            :relative-path (str (fs/path "src" "core.clj"))}}]
-                  (m.rules/matching-path-scoped-rules {}
-                                                      [{:uri (h/file-uri "file:///workspace-a")}]
-                                                      "code"
-                                                      "openai/gpt-4o"
-                                                      (h/file-path "/workspace-a/src/core.clj")))))))
-
-(deftest find-rule-by-id-test
-  (testing "returns the matching path-scoped rule after agent/model filtering"
-    (with-redefs [fs/absolute? (constantly true)
-                  fs/exists? #(contains? #{(h/file-path "/path/to/rule-a.md")
-                                           (h/file-path "/path/to/rule-b.md")
-                                           (h/file-path "/path/to/static.md")} %)
-                  fs/file-name (fn [p]
-                                 (cond (= (h/file-path "/path/to/rule-a.md") p) "rule-a"
-                                       (= (h/file-path "/path/to/rule-b.md") p) "rule-b"
-                                       (= (h/file-path "/path/to/static.md") p) "static"
-                                       :else "unknown"))
-                  clojure.core/slurp (fn [p]
-                                       (cond (= (h/file-path "/path/to/rule-a.md") p) "---\nagent: code\npaths: \"src/**/*.clj\"\n---\n\nRule A content"
-                                             (= (h/file-path "/path/to/rule-b.md") p) "---\nmodel: \"claude.*\"\npaths: \"src/**/*.md\"\n---\n\nRule B content"
-                                             (= (h/file-path "/path/to/static.md") p) "Static content"))]
-      (let [config {:rules [{:path (h/file-path "/path/to/rule-a.md")}
-                            {:path (h/file-path "/path/to/rule-b.md")}
-                            {:path (h/file-path "/path/to/static.md")}]}]
-        (is (match? {:id (h/file-path "/path/to/rule-a.md") :name "rule-a" :content "Rule A content" :paths ["src/**/*.clj"]}
-                    (m.rules/find-rule-by-id config [] (h/file-path "/path/to/rule-a.md") "code" "openai/gpt-4o")))
-        (is (match? {:id (h/file-path "/path/to/rule-b.md") :name "rule-b" :content "Rule B content" :paths ["src/**/*.md"]}
-                    (m.rules/find-rule-by-id config [] (h/file-path "/path/to/rule-b.md") "plan" "anthropic/claude-sonnet-4-20250514")))
-        (is (nil? (m.rules/find-rule-by-id config [] (h/file-path "/path/to/rule-a.md") "plan" "openai/gpt-4o")))
-        (is (nil? (m.rules/find-rule-by-id config [] (h/file-path "/path/to/rule-b.md") "plan" "openai/gpt-4o")))
-        (is (nil? (m.rules/find-rule-by-id config [] (h/file-path "/path/to/static.md") "code" "openai/gpt-4o"))))))
-
-  (testing "returns nil when no rule matches the id"
-    (with-redefs [fs/absolute? (constantly true)
-                  fs/exists? #(= (h/file-path "/path/to/my-rule.md") %)
-                  fs/file-name (constantly "existing-rule")
-                  clojure.core/slurp (constantly "---\npaths: \"src/**/*.clj\"\n---\n\nRule content")]
-      (let [config {:rules [{:path (h/file-path "/path/to/my-rule.md")}]}]
-        (is (nil? (m.rules/find-rule-by-id config [] (h/file-path "/path/to/nonexistent.md") "code" "openai/gpt-4o"))))))
-
-  (testing "different rules can share the same basename because lookup uses exact id"
-    (with-redefs [fs/absolute? (constantly true)
-                  fs/exists? #(contains? #{(h/file-path "/workspace-a/.eca/rules/format.md")
-                                           (h/file-path "/workspace-b/.eca/rules/format.md")} %)
-                  fs/file-name (constantly "format.md")
-                  clojure.core/slurp (fn [p]
-                                       (cond (= (h/file-path "/workspace-a/.eca/rules/format.md") p) "---\npaths: \"src/a/**\"\n---\n\nWorkspace A rule"
-                                             (= (h/file-path "/workspace-b/.eca/rules/format.md") p) "---\npaths: \"src/b/**\"\n---\n\nWorkspace B rule"))]
-      (let [config {:rules [{:path (h/file-path "/workspace-a/.eca/rules/format.md")}
-                            {:path (h/file-path "/workspace-b/.eca/rules/format.md")}]}]
-        (is (= "Workspace A rule"
-               (:content (m.rules/find-rule-by-id config [] (h/file-path "/workspace-a/.eca/rules/format.md") "code" "openai/gpt-4o"))))
-        (is (= "Workspace B rule"
-               (:content (m.rules/find-rule-by-id config [] (h/file-path "/workspace-b/.eca/rules/format.md") "code" "openai/gpt-4o"))))))))
-
-(deftest match-path-scoped-rule-test
+(deftest applies-to-path?-test
   (let [workspace-a (h/file-path "/workspace-a")
-        workspace-b (h/file-path "/workspace-b")
         roots [{:uri (h/file-uri "file:///workspace-a")}
-               {:uri (h/file-uri "file:///workspace-b")}]]
-    (testing "project rule matches nested path inside its workspace root"
-      (is (match? {:match? true
-                   :reason nil
-                   :workspace-root workspace-a
-                   :relative-path (str (fs/path "src" "nested" "core.clj"))
-                   :matched-pattern "src/**/*.clj"
-                   :paths ["src/**/*.clj"]}
-                  (m.rules/match-path-scoped-rule {:scope :project
-                                                   :workspace-root workspace-a
-                                                   :paths ["src/**/*.clj"]}
-                                                  roots
-                                                  (h/file-path "/workspace-a/src/nested/core.clj")))))
-
-    (testing "project rule rejects files outside its workspace root"
-      (is (match? {:match? false
-                   :reason :outside-rule-workspace
-                   :path workspace-b
-                   :workspace-root workspace-a
-                   :relative-path nil}
-                  (m.rules/match-path-scoped-rule {:scope :project
-                                                   :workspace-root workspace-a
-                                                   :paths ["src/**/*.clj"]}
-                                                  roots
-                                                  workspace-b))))
-
-    (testing "global rule matches relative path inside the containing workspace root"
-      (is (match? {:match? true
-                   :reason nil
-                   :workspace-root workspace-b
-                   :relative-path (str (fs/path "lib" "foo.cljs"))
-                   :matched-pattern "lib/**.cljs"}
-                  (m.rules/match-path-scoped-rule {:scope :global
-                                                   :paths ["lib/**.cljs"]}
-                                                  roots
-                                                  (h/file-path "/workspace-b/lib/foo.cljs")))))
-
-    (testing "matching requires an absolute target path"
-      (is (match? {:match? false
-                   :reason :path-not-absolute
-                   :path "src/foo.clj"
-                   :workspace-root nil
-                   :relative-path nil}
-                  (m.rules/match-path-scoped-rule {:scope :project
-                                                   :workspace-root workspace-a
-                                                   :paths ["src/**.clj"]}
-                                                  roots
-                                                  "src/foo.clj"))))))
+               {:uri (h/file-uri "file:///workspace-b")}]
+        applies? (fn [rule path] (#'m.rules/applies-to-path? rule roots (h/file-path path)))
+        project-rule {:scope :project :workspace-root workspace-a :paths ["docs/**.md" "src/**/*.clj"]}
+        global-rule {:scope :global :paths ["lib/**.cljs"]}]
+    (testing "a project rule applies to the files of its workspace root one of its globs matches"
+      (is (true? (applies? project-rule "/workspace-a/src/nested/core.clj")))
+      (is (false? (applies? project-rule "/workspace-a/src/core.clj")))
+      (is (false? (applies? project-rule "/workspace-b/src/nested/core.clj"))))
+    (testing "a global rule applies to the files of any workspace root"
+      (is (true? (applies? global-rule "/workspace-b/lib/foo.cljs")))
+      (is (false? (applies? global-rule "/other/lib/foo.cljs"))))))
 
 (deftest real-file-rule-loading-test
   (testing "loads local path-scoped rules from real workspace files and matches target paths"
@@ -580,7 +471,7 @@
       (try
         (fs/create-dirs rules-dir)
         (fs/create-dirs (fs/parent target-file))
-        (spit rule-file "---\nagent: code\nmodel: \"openai/.*\"\npaths: \"src/**/*.clj\"\nenforce:\n  - read\n  - modify\n---\n\nUse project Clojure style.")
+        (spit rule-file "---\nagent: code\nmodel: \"openai/.*\"\npaths: \"src/**/*.clj\"\n---\n\nUse project Clojure style.")
         (spit target-file "(ns foo)")
         (with-redefs [config/get-env (constantly (str (fs/path tmp-dir "no-global-config")))]
           (let [workspace-root (shared/normalize-path tmp-dir)
@@ -594,15 +485,9 @@
                          :content "Use project Clojure style."
                          :agents ["code"]
                          :models ["openai/.*"]
-                         :paths ["src/**/*.clj"]
-                         :enforce ["read" "modify"]}
+                         :paths ["src/**/*.clj"]}
                         rule))
-            (is (match? {:match? true
-                         :reason nil
-                         :workspace-root workspace-root
-                         :relative-path (str (fs/path "src" "nested" "foo.clj"))
-                         :matched-pattern "src/**/*.clj"}
-                        (m.rules/match-path-scoped-rule rule roots (str target-file))))))
+            (is (#'m.rules/applies-to-path? rule roots (shared/normalize-path target-file)))))
         (finally
           (fs/delete-tree tmp-dir))))))
 

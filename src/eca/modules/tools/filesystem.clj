@@ -9,7 +9,6 @@
    [eca.features.index :as f.index]
    [eca.features.tools.util :as tools.util]
    [eca.logger :as logger]
-   [eca.modules.events :as events]
    [eca.modules.tools.filesystem.smart-edit :as m.filesystem.smart-edit]
    [eca.modules.tools.filesystem.text-match :as m.filesystem.text-match]
    [eca.shared :as shared])
@@ -26,18 +25,6 @@
   (concat (path-validations)
           [["path" fs/readable? "File $path is not readable"]
            ["path" (complement fs/directory?) "$path is a directory, not a file"]]))
-
-(defn ^:private refused-access
-  "The tool's error when a module refuses its `access` (`:read` or
-   `:modify`) to `path` on `:file/before-access`, as eca/rules does until
-   the chat fetched the file's path-scoped rules; else nil."
-  [ctx tool path access]
-  (let [event (events/emit! ctx :file/before-access {:tool tool :path path :access access})]
-    (when (:block event)
-      (tools.util/single-text-content
-       (or (shared/not-blank (:block event))
-           (str "Blocked by module '" (some-> (::events/ended-by event) symbol) "'"))
-       :error))))
 
 (def ^:private directory-tree-max-depth 10)
 
@@ -188,9 +175,8 @@
                 summary (format "%d directories, %d files" @dir-count* @file-count*)]
             (tools.util/single-text-content (str body "\n\n" summary)))))))
 
-(defn ^:private read-file [{:strs [path] :as arguments} {:keys [db chat-id config] :as ctx}]
+(defn ^:private read-file [{:strs [path] :as arguments} {:keys [db chat-id config]}]
   (or (tools.util/invalid-arguments arguments (file-validations))
-      (refused-access ctx "eca__read_file" path :read)
       (when-let [media-type (shared/image-media-type path)]
         (tools.util/single-text-content
          (str path " is an image (" media-type "), not a text file. "
@@ -232,9 +218,8 @@
                          (+ line-offset limit))))))
     "Reading file"))
 
-(defn ^:private view-image [{:strs [path] :as arguments} {:keys [db chat-id] :as ctx}]
+(defn ^:private view-image [{:strs [path] :as arguments} {:keys [db chat-id]}]
   (or (tools.util/invalid-arguments arguments (file-validations))
-      (refused-access ctx "eca__view_image" path :read)
       (let [media-type (shared/image-media-type path)
             file (fs/file (fs/canonicalize path))
             size (when media-type (fs/size file))]
@@ -282,18 +267,17 @@
     (str "Viewing " (fs/file-name (fs/file path)))
     "Viewing image"))
 
-(defn ^:private write-file [arguments ctx]
+(defn ^:private write-file [arguments _]
   (let [path (get arguments "path")
         content (get arguments "content")]
-    (or (refused-access ctx "eca__write_file" path :modify)
-        (with-file-path-lock path
-          (fn []
-            (let [old-content (try (slurp path) (catch Exception _ nil))]
-              (fs/create-dirs (fs/parent (fs/path path)))
-              (spit path content)
-              (assoc (tools.util/single-text-content (format "Successfully wrote to %s" path))
-                     :rollback-changes [{:path path
-                                         :content old-content}])))))))
+    (with-file-path-lock path
+      (fn []
+        (let [old-content (try (slurp path) (catch Exception _ nil))]
+          (fs/create-dirs (fs/parent (fs/path path)))
+          (spit path content)
+          (assoc (tools.util/single-text-content (format "Successfully wrote to %s" path))
+                 :rollback-changes [{:path path
+                                     :content old-content}]))))))
 
 ;; Clients add the file name from the details, which a waiting call doesn't have yet.
 (defn ^:private file-change-summary [action path waiting?]
@@ -508,10 +492,9 @@
     (m.filesystem.text-match/apply-content-change-to-string file-content original-content new-content all? path)
     (m.filesystem.smart-edit/apply-smart-edit file-content original-content new-content path)))
 
-(defn ^:private edit-file [{:strs [path] :as arguments} ctx]
+(defn ^:private edit-file [{:strs [path] :as arguments} _]
   (or (tools.util/invalid-arguments arguments (concat (path-validations)
                                                       [["path" fs/readable? "File $path is not readable"]]))
-      (refused-access ctx "eca__edit_file" path :modify)
       (with-file-path-lock
         path
         (fn []

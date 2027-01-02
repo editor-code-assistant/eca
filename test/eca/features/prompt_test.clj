@@ -67,31 +67,26 @@
       (is (contains? result :dynamic))
       (is (string? (:static result)))))
 
-  (testing "Should create instructions with static rules, path-scoped catalog, contexts, and code agent"
+  (testing "Should create instructions with static rules, path-scoped rules, contexts, and code agent"
     (let [refined-contexts [{:type :agents-file :path "/workspace/AGENTS.md" :content "Be nice"}
                             {:type :file :path "foo.clj" :content "(ns foo)"}
                             {:type :file :path "bar.clj" :content "(def a 1)" :lines-range {:start 1 :end 1}}]
           static-rules [{:name "rule1" :content "First rule" :scope :global}
                         {:name "rule2" :content "Second rule" :scope :project}]
-          path-scoped-rules [{:id "/workspace/a/.eca/rules/format.md" :name "format.md" :scope :project :workspace-root "/workspace/a" :paths ["**/*.clj"]}
-                             {:id "/home/user/.config/eca/rules/no-network.md" :name "no-network.md" :scope :global :paths ["src/**/*.clj"]}]
+          path-scoped-rules [{:id "/workspace/a/.eca/rules/format.md" :name "format.md" :scope :project :workspace-root "/workspace/a" :paths ["**/*.clj"]}]
           skills [{:name "review-pr" :description "Review a PR"}
                   {:name "grill-me" :description "Use when user mentions \"grill me\"."}
                   {:name "lint-fix" :description "Fix a lint"}]
           agent-name "code"
           config {}
-          {:keys [static dynamic]} (build-instructions refined-contexts static-rules path-scoped-rules skills agent-name config nil [{:full-name "eca__fetch_rule"}] (h/db))]
+          {:keys [static dynamic]} (build-instructions refined-contexts static-rules path-scoped-rules skills agent-name config nil [] (h/db))]
       (is (string/includes? static "You are ECA"))
-      (is (string/includes? static "<rules description=\"Rules defined by user. Follow them as closely as possible.\">"))
+      (is (string/includes? static "<rules description=\"Rules defined by user. Follow them as closely as possible. Rules for certain files come in the output of your first tool call for such a file.\">"))
       (is (string/includes? static "<global-rules description=\"Global user rules; project rules are more specific.\">"))
       (is (string/includes? static "<project-rules description=\"Workspace rules; prefer over global rules when they conflict.\">"))
       (is (string/includes? static "<rule name=\"rule1\">First rule</rule>"))
       (is (string/includes? static "<rule name=\"rule2\">Second rule</rule>"))
-      (is (string/includes? static "<path-scoped-rules description=\"Rules that apply to matching file paths. Use fetch_rule before actions required by enforce (read, modify, or both). Each rule only needs to be fetched once per chat.\">"))
-      (is (string/includes? static "<global-path-scoped-rules description=\"Path-scoped rules loaded outside the current workspace.\">"))
-      (is (string/includes? static "<workspace-path-scoped-rules root=\"/workspace/a\">"))
-      (is (string/includes? static "<rule id=\"/workspace/a/.eca/rules/format.md\" name=\"format.md\" scope=\"project\" workspace-root=\"/workspace/a\" paths=\"**/*.clj\" enforce=\"modify\"/>"))
-      (is (string/includes? static "<rule id=\"/home/user/.config/eca/rules/no-network.md\" name=\"no-network.md\" scope=\"global\" paths=\"src/**/*.clj\" enforce=\"modify\"/>"))
+      (is (not (string/includes? static "format.md")) "the path-scoped rules themselves aren't listed")
       (is (string/includes? static "<skill name=\"review-pr\" description=\"Review a PR\"/>"))
       (is (string/includes? static "<skill name=\"grill-me\" description='Use when user mentions \"grill me\".'/>"))
       (is (string/includes? static "<skill name=\"lint-fix\" description=\"Fix a lint\"/>"))
@@ -108,23 +103,21 @@
       (is (string/includes? static "Use workspace roots as the base for resolving relative paths."))
       (is (nil? dynamic) "dynamic should be nil when no volatile contexts or MCP servers")))
 
-  (testing "Should create instructions with static rules, path-scoped catalog, contexts, and plan agent"
+  (testing "Should create instructions with static rules, contexts, and plan agent"
     (let [refined-contexts [{:type :agents-file :path "/workspace/AGENTS.md" :content "Be nice"}
                             {:type :file :path "foo.clj" :content "(ns foo)"}
                             {:type :file :path "bar.clj" :content "(def a 1)" :lines-range {:start 1 :end 1}}]
           static-rules [{:name "rule1" :content "First rule" :scope :global}
                         {:name "rule2" :content "Second rule" :scope :project}]
-          path-scoped-rules [{:id "/workspace/a/.eca/rules/format.md" :name "format.md" :scope :project :workspace-root "/workspace/a" :paths ["**/*.clj"]}]
           skills [{:name "review-pr" :description "Review a PR"}
                   {:name "lint-fix" :description "Fix a lint"}]
           agent-name "plan"
           config {}
-          {:keys [static dynamic]} (build-instructions refined-contexts static-rules path-scoped-rules skills agent-name config nil [{:full-name "eca__fetch_rule"}] (h/db))]
+          {:keys [static dynamic]} (build-instructions refined-contexts static-rules [] skills agent-name config nil [] (h/db))]
       (is (string/includes? static "You are ECA"))
+      (is (string/includes? static "<rules description=\"Rules defined by user. Follow them as closely as possible.\">"))
       (is (string/includes? static "<rule name=\"rule1\">First rule</rule>"))
       (is (string/includes? static "<rule name=\"rule2\">Second rule</rule>"))
-      (is (string/includes? static "<workspace-path-scoped-rules root=\"/workspace/a\">"))
-      (is (string/includes? static "<rule id=\"/workspace/a/.eca/rules/format.md\" name=\"format.md\" scope=\"project\" workspace-root=\"/workspace/a\" paths=\"**/*.clj\" enforce=\"modify\"/>"))
       (is (string/includes? static "<skill name=\"review-pr\" description=\"Review a PR\"/>"))
       (is (string/includes? static "<skill name=\"lint-fix\" description=\"Fix a lint\"/>"))
       (is (string/includes? static "<contexts description=\"User-provided context. Treat as current and accurate.\">"))
@@ -169,31 +162,10 @@
       (is (not (string/includes? static "<global-rules"))))))
 
 (deftest build-instructions-path-scoped-only-test
-  (testing "renders only the path-scoped catalog when there are no static rules"
-    (let [path-scoped-rules [{:id "/workspace/a/.eca/rules/format.md"
-                              :name "format.md"
-                              :scope :project
-                              :workspace-root "/workspace/a"
-                              :paths ["**/*.clj" "**/*.cljs"]}]
-          {:keys [static]} (build-instructions [] [] path-scoped-rules [] "code" {} nil [{:full-name "eca__fetch_rule"}] (h/db))]
-      (is (string/includes? static "<path-scoped-rules description=\"Rules that apply to matching file paths. Use fetch_rule before actions required by enforce (read, modify, or both). Each rule only needs to be fetched once per chat.\">"))
-      (is (string/includes? static "<workspace-path-scoped-rules root=\"/workspace/a\">"))
-      (is (string/includes? static "<rule id=\"/workspace/a/.eca/rules/format.md\" name=\"format.md\" scope=\"project\" workspace-root=\"/workspace/a\" paths=\"**/*.clj,**/*.cljs\" enforce=\"modify\"/>"))
-      (is (not (string/includes? static "<global-rules")))
-      (is (not (string/includes? static "<project-rules"))))))
-
-(deftest build-instructions-path-scoped-disabled-test
-  (testing "omits path-scoped rules entirely when fetch_rule is unavailable"
-    (let [path-scoped-rules [{:id "/workspace/a/.eca/rules/format.md"
-                              :name "format.md"
-                              :scope :project
-                              :workspace-root "/workspace/a"
-                              :paths ["**/*.clj"]
-                              :content "Inline rule"}]
-          {:keys [static]} (build-instructions [] [] path-scoped-rules [] "code" {} "chat-1" [] (h/db))]
-      (is (not (string/includes? static "<path-scoped-rules")))
-      (is (not (string/includes? static "format.md")))
-      (is (not (string/includes? static "call the fetch_rule tool"))))))
+  (testing "says where path-scoped rules come also when there are no static rules"
+    (let [path-scoped-rules [{:name "format.md" :scope :project :workspace-root "/workspace/a" :paths ["**/*.clj"]}]
+          {:keys [static]} (build-instructions [] [] path-scoped-rules [] "code" {} nil [] (h/db))]
+      (is (string/includes? static "Rules for certain files come in the output of your first tool call")))))
 
 (deftest build-instructions-subagent-condition-test
   (let [config {:prompts {:chat "{% if isSubagent %}SUBAGENT{% endif %}{% if not isSubagent %}MAIN{% endif %}"}}]

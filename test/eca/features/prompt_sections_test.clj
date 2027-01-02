@@ -81,7 +81,7 @@
                                                :path-scoped []})
                 m.skills/all (constantly skills)]
     (testing "the built-in sections with their own signature, by name, in prompt order; skills alone don't re-sync"
-      (is (= [[:rules {:static-rules [{:id "r1" :name "r1" :scope :global :content "Rule"}] :path-scoped-rules []} true]
+      (is (= [[:rules {:static-rules [{:id "r1" :name "r1" :scope :global :content "Rule"}]} true]
               [:skills [{:name "review" :description "Review code."}] false]]
              (f.prompt/section-signatures (prompt-ctx {})))))
     (testing "also while their module is off, as core followed their data before modules"

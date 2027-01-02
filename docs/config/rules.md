@@ -58,7 +58,7 @@ Most rules should be **static rules**: rules without `paths`. Their full content
 Prefer immutable data, kebab-case names, and small functions.
 ```
 
-Use **path-scoped rules** when the guidance only matters for matching files. Add `paths` in frontmatter. Instead of injecting the full rule into every prompt, ECA lists a small catalog of matching path-scoped rules. The model can then call `fetch_rule` with the exact rule id and target path to load the full content when needed.
+Use **path-scoped rules** when the guidance only matters for matching files. Add `paths` in frontmatter. These rules aren't in the prompt: the model gets each one when it first works with a matching file, see [`paths`](#paths).
 
 ```markdown title=".eca/rules/html-style.md"
 ---
@@ -68,11 +68,11 @@ paths: "**.html"
 Use semantic HTML and keep accessibility in mind.
 ```
 
-If `fetch_rule` is unavailable in the current chat, path-scoped rules are treated as inactive and are omitted from the prompt. Use the `/rules` command to inspect which rules are available for the current agent and model.
+Use the `/rules` command to inspect which rules are available for the current agent and model.
 
 ## Frontmatter
 
-Rules support YAML frontmatter. Recognized fields are `agent`, `model`, `paths`, and `enforce`. Rules without frontmatter are static rules that apply to all agents and models.
+Rules support YAML frontmatter. Recognized fields are `agent`, `model`, and `paths`. Rules without frontmatter are static rules that apply to all agents and models.
 
 ### `agent`
 
@@ -139,38 +139,9 @@ Path matching uses Java NIO `PathMatcher` glob syntax. Common patterns:
 
 Unlike many shell glob matchers, `**/` does not match the zero-directory case. For example, `src/**/*.clj` matches `src/nested/foo.clj`, but not `src/foo.clj`. Use `src/**.clj` or `{src/*.clj,src/**/*.clj}` when you need both.
 
-### `enforce`
+The model gets a path-scoped rule with the result of its first tool call that names a matching file, e.g. `read_file`, `edit_file`, an MCP server's file tool or a shell command like `cat src/foo.clj`. It gets the rule once per chat, and again when it's gone from the history, e.g. after a compaction. A command that doesn't name the file, like `sed -i s/a/b/ src/*.clj`, doesn't bring the rule.
 
-`enforce` only applies to path-scoped rules. It has no effect without `paths`, because static rules are already included in the system prompt.
-
-For matching path-scoped rules, `enforce` controls when ECA requires the rule to be fetched before a builtin file tool proceeds.
-
-| Value | Meaning |
-|-------|---------|
-| `modify` | Fetch before modifying a matching file. This is the default. |
-| `read` | Fetch before reading a matching file with `read_file`. |
-| `[read, modify]` | Fetch before both reading and modifying. |
-
-```markdown title=".eca/rules/api-style.md"
----
-paths: "src/api/**.ts"
----
-
-Follow the API naming and error-response conventions.
-```
-
-```markdown title=".eca/rules/sensitive-data.md"
----
-paths: "src/data/**.clj"
-enforce:
-  - read
-  - modify
----
-
-Never expose PII fields in API responses.
-```
-
-When `enforce` is omitted, it defaults to `modify`.
+When that first call already changes the file, e.g. creates the first file of its kind, the model gets the rule right after the change, so it can still correct the file. A rule is guidance and can't stop a change. To forbid one, [deny the call](./tools.md#approval-permissions) for these paths.
 
 ## How to use rules
 
@@ -178,10 +149,12 @@ Use this rule of thumb:
 
 - Use a static rule when the model should always know the instruction.
 - Use a path-scoped rule when the instruction only matters for certain files.
-- Add `enforce: read` or `enforce: modify` when the model must fetch the matching rule before using the corresponding builtin file tool.
 - Use `agent` and `model` filters when the rule is only relevant for specific chat modes or model families.
 
-Path-scoped rules keep the base prompt smaller while still making file-specific guidance available. When the model calls `fetch_rule`, ECA validates the exact rule id and absolute target path, renders the rule content, and records that the rule was fetched in the current chat. You can also use this to influence behavior for a specific provider. For example, if you want more tool calls instead of user prompts, you can do something like:
+Path-scoped rules keep the base prompt smaller while still making file-specific guidance available.
+
+You can also use rules to influence behavior for a specific provider. For example, if you want more tool calls instead of user prompts, you can do something like:
+
 ```markdown title=".eca/rules/copilot-ask-user.md"
 ---
 model: "github-copilot/.*"
