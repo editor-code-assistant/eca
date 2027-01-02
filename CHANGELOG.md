@@ -17,6 +17,7 @@
 - Anthropic: run the web searches Claude calls with other tools; they stayed shown as running. Continue a response paused after many searches; the turn ended without an answer.
 - Remove a failed compaction from the chat history also when the model searched the web during it: its prompt and reply were sent again with every message.
 - Bedrock: in a chat switched from another provider, don't send that provider's web searches after a local tool, as Bedrock has no such messages.
+- When compacting a chat, ask the model to note which skills and other references are still needed and why.
 
 ## 0.184.2
 
